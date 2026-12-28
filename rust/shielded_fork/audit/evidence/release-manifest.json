@@ -1,0 +1,168 @@
+{
+  "activation": {
+    "mainnet": null,
+    "public_testnet": null,
+    "regtest": {
+      "migration_height": 120,
+      "withdrawal_height": 122
+    }
+  },
+  "android_packaged_jni_sha256": "5d2a77435151222a25bac6f0e1c6315b774adadbeb64a18d34b152fcabf1daf4",
+  "artifact_fingerprints": {
+    "android_apk": {
+      "bytes": 175790985,
+      "path": "artifacts/android/app-debug.apk",
+      "sha256": "e6de5ec8694650c63623d95d8fa8aeb00e4b49d12a852e70aad342ccb00c096d"
+    },
+    "android_sdk": {
+      "bytes": 482291296,
+      "path": "artifacts/android/libnodecore_ffi.so",
+      "sha256": "8774bcc94d7057dca939789d87f858590cbd7596e517164bbfe255374d1f3457"
+    },
+    "android_sdk_receipt": {
+      "bytes": 1765,
+      "path": "artifacts/android/nodecore-sdk.manifest.json",
+      "sha256": "55aba0f2d1ac4fd2938aec4308b7154362ca4e9f8593d7d59c4f4ad26293684e"
+    },
+    "android_test_apk": {
+      "bytes": 2509667,
+      "path": "artifacts/android/app-debug-androidTest.apk",
+      "sha256": "7375b3a1575752c16a97cc387ee43e42ee487f737392ac32e26fed8e94652c54"
+    },
+    "android_x86_sdk": {
+      "bytes": 475759392,
+      "path": "artifacts/android/libnodecore_ffi-x86_64.so",
+      "sha256": "649637c3ca5787a7212e970a70c6d982dfac9ebe7f9005ff7d974b2e75363dab"
+    },
+    "android_x86_sdk_receipt": {
+      "bytes": 1768,
+      "path": "artifacts/android/nodecore-sdk-x86_64.manifest.json",
+      "sha256": "5a7537627350af8170cbee18ef1821ae48f18752d687b82146952bed2d56bb08"
+    },
+    "base_audit_bundle": {
+      "bytes": 221865,
+      "path": "inputs/option-b-base.bundle",
+      "sha256": "51d3da3e71aad4646e98dd13342b31f1106b60a4f770bec660c4b729457825bb"
+    },
+    "block_fixture": {
+      "bytes": 35703616,
+      "path": "artifacts/core/dinero_migration_block_fixture",
+      "sha256": "05bcbd21f90584d813b7d1c780983c1b99347fd5495e16a2df5e863c58342532"
+    },
+    "core_daemon": {
+      "bytes": 55902616,
+      "path": "artifacts/core/dinerod",
+      "sha256": "ced7065b7d37f8b97067c2941a4f2528428530a4dfbae638b5af9830c759dc18"
+    },
+    "core_remediation_patch": {
+      "bytes": 4504827,
+      "path": "inputs/core-remediation.patch",
+      "sha256": "67bcef90f9edac1246ea381da6ebd53b1037312e1700e3960c8aed1aeebf5dc7"
+    },
+    "desktop_harness": {
+      "bytes": 515984,
+      "path": "artifacts/desktop/qt_private_migration_regtest",
+      "sha256": "81603145959618011b61addea0103e8dbbbf9b314614759bee81ae67908b86d6"
+    },
+    "freezing_script": {
+      "bytes": 14669,
+      "path": "inputs/freeze_option_b_unaudited.py",
+      "sha256": "79f00638db8878e14fcef80c1b3a88c2ae4f35b36e2170df59ff1f40f085f3e2"
+    },
+    "ios_light_driver": {
+      "bytes": 55780240,
+      "path": "artifacts/ios/ios-light-wallet-test",
+      "sha256": "34287ed50b1ae461957e12f75c649a6d2868b117de7c80cb7069e12e751457b2"
+    },
+    "ios_sdk": {
+      "bytes": 146019168,
+      "path": "artifacts/ios/libnodecore-ios-simulator.a",
+      "sha256": "ff2115edbcc92b2432f0e050e63d8839889e6a183fc70050bbb74f2112d0dab2"
+    },
+    "ios_sdk_receipt": {
+      "bytes": 15726,
+      "path": "artifacts/ios/nodecore-sdk.manifest.json",
+      "sha256": "fec3ac69f8b8d5f5113e3f6c509f7df211aa821f6d02939ff80a162d1a293fa9"
+    },
+    "rust_dependency_archive": {
+      "bytes": 20375373,
+      "path": "inputs/dinero-rust-sources.tar.gz",
+      "sha256": "99724230d5e1d43fe1a5df14f2a5a0258b441daa5a78a33c2e7d2f186e7d7167"
+    },
+    "storage_migrator": {
+      "bytes": 18544024,
+      "path": "artifacts/core/migrate_shielded_datadir",
+      "sha256": "b53b4c06590b602ea600e1ad4f3fd249fe49fb806dfc128e1659938591bbaf48"
+    }
+  },
+  "created_utc": "2026-12-12T22:07:41.262719+00:00",
+  "direct_block_check": {
+    "balanced_reserve_una": 31748,
+    "negative_status": 8,
+    "reserve_before_and_after_una": 50000
+  },
+  "first_boundary": {
+    "fresh_nodes": 20,
+    "parallel_jobs_each": 8,
+    "unavailable_errors": 0
+  },
+  "package_name": "qualification-429565bace-unaudited-20261212",
+  "privacy_check": {
+    "migration_public_bytes": [
+      18252,
+      18252
+    ],
+    "migration_public_fee_una": [
+      18252,
+      18252
+    ]
+  },
+  "production_gates": [
+    "explicit owner acceptance of unaudited cryptographic risk",
+    "live historical binary provenance",
+    "chain-scale mobile recovery",
+    "signed coordinated release and selected fork height"
+  ],
+  "review": {
+    "coin_creation_absence_proven": false,
+    "external_cryptographic_review": "waived by owner, not completed"
+  },
+  "schema": 1,
+  "sha256sums_entries": 223,
+  "sha256sums_sha256": "4360cc90facf53251d8460b41cf8288919f5b286d5c7935be2cd30833675a281",
+  "source": {
+    "android": {
+      "branch": "codex/option-b-protocol",
+      "commit": "c0b4a8428930f6a60cc049e25f46c2fc2d5d15b5"
+    },
+    "bundles": {
+      "android": {
+        "bytes": 3719206,
+        "path": "inputs/option-b-android.bundle",
+        "sha256": "b4d175f9fe9d638cb9fc37ac19427c38616fb03fef4fc2cf0a40f5f3cbeef089"
+      },
+      "core": {
+        "bytes": 160714067,
+        "path": "inputs/option-b-core.bundle",
+        "sha256": "0a38e6a5d2c2cb2094274f05083534c3e138d03be3909e934bfd87068bedd25c"
+      },
+      "ios": {
+        "bytes": 431765990,
+        "path": "inputs/option-b-ios.bundle",
+        "sha256": "b04174fe90e20b9d8d0c5da56ea29d444a5eb5ddf699c4d128ea3bf1b14c1c42"
+      }
+    },
+    "core": {
+      "branch": "codex/option-b-audit-remediation",
+      "commit": "429565bace0f683538ae33b17b8f929468ff8b2d"
+    },
+    "ios": {
+      "branch": "codex/option-b-protocol",
+      "commit": "37a05ded2f1484cd1fc9ad5bb7b8af8b01040ff9"
+    },
+    "sdk_source_receipts_clean": true
+  },
+  "status": "REGTEST_QUALIFIED_UNAUDITED_MAINNET_NO_GO",
+  "tested_artifact_attestation_sha256": "49f7789c70ed31d189f13c21d35413b0786ad7d6ff857cc7c8bf8db3eb043dc5",
+  "tested_daemon_sha256": "ced7065b7d37f8b97067c2941a4f2528428530a4dfbae638b5af9830c759dc18"
+}

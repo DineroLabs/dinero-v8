@@ -15,7 +15,7 @@ from exercise import MNEMONIC
 from android_fixture import AndroidFixture
 from stack import HERE, digest
 from wallet_cleanup import clean_wallets, finish
-from wallet_cycle import Follower, WalletMiner, acceptance, confirmed_bytes, follow
+from wallet_cycle import CATCHING_UP, Follower, WalletMiner, acceptance, confirmed_bytes, follow
 
 class RpcPaused(RuntimeError):
     """NodeCore temporarily closed RPC admission while reopening its chain."""
@@ -30,15 +30,21 @@ def until(function, label, timeout=240):
     raise RuntimeError("timeout: " + label)
 
 def recovered_seed(device, name, binding, expected_tip):
+    # wallet.restore starts its own authenticated recovery worker on unlock.
+    # A competing pass may refuse while that same wallet is still recovering.
+    # Read its state first: the worker can finish before the refusal arrives.
+    try:
+        info = device.rpc("wallet.getwalletinfo", [])
+    except RuntimeError as refusal:
+        if CATCHING_UP not in str(refusal):
+            raise
+        return False
+    recovering = (info.get("walletname") == name and
+                  info.get("orchard_account0_recovery", {}).get("state") == "in_progress")
     progress = device.call("rpc", method="wallet.orchard.recoveraccount0", params=binding)
     if "error" in progress:
-        # wallet.restore starts its own authenticated recovery worker on unlock.
-        # A competing pass may refuse while that same wallet is still recovering.
-        if progress.get("error_code") == "account0_recovery_unavailable":
-            info = device.rpc("wallet.getwalletinfo", [])
-            pending = info.get("orchard_account0_recovery", {})
-            if info.get("walletname") == name and pending.get("state") == "in_progress":
-                return False
+        if recovering and progress.get("error_code") == "account0_recovery_unavailable":
+            return False
         raise RuntimeError("fixed-seed account recovery failed: " + str(progress["error"]))
     if not progress["complete"]:
         return False

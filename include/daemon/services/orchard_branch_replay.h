@@ -134,7 +134,8 @@ public:
     }
     OrchardBranchReplay(const OrchardBranchReplay&)=delete;
     OrchardBranchReplay& operator=(const OrchardBranchReplay&)=delete;
-    void Append(const OrchardBlockCandidate& block,uint32_t height,const arith_uint256& work,uint64_t now) {
+    void Append(const OrchardBlockCandidate& block,uint32_t height,const arith_uint256& work,uint64_t now,
+                consensus::ShieldedFormatRule rule=consensus::ShieldedFormatRule::Block) {
         CheckThread(); const bool usable=!poisoned_ && !finished_;poisoned_=true;
         if(parent_)(void)parent_->ValidatedTarget();
         Require(usable && profile_==consensus::ValidatedOrchardBlock::CaptureProfile() &&
@@ -179,7 +180,7 @@ public:
         const bool witness=Params().enforce_witness_commitment &&
             height>=Params().witness_commitment_enforcement_height;
         auto coins=OrchardContentStage([&] {
-            auto prepared=consensus::PrepareOrchardBlockCoinsUnderChainstateLock(block,*context,view,RequireMedianTime(mtp),witness);
+            auto prepared=consensus::PrepareOrchardBlockCoinsUnderChainstateLock(block,*context,view,RequireMedianTime(mtp),witness,rule);
             (void)consensus::CheckOrchardBlockFilter(block,prepared);
             return prepared;
         });
@@ -192,7 +193,7 @@ public:
             const auto commitment=forest_.getCommitment();
             std::copy(commitment.begin(),commitment.end(),parent_forest_root.begin());
         }
-        auto state=consensus::PrepareOrchardStateTransition(*context,state_,coins.Authorizations(),lookups);
+        auto state=consensus::PrepareOrchardStateTransition(*context,state_,coins.Authorizations(),lookups,rule);
         // The three rules below judge the block, not this node: they throw a
         // typed error so that the caller can tell the two apart.
         if(state.Next().pool_balance>orchard::kMaxMoneyUna-Retirement().retired_value)

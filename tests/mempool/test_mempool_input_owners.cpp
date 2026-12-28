@@ -112,6 +112,18 @@ TEST_F(MempoolInputOwners, MaintenanceAndClearReleaseOwners) {
     pool.setMaxSize(1000000);
     ASSERT_TRUE(pool.submitTransaction(tx, "fixture", false).accepted());
     EXPECT_EQ(pool.getInputSpenders(funding), std::vector<uint256>{id});
+    // A payment that is given up leaves with everything that spends from it.
+    const OutPoint output{tx.GetTxid(), 0}, apart = fund(5);
+    const auto child = spend(output, 999000, 1000), other = spend(apart, 1000000, 1000);
+    ASSERT_TRUE(pool.submitTransaction(child, "fixture", false).accepted());
+    ASSERT_TRUE(pool.submitTransaction(other, "fixture", false).accepted());
+    EXPECT_EQ(pool.removeWithDescendants({id, uint256{}}), 2U);
+    EXPECT_FALSE(pool.isOutputSpentInMempool(funding));
+    EXPECT_FALSE(pool.isOutputSpentInMempool(output));
+    EXPECT_EQ(pool.getTransactionIds(), std::vector<uint256>{other.GetTxid().AsUint256()});
+    EXPECT_EQ(pool.removeWithDescendants({id}), 0U);
+    ASSERT_TRUE(pool.submitTransaction(tx, "fixture", false).accepted());
+    EXPECT_EQ(pool.getInputSpenders(funding), std::vector<uint256>{id});
     pool.clear();
     EXPECT_TRUE(pool.getInputSpenders(funding).empty());
     ASSERT_TRUE(pool.submitTransaction(tx, "fixture", false).accepted());

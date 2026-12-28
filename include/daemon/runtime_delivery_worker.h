@@ -10,6 +10,8 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
+#include <string>
 #include <thread>
 #include <utility>
 
@@ -46,6 +48,8 @@ public:
         // Only checked EOF of this pass at reorg_head. Not a durable cursor,
         // admission guarantee, all-consumer acknowledgment or readiness.
         bool reorg_eof = false;
+        // Time spent on retained plans since the start of the worker.
+        std::chrono::steady_clock::duration reorg_work{};
         // Attached authenticated vault's known tracked state only. NoAttached
         // is an instantaneous runtime observation, not configured absence.
         // Unchanged is a process-local cache hint, never fresh authentication.
@@ -57,6 +61,11 @@ public:
         size_t intents_per_slice = 32;
         std::chrono::milliseconds retry_interval{1000};
         size_t legacy_material_limit_bytes = kWalletRecoveryMaterialLimitBytes;
+        size_t orchard_events_per_pass = 8192;
+        // A retained plan is read again on every pass until the chain is this
+        // far above the blocks it undid. By then every payment that can wait
+        // again has been accepted: coinbases are mature, heights are reached.
+        uint32_t settled_after_blocks = 100;
     };
     explicit RuntimeDeliveryWorker(std::shared_ptr<ChainstateService>,
                                    std::shared_ptr<WalletService>);
@@ -101,10 +110,24 @@ private:
         std::array<uint8_t,32> tip{};
     };
     void ObserveVault(Report&,VaultObservationCache&) const;
+    // Whether the opened wallet has private accounts from another copy of the
+    // chain. The answer cannot change while it stays open, so it is asked once.
+    struct OtherRecordCheck {
+        std::optional<uint64_t> done_session;
+        std::chrono::steady_clock::time_point next{};
+    };
     void RecoverWallet(Report&,std::optional<uint64_t>& resource_blocked_session,
-        uint64_t& recovery_attempts) const;
+        uint64_t& recovery_attempts,OtherRecordCheck&) const;
     void RestoreRetiredLegacyPendingNotes() const;
-    bool ReconcileSlice(Report&) const;
+    // `lost`: the transactions of undone blocks that no block can take any more.
+    bool ReconcileSlice(Report&,RuntimeOutboxCursor& settled,std::set<std::string>& lost) const;
+    // What the last search for finished public payments was made with.
+    struct FinishedPayments {
+        uint64_t session=0;
+        std::string rows;
+        size_t lost=0;
+    };
+    void ReleaseFinishedPayments(const std::set<std::string>& lost,FinishedPayments&) const;
     void SignalStop() noexcept;
     std::shared_ptr<ChainstateService> source_;
     // Null is an explicit absence supplied by the composition owner.

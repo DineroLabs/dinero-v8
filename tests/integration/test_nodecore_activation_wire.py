@@ -197,10 +197,17 @@ try:
     assert restored.get('success') is True,restored
     binding=call('rpc',method='wallet.orchard.getwalletbinding',params=dict(wallet_name='late-history-owner'))
     bound=dict(wallet_binding=binding['wallet_binding'])
-    for _ in range(8):
+    # wallet.restore starts this recovery in the background too. A request that
+    # overlaps it is refused; nothing else may be refused, and not for long.
+    recovery_deadline=time.monotonic()+30
+    while True:
         recovery=call('rpc',method='wallet.orchard.recoveraccount0',params=bound)
-        assert isinstance(recovery,dict) and 'error' not in recovery,recovery
-        if recovery.get('complete'):break
+        assert isinstance(recovery,dict),recovery
+        if recovery.get('error_code')!='account0_recovery_unavailable':
+            assert 'error' not in recovery,recovery
+            if recovery.get('complete'):break
+        assert time.monotonic()<recovery_deadline,recovery
+        time.sleep(.25)
     assert recovery.get('complete') is True,recovery
     assert recovery['generated'] is False and recovery['coverage']=='account_0_only',recovery
     balance=call('rpc',method='wallet.orchard.getbalance',params=dict(bound,account=0))

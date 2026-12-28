@@ -46,6 +46,7 @@ cp -a "${APPDIR}" "${STAGE}"
 
 # LICENSE + README at the tarball root.
 cp "${PROJECT_ROOT}/LICENSE" "${STAGE}/LICENSE"
+cp "${PROJECT_ROOT}/THIRD_PARTY_NOTICES.txt" "${STAGE}/" || echo "WARNING: third-party notices are missing from this download" >&2
 COMMIT=$(cd "${PROJECT_ROOT}" && git rev-parse HEAD 2>/dev/null || echo unknown)
 GCCVER=$(gcc -dumpversion)
 QTVER=$(qmake6 --version 2>/dev/null | tail -1 | awk '{print $4}')

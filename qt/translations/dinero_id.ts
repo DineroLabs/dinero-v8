@@ -4438,6 +4438,14 @@ Masukkan alamat tujuan:</translation>
         <source>Refresh Wallet</source>
         <translation>Segarkan dompet</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Koin publik mungkin tidak tercantum dalam saldo ini.</translation>
+    </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Satu pembayaran hanya dapat memuat sebagian koin Anda. Kirim sisanya dengan pembayaran lain.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7298,6 +7306,130 @@ Coba lagi.</translation>
         <source>wait for the current payment to finish</source>
         <translation>tunggu hingga pembayaran saat ini selesai</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Saldo privat</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Perbarui koin privat saya</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Memindahkan koin dari sebelum peralihan agar dapat Anda gunakan. Koin tetap milik Anda dan tetap privat.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>%1 DIN di antaranya perlu diperbarui satu kali sebelum dapat digunakan. Koin tetap milik Anda dan tetap privat.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>%1 DIN di antaranya sedang diperbarui. Anda dapat menggunakannya setelah blok berikutnya.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Dompet yang menentukannya. Anda akan melihatnya sebelum apa pun dikirim.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>tunggu hingga koin privat Anda diperbarui</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>minta alamat privat baru (%1…) dari penerima karena alamat ini dari sebelum peralihan</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>tunggu peralihan karena alamat privat baru ini baru berfungsi sejak saat itu</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>masukkan alamat privat (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>tunggu beberapa blok karena pembayaran publik dari saldo privat belum dibuka</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Jawaban node tidak dapat dipahami. Tidak ada yang dikirim.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Saat ini Anda dapat mengirim paling banyak %1 DIN dalam satu pembayaran.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Saat ini tidak ada yang dapat digunakan di akun ini.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Perbarui koin privat Anda untuk menggunakan sisanya.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Lebih banyak dapat digunakan setelah blok berikutnya.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Buka kunci dompet dan tekan tombol lagi untuk melanjutkan.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Jawaban node tidak dapat dipahami.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Koin privat Anda sudah diperbarui. Anda dapat menggunakannya setelah blok berikutnya.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Tidak ada yang perlu diperbarui.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Perbarui %1 DIN koin privat?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Koin tetap di dompet ini dan tetap privat. Anda menyimpan %1 DIN dan membayar biaya jaringan %2 DIN. Proses ini dapat memakan waktu satu menit.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Perbarui</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Memperbarui koin privat Anda — langkah %1 dari %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Memperbarui koin privat Anda…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Tidak dikirim</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Pool terlindung milik Dinero sendiri, dibangun dengan teknologi sumber terbuka Orchard dan Halo 2.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Koin privat akan ditingkatkan pada blok %1 (dalam %2 blok, %3). Saat ini tidak ada yang perlu dilakukan. Setelah blok itu, tekan “Perbarui koin privat saya” satu kali dan bagikan alamat privat baru Anda. Pembayaran privat yang dikirim tepat sebelumnya mungkin tidak berhasil. Jika demikian, koinnya tetap milik Anda.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Melewatkan peralihan — tidak dikirim</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Kedaluwarsa — tidak ada yang dikirim</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN di antaranya tidak dapat digunakan: koin ini sangat kecil sehingga biaya jaringannya lebih mahal.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7506,6 +7638,42 @@ Pastikan Anda memasukkan frasa seed BIP-39 yang valid dengan 12/15/18/21/24 kata
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Dompet dengan nama itu sudah ada. Tidak ada yang diubah. Pilih nama baru untuk dompet yang dipulihkan.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Baca seluruh rantai</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero dapat menyiapkan folder data baru yang membaca seluruh rantai, lalu memulai ulang sekarang.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Setelah itu, setiap blok dibaca dari yang pertama. Proses ini memakan waktu berjam-jam dan memerlukan sekitar 32 GB ruang kosong. Folder yang Anda gunakan sekarang tetap seperti semula.
+
+Siapkan kata-kata pemulihan Anda: Dinero tidak menyimpannya. Pulihkan lagi segera setelah aplikasi dimulai ulang. Koin Anda muncul seiring blok dibaca.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Siapkan dan mulai ulang</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Jangan sekarang</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Ruang kosong di disk ini tidak cukup: diperlukan sekitar 32 GB. Tidak ada yang diubah.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero tidak dapat menyiapkan folder data baru. Tidak ada yang diubah.
+
+Kode: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7678,6 +7846,10 @@ Alamat Taproot Anda dipulihkan. Untuk memulihkan dana P2MR, buka Dompet, buka ku
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Tidak semuanya berhasil dipulihkan%1. Buka kunci dompet jika terkunci, lalu klik Pindai ulang dompet.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Tidak ada yang diubah, dan koin Anda aman. Dinero ini disiapkan dari snapshot agar dapat dimulai dengan cepat. Dinero ini tidak memiliki blok lama yang menunjukkan koin mana yang menjadi milik kata-kata pemulihan Anda. Kata-kata tersebut harus dipulihkan di folder data yang membaca seluruh rantai dari blok pertama. Proses ini memakan waktu berjam-jam dan memerlukan sekitar 32 GB ruang kosong.</translation>
     </message>
 </context>
 <context>

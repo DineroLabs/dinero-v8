@@ -8,6 +8,7 @@ namespace {
 constexpr uint64_t base = dinero::ServiceFlags::NODE_NETWORK;
 constexpr uint64_t compact = dinero::ServiceFlags::NODE_COMPACT_TIMING_V1;
 constexpr uint64_t orchard = dinero::ServiceFlags::NODE_ORCHARD_V1;
+constexpr uint64_t dinero_pool = dinero::ServiceFlags::NODE_DINERO_SHIELDED_V1;
 static_assert((orchard & (base | compact | dinero::ServiceFlags::NODE_WITNESS |
     dinero::ServiceFlags::NODE_NETWORK_LIMITED | dinero::ServiceFlags::NODE_UTREEXO |
     dinero::ServiceFlags::NODE_UTREEXO_BRIDGE | dinero::ServiceFlags::NODE_RELAY |
@@ -23,7 +24,7 @@ struct OrchardSockets {
         ASSERT_EQ(send(fd[1], wire.data(), wire.size(), 0), static_cast<ssize_t>(wire.size()));
     }
 };
-bool OrchardHandshake(P2PManager& manager, bool outbound, uint64_t flags) {
+bool OrchardHandshake(P2PManager& manager, bool outbound, uint64_t flags, const char* missing = "orchard-v1") {
     OrchardSockets sockets;
     PeerInfo peer{};
     peer.address = "127.0.0.1";
@@ -36,6 +37,7 @@ bool OrchardHandshake(P2PManager& manager, bool outbound, uint64_t flags) {
     const bool result = manager.test_perform_handshake(&peer);
     EXPECT_EQ(peer.orchard_capable.load(), (flags & orchard) != 0);
     EXPECT_EQ(peer.compact_timing_capable.load(), (flags & compact) != 0);
+    EXPECT_EQ(peer.dinero_shielded_capable.load(), (flags & dinero_pool) != 0);
     if (!result) {
         char wire[4096];
         const auto count = recv(sockets.fd[1], wire, sizeof(wire), MSG_DONTWAIT);
@@ -43,7 +45,7 @@ bool OrchardHandshake(P2PManager& manager, bool outbound, uint64_t flags) {
         if (count > 0) {
             const std::string response(wire, static_cast<size_t>(count));
             EXPECT_NE(response.find("upgrade-required:"), std::string::npos);
-            EXPECT_NE(response.find("orchard-v1"), std::string::npos);
+            EXPECT_NE(response.find(missing), std::string::npos);
         }
     }
     return result;
@@ -65,6 +67,36 @@ TEST(OrchardPeerCutoff, BothHandshakeDirectionsRequireEachScheduledCapability) {
         EXPECT_TRUE(OrchardHandshake(manager, outbound, compact | orchard));
         orchard_active = compact_active = false;
         EXPECT_TRUE(OrchardHandshake(manager, outbound, 0));
+    }
+}
+TEST(OrchardPeerCutoff, OrchardNodesAreRefusedOnceTheDineroPoolIsRequired) {
+    for (bool outbound : {false, true}) {
+        P2PManager manager(0);
+        uint64_t required = compact | orchard;
+        manager.set_release_services_provider([&] { return required; });
+        EXPECT_TRUE(OrchardHandshake(manager, outbound, compact | orchard));
+        EXPECT_TRUE(OrchardHandshake(manager, outbound, compact | orchard | dinero_pool));
+        required |= dinero_pool;
+        EXPECT_FALSE(OrchardHandshake(manager, outbound, compact | orchard, "dinero-shielded-v1"));
+        EXPECT_TRUE(OrchardHandshake(manager, outbound, compact | orchard | dinero_pool));
+    }
+    // A session from before the switch ends with it, unless the peer is ready.
+    for (bool supports : {false, true}) {
+        P2PManager manager(0);
+        OrchardSockets sockets;
+        uint64_t required = compact | orchard;
+        manager.set_release_services_provider([&] { return required; });
+        manager.test_install_connected_direct_peer("peer", sockets.fd[0], false, false, {});
+        manager.test_set_release_capability("peer", true);
+        manager.test_set_orchard_capability("peer", true);
+        manager.test_set_dinero_shielded_capability("peer", supports);
+        manager.test_sweep_release_compatibility();
+        EXPECT_GE(manager.test_peer_socket_fd("peer"), 0);
+        required |= dinero_pool;
+        manager.test_sweep_release_compatibility();
+        EXPECT_EQ(manager.test_peer_socket_fd("peer") >= 0, supports);
+        manager.test_cleanup_peer("peer");
+        sockets.fd[0] = -1;
     }
 }
 TEST(OrchardPeerCutoff, NetworkCapabilitiesCannotSatisfyOrchardHandshake) {
@@ -147,8 +179,10 @@ TEST(OrchardPeerCutoff, CapabilityMoveAndUnconfiguredVersionDoNotInventSupport) 
     PeerInfo peer{};
     peer.compact_timing_capable.store(true);
     peer.orchard_capable.store(true);
+    peer.dinero_shielded_capable.store(true);
     peer.release_handshake_complete.store(true);
     PeerInfo moved(std::move(peer));
+    EXPECT_TRUE(moved.dinero_shielded_capable.load());
     EXPECT_TRUE(moved.compact_timing_capable.load());
     EXPECT_TRUE(moved.orchard_capable.load());
     EXPECT_TRUE(moved.release_handshake_complete.load());
@@ -156,7 +190,7 @@ TEST(OrchardPeerCutoff, CapabilityMoveAndUnconfiguredVersionDoNotInventSupport) 
     ASSERT_GE(message.payload.size(), 12u);
     uint64_t flags = 0;
     for (unsigned i = 0; i < 8; ++i) flags |= uint64_t(message.payload[4 + i]) << (8 * i);
-    EXPECT_EQ(flags & orchard, 0u);
+    EXPECT_EQ(flags & (orchard | dinero_pool), 0u);
     EXPECT_NE(flags & compact, 0u);
 }
 TEST(OrchardPeerCutoff, CompletePolicyIsCapturedOnceForEachControlSend) {

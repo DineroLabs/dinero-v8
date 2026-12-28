@@ -1,0 +1,67 @@
+{
+  "artifacts": {
+    "android_apk": {
+      "bytes": 175790985,
+      "sha256": "e6de5ec8694650c63623d95d8fa8aeb00e4b49d12a852e70aad342ccb00c096d"
+    },
+    "android_arm64_sdk": {
+      "bytes": 482291296,
+      "sha256": "8774bcc94d7057dca939789d87f858590cbd7596e517164bbfe255374d1f3457"
+    },
+    "android_test_apk": {
+      "bytes": 2509667,
+      "sha256": "7375b3a1575752c16a97cc387ee43e42ee487f737392ac32e26fed8e94652c54"
+    },
+    "android_x86_sdk": {
+      "bytes": 475759392,
+      "sha256": "649637c3ca5787a7212e970a70c6d982dfac9ebe7f9005ff7d974b2e75363dab"
+    },
+    "block_fixture": {
+      "bytes": 35703616,
+      "sha256": "05bcbd21f90584d813b7d1c780983c1b99347fd5495e16a2df5e863c58342532"
+    },
+    "core_daemon": {
+      "bytes": 55902616,
+      "sha256": "ced7065b7d37f8b97067c2941a4f2528428530a4dfbae638b5af9830c759dc18"
+    },
+    "desktop_app_executable": {
+      "bytes": 10043344,
+      "sha256": "36f68800f42bff83ee89651e3fea1486121b9282f027c6a1aa0d39726611b5dc"
+    },
+    "desktop_harness": {
+      "bytes": 515984,
+      "sha256": "81603145959618011b61addea0103e8dbbbf9b314614759bee81ae67908b86d6"
+    },
+    "ios_light_driver": {
+      "bytes": 55780240,
+      "sha256": "34287ed50b1ae461957e12f75c649a6d2868b117de7c80cb7069e12e751457b2"
+    },
+    "ios_sdk": {
+      "bytes": 146019168,
+      "sha256": "ff2115edbcc92b2432f0e050e63d8839889e6a183fc70050bbb74f2112d0dab2"
+    },
+    "storage_migrator": {
+      "bytes": 18544024,
+      "sha256": "b53b4c06590b602ea600e1ad4f3fd249fe49fb806dfc128e1659938591bbaf48"
+    }
+  },
+  "evidence": {
+    "boundary": "assurance-boundary-final-20/result.json",
+    "desktop": "assurance-final-desktop-regtest.log",
+    "extra_una": "assurance-final-one-extra-block.log",
+    "miner": "assurance-final-miner-overclaim/result.json",
+    "mobile": [
+      "assurance-light-wallet-1.log",
+      "assurance-light-wallet-2.log"
+    ],
+    "snapshot": "assurance-final-snapshot.json"
+  },
+  "network": "regtest",
+  "schema": 1,
+  "source": {
+    "android": "c0b4a8428930f6a60cc049e25f46c2fc2d5d15b5",
+    "core": "429565bace0f683538ae33b17b8f929468ff8b2d",
+    "ios": "37a05ded2f1484cd1fc9ad5bb7b8af8b01040ff9"
+  },
+  "status": "REGTEST_QUALIFIED_UNAUDITED_MAINNET_NO_GO"
+}

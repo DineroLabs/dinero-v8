@@ -28,7 +28,7 @@ NODE_A_RPC=$((BASE_PORT + 0))
 NODE_B_RPC=$((BASE_PORT + 1))
 NODE_A_P2P=$((BASE_PORT + 100))
 NODE_B_P2P=$((BASE_PORT + 101))
-BOOTSTRAP_BLOCKS="${BOOTSTRAP_BLOCKS:-120}"
+BOOTSTRAP_BLOCKS="${BOOTSTRAP_BLOCKS:-400}"
 EXTRA_BLOCKS="${EXTRA_BLOCKS:-20}"
 DATA_A="/tmp/dinero_lagging_peer_a_$$"
 DATA_B="/tmp/dinero_lagging_peer_b_$$"
@@ -119,11 +119,13 @@ wait_rpc() {
 wait_condition() {
     local cmd="$1"
     local message="$2"
-    for _ in $(seq 1 90); do
+    local interval="${3:-1}"
+    local deadline=$((SECONDS + 90))
+    while (( SECONDS < deadline )); do
         if eval "${cmd}"; then
             return 0
         fi
-        sleep 1
+        sleep "${interval}"
     done
     fail "${message}"
 }
@@ -185,8 +187,10 @@ wait_rpc "${NODE_B_RPC}" "${DATA_B}" || fail "Node B RPC did not come up"
 pass "Node B is up"
 
 rpc_call "${NODE_B_RPC}" "${DATA_B}" "addnode" "[\"127.0.0.1:${NODE_A_P2P}\",\"onetry\"]" >/dev/null
+# Notice the connection at once: the blocks mined below must be announced while
+# node B is still fetching the bootstrap blocks, about 100 of them a second.
 wait_condition "[[ \$(rpc_call \"${NODE_B_RPC}\" \"${DATA_B}\" \"getconnectioncount\" '[]' | jq -r '.result // 0') -ge 1 ]]" \
-    "Node B did not connect to node A"
+    "Node B did not connect to node A" 0.05
 pass "Node B connected to node A"
 
 info "Mining ${EXTRA_BLOCKS} more blocks on node A during node B catch-up"

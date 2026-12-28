@@ -99,6 +99,8 @@ def proof_is_pending(detail):
 
 
 class Node:
+    rpc_timeout = 60
+
     def __init__(self, binary, migrator, *, coupled_release=False):
         self.binary = str(Path(binary).resolve())
         self.migrator = str(Path(migrator).resolve())
@@ -154,7 +156,7 @@ class Node:
                   {"Content-Type": "application/json",
                    "Authorization": "Basic " + base64.b64encode(cookie).decode()})
         self.pace_rpc()
-        with urllib.request.urlopen(request, timeout=60) as response:
+        with urllib.request.urlopen(request, timeout=self.rpc_timeout) as response:
             reply = json.load(response)
         # Retain only explicit non-secret outcome fields. Never serialize
         # request parameters, credentials, mnemonics or signed transaction bytes.
@@ -251,9 +253,12 @@ class Node:
         self.check_profile()
 
     def check_profile(self):
-        height = self.rpc("getblockcount")
-        assert type(height) is int and height >= 0
-        profile = self.rpc("getconsensusinfo")
+        while True:  # A connected node may take blocks between the answers.
+            height = self.rpc("getblockcount")
+            assert type(height) is int and height >= 0
+            profile = self.rpc("getconsensusinfo")
+            if self.rpc("getblockcount") == height:
+                break
         assert profile["regtest_pow_enforced"] is True
         activation = 102 if self.coupled_release else 1
         next_height = height + 1
@@ -352,6 +357,8 @@ class Node:
         assert self.rpc("getblockcount") == height and self.rpc("getbestblockhash") == tip
         print("PASS JSON-RPC explicit copied storage migration preserved original and selected tip", flush=True)
 
+    catch_up_seconds = 90
+
     def synced(self, account):
         settled = None
         def caught_up():
@@ -360,10 +367,13 @@ class Node:
                 view = self.rpc("wallet.orchard.listoperations", {"account": account})
             except RpcError as error:
                 # Provider delivery may change the two authenticated catalog
-                # snapshots through all four RPC-side attempts. Only that
-                # exact read race belongs in this bounded catch-up wait.
+                # snapshots through all four RPC-side attempts. While delivery
+                # still holds the replay for longer than a read waits, the node
+                # refuses the read, to be asked again. Only these two exact read
+                # races belong in this bounded catch-up wait.
                 if (error.method == "wallet.orchard.listoperations" and error.code == -32603 and
-                        error.rpc_message == "Authenticated Orchard catalog changed during read"):
+                        error.rpc_message in ("Authenticated Orchard catalog changed during read",
+                                              "Authenticated Orchard replay source unavailable")):
                     return False
                 raise
             if (view["account_sequence"] == view["captured_source_sequence"] and
@@ -371,7 +381,7 @@ class Node:
                 settled = view
                 return True
             return False
-        self.wait(caught_up, f"account {account} actual provider delivery")
+        self.wait(caught_up, f"account {account} actual provider delivery", self.catch_up_seconds)
         return settled
 
     def status(self, account, request_id):
@@ -447,7 +457,8 @@ class Node:
             trace.write(json.dumps(observation, sort_keys=True) + "\n")
         return block_hash
 
-    def mine(self, address):
+    def solve(self, address):
+        """The next block for this node's tip, found but not handed in: height, submission and hash."""
         before = self.rpc("getblockcount")
         job = self.rpc("mining.getjob", {"address": address})
         assert job["height"] == before + 1
@@ -459,13 +470,17 @@ class Node:
             header[offset:offset + size] = nonce.to_bytes(size, "little")
             digest = hashlib.sha256(hashlib.sha256(header).digest()).digest()
             if int.from_bytes(digest, "big") <= target:
-                # The HTTP adapter normalizes this handler's successful null
-                # to an empty object; canonical height/hash checks follow.
-                assert self.rpc("mining.submit", {"job_id": job["job_id"], "nonce": nonce}) == {}
-                assert self.rpc("getblockcount") == before + 1
-                assert self.rpc("getbestblockhash") == digest.hex()
-                return digest.hex()
+                return before + 1, {"job_id": job["job_id"], "nonce": nonce}, digest.hex()
         raise RuntimeError("No regtest nonce in explicit fixture bound")
+
+    def mine(self, address):
+        height, found, block = self.solve(address)
+        # The HTTP adapter normalizes this handler's successful null
+        # to an empty object; canonical height/hash checks follow.
+        assert self.rpc("mining.submit", found) == {}
+        assert self.rpc("getblockcount") == height
+        assert self.rpc("getbestblockhash") == block
+        return block
 
     def operation(self, account, request_id, payments, outputs=None):
         request = {"account": account, "request_id": request_id,

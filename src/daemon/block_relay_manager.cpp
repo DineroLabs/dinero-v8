@@ -130,6 +130,10 @@ void BlockRelayManager::AnnounceBlock(const uint256& block_hash) {
     auto pool_use = AcquireMempoolAccess();
     // Mark as seen (prevent re-announcement)
     MarkBlockAsSeen(block_hash);
+    {
+        std::lock_guard<std::mutex> lock(seen_blocks_mutex_);
+        last_announced_ = block_hash;
+    }
 
     bool sent_compact = false;
     if (retrieve_block_callback_ && pool_use.pool && GetCurrentSyncPhase() != SyncPhase::IBD) {
@@ -179,6 +183,17 @@ void BlockRelayManager::AnnounceBlock(const uint256& block_hash) {
         logger_->info("[BlockRelayManager] Announced block: " + block_hash.GetHex().substr(0, 16) +
                       "... (compact=" + std::string(sent_compact ? "yes" : "no") + ")");
     }
+}
+
+void BlockRelayManager::AnnounceNewTip(const uint256& tip) {
+    {
+        std::lock_guard<std::mutex> lock(seen_blocks_mutex_);
+        if (last_announced_ == tip) return;
+        const bool start = last_announced_.IsNull();
+        last_announced_ = tip;
+        if (start) return;
+    }
+    AnnounceBlock(tip);
 }
 
 void BlockRelayManager::AnnounceTip() {

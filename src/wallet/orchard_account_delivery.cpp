@@ -1,14 +1,21 @@
 #include "wallet/orchard_ownership_inventory.h"
 #include "wallet/orchard_account_catalog.h"
 #include "wallet/orchard_account_delivery.h"
+#include "wallet/orchard_held_coins.h"
+#include "consensus/dinero_shielded_profile.h"
+#include "daemon/runtime_replay_cancellation.h"
 #include "wallet/authenticated_shield_inputs.h"
 #include <ctime>
+#ifdef DINERO_SHIELDED_POOL
+#include "wallet/dinero_private_wallet.h"
+#endif
 #include "wallet/orchard_proof_jobs.h"
 #include "wallet/runtime_account_replay.h"
 #include "wallet/orchard_operation_archive.h"
 #include <algorithm>
 #include <cmath>
 #include <atomic>
+#include <deque>
 #include <iostream>
 #include <map>
 #include <mutex>
@@ -45,6 +52,133 @@ void CheckShieldSourcePosition(const RuntimeAccountReplay& view){
 }
 void CheckRequest(bool value, OrchardRequestError::Code code) {
     if(!value) throw OrchardRequestError(code);
+}
+void CheckRoomForOperation(const OrchardAccountState& account) {
+    if(account.Operations().Entries().size()>=OrchardOperationQueue::kMaxPending)throw OrchardTooManyPending();
+}
+OrchardAccountDelivery::FinishedOperation Finished(const OrchardArchiveReader::Archived& archived) {
+    const auto& entry=archived.record.operation.Entries().at(archived.id);
+    return {archived.id,archived.record.observation,entry.shield_request.has_value(),entry.spend_request.has_value(),
+        OrchardOperationQueue::SavedPlanVersion(entry)};
+}
+// The operations that a connected block made the account let go of. Only
+// OrchardAccountState::AdvanceScan drops entries there.
+std::vector<OrchardAccountDelivery::ExpiredOperation> Expired(const OrchardAccountState& before,const OrchardAccountState& after);
+OrchardAccountDelivery::ExpiredOperation ExpiredRow(const orchard::Hash&,const OrchardOperationQueue::Entry&);
+void RecordExpiredInTransaction(sqlite3* db,uint32_t account,const std::vector<OrchardAccountDelivery::ExpiredOperation>&);
+// An archived old-format payment whose block was undone and that no block before
+// the switch took. No later block can take it, so it does not come back once
+// the switch is deep enough, and its coins stay free.
+bool MissedSwitch(const OrchardAccountState& account,uint8_t network,
+        const OrchardOperationQueue::Entry& entry,uint32_t fork,const OrchardWalletRestoreLookups& lookups,
+        const std::function<StatusOr<uint256>(uint32_t)>& selected){
+    if(!consensus::DineroOldFormatReleased(network,account.Scan().Checkpoint().height)||
+       !OrchardOperationQueue::IsOldFormat(entry))return false;
+    const uint32_t last=consensus::DineroShieldedHeight(network)-1;
+    if(fork>=last)return true;
+    // This is asked with every block, and the fork can be far below. The block
+    // hash stands for the whole branch, so one search of a branch is enough.
+    const auto branch=selected(last);
+    if(!branch.ok())throw consensus::OrchardStateLookupError(branch.status());
+    static std::mutex mutex;static std::set<std::pair<orchard::Hash,uint256>> searched;
+    const auto key=std::pair(entry.message,*branch);
+    {std::lock_guard<std::mutex> lock(mutex);if(searched.contains(key))return true;}
+    if(account.FindOnBranch(entry,fork,last,lookups,selected))return false;
+    std::lock_guard<std::mutex> lock(mutex);
+    if(searched.size()>=1024)searched.clear();
+    searched.insert(key);return true;
+}
+// An archived payment whose block was undone and that has since lost a coin or a
+// note to another one, so long ago that it would be dropped with the next block.
+bool LostForGood(const OrchardAccountState& account,const OrchardOperationQueue::Entry& entry,
+        uint32_t fork,const OrchardWalletRestoreLookups& lookups,const std::function<StatusOr<uint256>(uint32_t)>& selected){
+    const auto tip=account.Scan().Checkpoint().height;
+    if(tip<fork||tip-fork<OrchardAccountState::kLostDepth)return false;
+    const uint32_t last=tip-OrchardAccountState::kLostDepth+1;
+    // This is asked with every block, and the fork can be far below. What was
+    // read of a branch stays true while its last block is on the chain.
+    struct Searched {uint32_t fork,height;uint256 hash;bool lost;};
+    static std::mutex mutex;static std::map<orchard::Hash,Searched> searched;
+    const auto at=[&](uint32_t height){
+        const auto hash=selected(height);
+        if(!hash.ok())throw consensus::OrchardStateLookupError(hash.status());
+        return *hash;
+    };
+    std::optional<Searched> before;
+    {std::lock_guard<std::mutex> lock(mutex);if(const auto found=searched.find(entry.message);found!=searched.end())before=found->second;}
+    if(before&&(before->fork!=fork||before->height>last||at(before->height)!=before->hash))before.reset();
+    if(before&&before->lost)return true;
+    const auto seen=account.FindOnBranch(entry,before?before->height:fork,last,lookups,selected);
+    const bool lost=seen&&seen->outcome==OrchardAccountState::OperationOutcome::Conflicted;
+    const uint32_t height=lost?seen->height:seen?seen->height-1:last;
+    std::lock_guard<std::mutex> lock(mutex);
+    if(searched.size()>=1024)searched.clear();
+    searched.insert_or_assign(entry.message,Searched{fork,height,at(height),lost});return lost;
+}
+// Reading a catalog walks through every old state of an account, only to prove
+// each one and to find the state before it. An old state never changes, so once
+// it was restored in full from exactly these bytes, at exactly this place in the
+// chain, it is not restored again. Holds digests only; process memory only.
+class CheckedStates {
+public:
+    static CheckedStates& Instance(){static CheckedStates states;return states;}
+    static orchard::Hash Key(const orchard::WalletStorageIdentity& owner,const OrchardAccountDelivery::Profile& p,
+            const orchard::FullViewingKeyBytes& viewing,const uint256& origin,const storage::OrchardStoredState& at,
+            const orchard::LoadedWalletState& saved,bool recovery=false){
+        // A recovery also requires its states to hold no operations.
+        std::vector<uint8_t> facts{'D','N','O','W','S','C','0',uint8_t(recovery?'2':'1')};
+        const auto put=[&](const auto& bytes){facts.insert(facts.end(),bytes.begin(),bytes.end());};
+        const auto num=[&](uint64_t value){for(int i=0;i<8;++i)facts.push_back(uint8_t(value>>(8*i)));};
+        num(uint64_t(owner.network));put(owner.genesis);put(owner.wallet_id);num(owner.account);
+        num(p.domain.network_code);put(p.domain.genesis_wire);num(p.domain.branch_id);num(p.activation);num(p.account);
+        put(origin);num(at.height);put(at.block_hash);put(at.anchor);num(at.pool_balance);num(at.tree_size);
+        num(at.frontier.size());put(at.frontier);num(saved.revision);num(saved.state.Bytes().size());
+        const std::unique_ptr<EVP_MD_CTX,decltype(&EVP_MD_CTX_free)> hash(EVP_MD_CTX_new(),EVP_MD_CTX_free);
+        orchard::Hash key{};unsigned int length=0;
+        Check(hash&&EVP_DigestInit_ex(hash.get(),EVP_sha256(),nullptr)==1&&
+            EVP_DigestUpdate(hash.get(),facts.data(),facts.size())==1&&
+            EVP_DigestUpdate(hash.get(),viewing.data(),viewing.size())==1&&
+            EVP_DigestUpdate(hash.get(),saved.state.Bytes().data(),saved.state.Bytes().size())==1&&
+            EVP_DigestFinal_ex(hash.get(),key.data(),&length)==1&&length==key.size());
+        return key;
+    }
+    // The revision of the state before it, if this one was restored before.
+    std::optional<uint64_t> Parent(const orchard::Hash& key){
+        std::lock_guard<std::mutex> lock(mutex_);const auto found=parents_.find(key);
+        return found==parents_.end()?std::nullopt:std::optional(found->second);
+    }
+    void Remember(const orchard::Hash& key,uint64_t parent){
+        std::lock_guard<std::mutex> lock(mutex_);
+        if(!parents_.emplace(key,parent).second)return;
+        order_.push_back(key);
+        if(order_.size()>OrchardOwnershipInventory::kMaxRows){parents_.erase(order_.front());order_.pop_front();}
+    }
+    void Clear(){std::lock_guard<std::mutex> lock(mutex_);parents_.clear();order_.clear();}
+private:
+    std::mutex mutex_;
+    std::map<orchard::Hash,uint64_t> parents_;
+    std::deque<orchard::Hash> order_;
+};
+bool DineroPoolOpen(const RuntimeAccountReplay& view) {
+    return consensus::DineroShieldedActive(view.Profile().domain.network_code,view.Point(view.Head()).checkpoint.height+1);
+}
+// The address decides the format of a new request, and the next block accepts
+// only one: the old one before the switch, the Dinero one from it on. A request
+// of the other format would set funds aside for a transaction that cannot be
+// mined. Retries and cancellations of earlier requests do not come here.
+void CheckPrivateRecipients(const RuntimeAccountReplay& view,std::span<const orchard::WalletPayment> payments) {
+    using Kind=OrchardSwitchRefusal::Kind;
+    const bool open=DineroPoolOpen(view);
+    for(const auto& payment:payments)if(payment.recipient.IsDinero()!=open)
+        throw OrchardSwitchRefusal(open?Kind::OldAddress:Kind::NewAddress,
+            view.Profile().domain.network_code,consensus::DineroShieldedHeight(view.Profile().domain.network_code));
+}
+// A payment from old notes. They are only moved into the Dinero pool now.
+void CheckOldSpendOpen(const RuntimeAccountReplay& view,std::span<const orchard::WalletPayment> payments) {
+    CheckPrivateRecipients(view,payments);
+    if(DineroPoolOpen(view))
+        throw OrchardSwitchRefusal(OrchardSwitchRefusal::Kind::OldCoins,
+            view.Profile().domain.network_code,consensus::DineroShieldedHeight(view.Profile().domain.network_code));
 }
 void Exec(sqlite3* db,const char* sql) { Check(sqlite3_exec(db,sql,nullptr,nullptr,nullptr)==SQLITE_OK); }
 struct Transaction {
@@ -397,6 +531,7 @@ struct OrchardAccountDelivery::Owner {
             const OrchardAccountDelivery::Profile& p,const RuntimeAccountReplay& view){
         const auto receipt=current.account.Delivery();
         const auto selected=view.SelectedHashes({receipt.sequence,receipt.digest});
+        const auto origin=view.Point({}).checkpoint.height;
         OrchardOperationArchive archive(lease->Database(),identity,p.domain,seed->Bytes());
         auto cursor=archive.Begin(current.account);
         while(cursor.Remaining()){
@@ -406,17 +541,23 @@ struct OrchardAccountDelivery::Owner {
                 // Fully restored pending entries already own their reservations
                 // and may carry a newer observation. Never replace their bytes.
                 if(current.account.Operations().Entries().contains(located.Id()))continue;
+                if(record.observation.height<=origin)continue; // This view cannot replace it.
                 if(record.observation.height<=current.account.Scan().Checkpoint().height){
                     const auto hash=selected(record.observation.height);
                     if(!hash.ok())throw consensus::OrchardStateLookupError(hash.status());
                     Check(!hash->IsNull());
                     if(*hash==record.observation.block_hash)continue;
                 }
+                // It comes back when there is room. Until then its coins are free.
+                if(current.account.Operations().Entries().size()>=OrchardOperationQueue::kMaxPending)continue;
                 // A legacy owner may already have scanned the replacement
                 // branch without this operation present. Reacquire reservations
                 // AND replay real bodies from the actual fork before commit.
                 const RuntimeOutboxCursor position{receipt.sequence,receipt.digest};
                 const auto fork=view.ForkHeight(position,record.observation.block_hash,record.observation.height);
+                const auto& entry=record.operation.Entries().at(located.Id());
+                if(MissedSwitch(current.account,p.domain.network_code,entry,fork,view.Point(position).lookups,selected)||
+                   LostForGood(current.account,entry,fork,view.Point(position).lookups,selected))continue;
                 auto staged=archive.StageReactivate(current.revision,current.account,located,selected);
                 current={staged.revision,std::move(staged.account)};
                 auto observed=current.account.ObserveReactivatedOperation(located.Id(),fork,view.Point(position).lookups,selected);
@@ -439,6 +580,64 @@ struct OrchardAccountDelivery::Owner {
         return Replace(current.revision,current.account.RewindDelivery(event,block,prior)
             .WithParentSnapshotRevision(prior.ParentSnapshotRevision()));
     }
+    // The end of the disconnects that begin with this event.
+    static RuntimeOutboxCursor EndOfRewind(const RuntimeAccountReplay& view,uint64_t sequence){
+        auto last=view.Event(sequence)->cursor;
+        while(last.sequence<view.Head().sequence){
+            const auto next=view.Event(last.sequence+1);
+            if(next->direction!=RuntimeBlockDirection::Disconnect)break;
+            last=next->cursor;
+        }
+        return last;
+    }
+    // Whether this record has the place at which the account stands. Without a
+    // delivered block that is the block the record begins with.
+    static bool InRecord(const RuntimeAccountReplay& view,const orchard::WalletStateBytes& state,
+            const OrchardAccountDelivery::Profile& p,const ViewingKey& viewing){
+        const auto receipt=OrchardAccountState::ReadDeliveryMetadata(state,p.domain,viewing.bytes,p.activation,{});
+        if(receipt.sequence)return view.Holds({receipt.sequence,receipt.digest});
+        const auto origin=view.Point({}).checkpoint;
+        return OrchardAccountState::ReadScanLocator(state,p.domain,viewing.bytes,p.activation)==
+            std::pair(origin.height,origin.block_hash);
+    }
+    // The account at a place of the record, scanned from its first private
+    // block along the chain that is selected there. Nothing if a block on the
+    // way is older than the pool.
+    static std::optional<OrchardAccountState> Rescan(const orchard::WalletStateBytes& from,const RuntimeAccountReplay& view,
+            RuntimeOutboxCursor to,const OrchardAccountDelivery::Profile& p,const ViewingKey& viewing){
+        const auto origin=view.Point({}).checkpoint;
+        const auto blocks=view.BranchAbove(to,origin.block_hash,origin.height);
+        if(!blocks)return std::nullopt;
+        auto state=OrchardAccountState::RestoreForRescan(from,p.domain,viewing.bytes,p.activation,
+            view.ActivationOrigin().checkpoint.block_hash);
+        for(uint32_t height=p.activation;height<=view.ActivationPrefixHeight();++height){
+            RuntimeReplayCancellationScope::ThrowIfCancelled();
+            const auto step=view.PrefixStep(height);
+            state=state.AdvanceScan(step.context,*step.block,*step.state,*step.authorizations);
+        }
+        Check(state.Scan().Checkpoint()==origin);
+        return Along(std::move(state),view,*blocks,to);
+    }
+    static OrchardAccountState Along(OrchardAccountState state,const RuntimeAccountReplay& view,
+            const std::vector<uint64_t>& blocks,RuntimeOutboxCursor to){
+        for(const auto sequence:blocks){
+            RuntimeReplayCancellationScope::ThrowIfCancelled();
+            const auto event=view.Event(sequence);
+            state=state.AdvanceScan(event->context,*view.Block(sequence),*view.State(sequence),*view.Authorizations(sequence));
+        }
+        return state.WithDelivery({to.sequence,to.digest});
+    }
+    // The account at a later place of the record, scanned along the chain that
+    // is selected there. An account whose own tip is not on that chain starts
+    // again at the beginning of the record. Signed operations, the archive and
+    // issued addresses stay; what the chain did with operations is observed
+    // anew. Nothing if a block on the way is older than the pool.
+    static std::optional<OrchardAccountState> Follow(const OrchardAccountState& from,const RuntimeAccountReplay& view,
+            RuntimeOutboxCursor to,const OrchardAccountDelivery::Profile& p,const ViewingKey& viewing){
+        const auto blocks=view.BranchAbove(to,from.Scan().Checkpoint().block_hash,from.Scan().Checkpoint().height);
+        return blocks?std::optional(Along(from,view,*blocks,to)):Rescan(from.Encode(),view,to,p,viewing);
+    }
+    static inline std::atomic<uint64_t> captures{0},old_states_restored{0};
     // Own authenticated bytes for the entire declared catalog. No seed,
     // SQLite connection or wallet lease survives capture. Restoring scans is
     // deliberately separate from acquiring and checking these owners.
@@ -506,17 +705,20 @@ struct OrchardAccountDelivery::Owner {
                 const auto& captured=ownership.accounts[i];const auto& payload=*bytes[i];
                 const auto& entry=captured.entry;
                 const Profile profile{{entry.network,entry.genesis,entry.branch},entry.activation,entry.account};
-                const auto restore=[&](const orchard::LoadedWalletState& saved){
+                const auto point_of=[&](const orchard::LoadedWalletState& saved){
+                    RuntimeReplayCancellationScope::ThrowIfCancelled();
                     const auto receipt=OrchardAccountState::ReadDeliveryMetadata(saved.state,profile.domain,
                         payload.viewing.bytes,profile.activation,origin);
-                    const auto point=points({receipt.sequence,receipt.digest});
+                    return points({receipt.sequence,receipt.digest});
+                };
+                const auto restore=[&](const orchard::LoadedWalletState& saved,const RestorePoint& point){
                     auto state=OrchardAccountState::Restore(saved.state,profile.domain,payload.viewing.bytes,
                         profile.activation,point.checkpoint,point.lookups);
                     Check(state.ParentSnapshotRevision()<saved.revision);
                     ValidateBoundRequests(state.Operations(),captured.identity,profile);
                     return state;
                 };
-                auto current=restore(payload.current);
+                auto current=restore(payload.current,point_of(payload.current));
                 // Preserve the exact current-owner check formerly performed
                 // by OrchardOperationArchive::Begin under the transaction.
                 Check(Equal(payload.current.state,current.Encode())&&
@@ -529,17 +731,27 @@ struct OrchardAccountDelivery::Owner {
                 while(revision){
                     Check(++predecessors<=65536&&revision<upper);
                     const auto found=retained.find(revision);Check(found!=retained.end());
-                    auto parent=restore(*found->second);upper=revision;revision=parent.ParentSnapshotRevision();
+                    const auto point=point_of(*found->second);
+                    const auto key=CheckedStates::Key(captured.identity,profile,payload.viewing.bytes,origin,point.checkpoint,*found->second);
+                    auto parent=CheckedStates::Instance().Parent(key);
+                    if(!parent){
+                        parent=restore(*found->second,point).ParentSnapshotRevision();
+                        old_states_restored.fetch_add(1,std::memory_order_relaxed);
+                        CheckedStates::Instance().Remember(key,*parent);
+                    }
+                    upper=revision;revision=*parent;
                 }
                 std::vector<std::pair<orchard::Hash,uint64_t>> archives;
-                for(const auto& record:captured.current.archive)
+                std::vector<OrchardAccountDelivery::FinishedOperation> finished;
+                for(const auto& record:captured.current.archive){
                     archives.emplace_back(record.identity.wallet_id,record.record.revision);
-                result.accounts.push_back({entry.account,{payload.current.revision,std::move(current)},std::move(archives)});
+                    finished.push_back(Finished(record));
+                }
+                result.accounts.push_back({entry.account,{payload.current.revision,std::move(current)},std::move(archives),std::move(finished)});
             }
             return result;
         }
     };
-    static inline std::atomic<uint64_t> captures{0};
     static std::unique_ptr<CapturedCatalog> CaptureCatalog(WalletManager& wallet,uint64_t session,const Profile& profile){
         captures.fetch_add(1,std::memory_order_relaxed);
         const ValidatedViewingKeyScope viewing_once; // one proof per key per capture
@@ -548,6 +760,9 @@ struct OrchardAccountDelivery::Owner {
         auto seed=lease->CopyRecoverySeed(session);
         auto result=std::make_unique<CapturedCatalog>(
             OrchardOwnershipInventory::Read(lease->Database(),seed->Bytes()),lease->InstanceToken());
+        if(result->ownership.catalog.recovered&&profile.account!=0)
+            throw std::runtime_error("This wallet was restored from its words, which brings back private account 0 only. "
+                "Other private accounts need the wallet file they were created in.");
         Check(result->ownership.catalog.Covers({profile.account,static_cast<uint8_t>(profile.domain.network_code),
             profile.domain.genesis_wire,profile.domain.branch_id,profile.activation}));
         // A confirmed shield stays in every later revision's queue, so the
@@ -580,6 +795,7 @@ struct OrchardAccountDelivery::Owner {
             auto bytes=std::make_unique<CapturedCatalog::AccountBytes>(keys,std::move(*saved));
             std::map<uint64_t,const OrchardAccountMetadata*> parents;
             for(const auto& retained:account.retained_accounts){
+                RuntimeReplayCancellationScope::ThrowIfCancelled();
                 bytes->retained.push_back(store.ReadRetained(retained.revision));
                 Check(parents.emplace(retained.revision,&retained.metadata).second);
             }
@@ -699,13 +915,20 @@ std::unique_ptr<OrchardAccount0RecoveryPlan> OrchardAccountDelivery::PrepareReco
         data->identity=ExistingIdentity(lease->Database(),p,false);data->instance=lease->InstanceToken();
         const auto keys=orchard::WalletKeys::FromSeed(seed->Bytes(),0);viewing=std::make_unique<Owner::ViewingKey>(keys);
         if(!admitted){
-            if(restart){
-                Exec(lease->Database(),"DROP TABLE IF EXISTS orchard_recovery_retained");
-                Exec(lease->Database(),"DROP TABLE IF EXISTS orchard_recovery_snapshots");
-                Exec(lease->Database(),"DROP TABLE IF EXISTS orchard_recovery_schema");
-            }
+            const auto drop_staging=[](sqlite3* db){
+                Exec(db,"DROP TABLE IF EXISTS orchard_recovery_retained");
+                Exec(db,"DROP TABLE IF EXISTS orchard_recovery_snapshots");
+                Exec(db,"DROP TABLE IF EXISTS orchard_recovery_schema");
+            };
+            if(restart)drop_staging(lease->Database());
             if(RecoveryTables(lease->Database())){
                 Store store(lease->Database(),data->identity,seed->Bytes(),scope);saved=store.Read();Check(saved.has_value());
+                // What another record of the chain began is of no use in this one.
+                const auto receipt=OrchardAccountState::ReadDeliveryMetadata(saved->state,p.domain,viewing->bytes,p.activation,{});
+                const auto [height,hash]=OrchardAccountState::ReadScanLocator(saved->state,p.domain,viewing->bytes,p.activation);
+                if(!(receipt.sequence?view.Holds({receipt.sequence,receipt.digest}):view.HoldsUnapplied(height,hash))){
+                    drop_staging(lease->Database());saved.reset();
+                }
             }
         }
         tx.Commit();
@@ -722,8 +945,10 @@ std::unique_ptr<OrchardAccount0RecoveryPlan> OrchardAccountDelivery::PrepareReco
             data->stamp=before;return std::move(inventory.accounts.front().state);
         };
         auto current=read_complete();
-        for(size_t work=0;work<64&&current.account.Delivery().sequence<head.sequence;++work)
+        for(size_t work=0;work<64&&current.account.Delivery().sequence<head.sequence;++work){
+            RuntimeReplayCancellationScope::ThrowIfCancelled();
             current=ApplyForReplay(w,session,p,current.revision,view,current.account.Delivery().sequence+1);
+        }
         current=read_complete();data->revision=current.revision;data->state_digest=RecoveryDigest(current.account.Encode());
         const auto receipt=current.account.Delivery();const auto checkpoint=current.account.Scan().Checkpoint();
         data->observation={receipt.sequence==head.sequence,true,receipt.sequence,head.sequence,checkpoint.height,checkpoint.block_hash};
@@ -743,16 +968,30 @@ std::unique_ptr<OrchardAccount0RecoveryPlan> OrchardAccountDelivery::PrepareReco
         Store::InitializeSchemaUnderTransaction(lease->Database(),scope);Store store(lease->Database(),data->identity,seed->Bytes(),scope);
         Check(store.StageReplaceRetaining(0,bytes)==1);saved=store.Read();Check(saved.has_value());tx.Commit();
     }
-    const auto restore=[&](const orchard::LoadedWalletState& row){
+    const auto point_of=[&](const orchard::LoadedWalletState& row){
         const auto receipt=OrchardAccountState::ReadDeliveryMetadata(row.state,p.domain,viewing->bytes,p.activation,origin.block_hash);
-        const auto point=[&]{
-            if(receipt.sequence)return view.Point({receipt.sequence,receipt.digest});
-            Check(receipt.digest.IsNull());
-            const auto [height,hash]=OrchardAccountState::ReadScanLocator(row.state,p.domain,viewing->bytes,p.activation);
-            return view.UnappliedPrefixPoint(height,hash);
-        }();
+        if(receipt.sequence)return view.Point({receipt.sequence,receipt.digest});
+        Check(receipt.digest.IsNull());
+        const auto [height,hash]=OrchardAccountState::ReadScanLocator(row.state,p.domain,viewing->bytes,p.activation);
+        return view.UnappliedPrefixPoint(height,hash);
+    };
+    const auto restore=[&](const orchard::LoadedWalletState& row){
+        const auto point=point_of(row);
         auto account=OrchardAccountState::Restore(row.state,p.domain,viewing->bytes,p.activation,point.checkpoint,point.lookups);
         Check(account.ParentSnapshotRevision()<row.revision&&account.Operations().Entries().empty());return account;
+    };
+    // Every pass goes through all saved states. As in CapturedCatalog::Restore,
+    // the same bytes at the same place in the chain are proved in full once.
+    const auto parent_of=[&](const orchard::LoadedWalletState& row){
+        RuntimeReplayCancellationScope::ThrowIfCancelled();
+        const auto key=CheckedStates::Key(data->identity,p,viewing->bytes,origin.block_hash,point_of(row).checkpoint,row,true);
+        auto parent=CheckedStates::Instance().Parent(key);
+        if(!parent){
+            parent=restore(row).ParentSnapshotRevision();
+            Owner::old_states_restored.fetch_add(1,std::memory_order_relaxed);
+            CheckedStates::Instance().Remember(key,*parent);
+        }
+        return *parent;
     };
     auto current=restore(*saved);
     const auto read_parent=[&](uint64_t revision){
@@ -761,26 +1000,49 @@ std::unique_ptr<OrchardAccount0RecoveryPlan> OrchardAccountDelivery::PrepareReco
         const auto now=store.Read();Check(now&&now->revision==saved->revision&&RecoveryDigest(now->state)==RecoveryDigest(saved->state));
         auto parent=store.ReadRetained(revision);tx.Commit();return parent;
     };
-    size_t work=0;
-    for(;work<64&&!current.Delivery().sequence&&current.Scan().Checkpoint().height<view.ActivationPrefixHeight();++work){
-        const auto step=view.PrefixStep(current.Scan().Checkpoint().height+1);
-        auto next=current.Advance(step.context,*step.block,*step.state,*step.authorizations);
+    const auto stage=[&](OrchardAccountState next){
+        const auto bytes=next.Encode();
+        auto lease=w.AcquireDatabaseLease();RequireShieldFullSync(lease->Database());Transaction tx(lease->Database());
+        auto seed=lease->CopyRecoverySeed(session);unknown(lease,seed);Store store(lease->Database(),data->identity,seed->Bytes(),scope);
+        const auto now=store.Read();Check(now&&now->revision==saved->revision&&RecoveryDigest(now->state)==RecoveryDigest(saved->state));
+        const auto revision=store.StageReplaceRetaining(saved->revision,bytes);saved=store.Read();Check(saved&&saved->revision==revision);tx.Commit();
+        current=std::move(next);
+    };
+    // One pass takes a bounded number of blocks, and a stop request ends it early.
+    constexpr uint64_t far_blocks=1024,near_blocks=64;
+    if(!current.Delivery().sequence&&current.Scan().Checkpoint().height<view.ActivationPrefixHeight()){
         // This is an uncertified scan, not delivery. A fresh v6 source cannot
         // undo below its real import floor, so no pre-floor state links a
-        // parent row (parent links require a delivered event).
-        next=next.WithParentSnapshotRevision(0);
-        const auto bytes=next.Encode();
-        {
-            auto lease=w.AcquireDatabaseLease();RequireShieldFullSync(lease->Database());Transaction tx(lease->Database());
-            auto seed=lease->CopyRecoverySeed(session);unknown(lease,seed);Store store(lease->Database(),data->identity,seed->Bytes(),scope);
-            const auto now=store.Read();Check(now&&now->revision==saved->revision&&RecoveryDigest(now->state)==RecoveryDigest(saved->state));
-            const auto revision=store.StageReplaceRetaining(saved->revision,bytes);saved=store.Read();Check(saved&&saved->revision==revision);tx.Commit();
+        // parent row (parent links require a delivered event), and only the
+        // last one of a pass is saved.
+        auto next=current;
+        for(uint64_t work=0;work<far_blocks&&next.Scan().Checkpoint().height<view.ActivationPrefixHeight();++work){
+            RuntimeReplayCancellationScope::ThrowIfCancelled();
+            const auto step=view.PrefixStep(next.Scan().Checkpoint().height+1);
+            next=next.Advance(step.context,*step.block,*step.state,*step.authorizations);
         }
-        current=std::move(next);
+        stage(next.WithParentSnapshotRevision(0));
     }
-    for(;work<64&&current.Scan().Checkpoint().height>=view.ActivationPrefixHeight()&&current.Delivery().sequence<head.sequence;++work){
-        const auto sequence=current.Delivery().sequence+1;const auto event=view.Event(sequence);
-        auto next=[&]{
+    // As in ordinary delivery, only the last events get a revision each, for
+    // the rewinds near the tip. All events before them are taken in one scan.
+    bool followed=false;
+    for(uint64_t work=0;work<near_blocks&&current.Scan().Checkpoint().height>=view.ActivationPrefixHeight()&&current.Delivery().sequence<head.sequence;++work){
+        RuntimeReplayCancellationScope::ThrowIfCancelled();
+        const auto done=current.Delivery().sequence,sequence=done+1;const auto event=view.Event(sequence);
+        RuntimeOutboxCursor far;
+        if(head.sequence-done>kRetainedWindow){
+            if(followed)break;
+            far=view.Event(std::min(head.sequence-kRetainedWindow,done+far_blocks))->cursor;
+        }
+        // The saved states do not reach below this block any more: scan to the
+        // end of the rewind instead of taking the block back.
+        if(event->direction==RuntimeBlockDirection::Disconnect&&event->IsOrchardProfile()&&!current.ParentSnapshotRevision()){
+            const auto end=Owner::EndOfRewind(view,sequence);if(end.sequence>far.sequence)far=end;
+        }
+        if(far.sequence)if(auto later=Owner::Follow(current,view,far,p,*viewing)){
+            stage(std::move(*later));followed=true;continue;
+        }
+        stage([&]{
             if(!event->IsOrchardProfile())return current.ApplyHistoricalDelivery(*event);
             const auto block=view.Block(sequence);
             if(event->direction==RuntimeBlockDirection::Connect){
@@ -790,31 +1052,23 @@ std::unique_ptr<OrchardAccount0RecoveryPlan> OrchardAccountDelivery::PrepareReco
             const auto revision=current.ParentSnapshotRevision();Check(revision&&revision<saved->revision);
             const auto parent=restore(read_parent(revision));
             return current.RewindDelivery(*event,*block,parent).WithParentSnapshotRevision(parent.ParentSnapshotRevision());
-        }();
-        const auto bytes=next.Encode();
-        {
-            auto lease=w.AcquireDatabaseLease();RequireShieldFullSync(lease->Database());Transaction tx(lease->Database());
-            auto seed=lease->CopyRecoverySeed(session);unknown(lease,seed);Store store(lease->Database(),data->identity,seed->Bytes(),scope);
-            const auto now=store.Read();Check(now&&now->revision==saved->revision&&RecoveryDigest(now->state)==RecoveryDigest(saved->state));
-            const auto revision=store.StageReplaceRetaining(saved->revision,bytes);saved=store.Read();Check(saved&&saved->revision==revision);tx.Commit();
-        }
-        current=std::move(next);
+        }());
     }
     const auto receipt=current.Delivery();const auto checkpoint=current.Scan().Checkpoint();
     data->observation={receipt.sequence==head.sequence,false,receipt.sequence,head.sequence,checkpoint.height,checkpoint.block_hash};
     {
         // Bound uncertified disk retention after EVERY chunk, not only at final
-        // publication. A chunk can temporarily add at most 64 snapshots to this
+        // publication. A chunk can temporarily add at most 65 snapshots to this
         // 256-parent window. Older cache is not active/pending ownership. Deep
         // source/wallet rewinds refuse; never invent a missing parent or cursor.
         std::vector<uint64_t> keep;auto parent=current.ParentSnapshotRevision();
         std::optional<orchard::WalletStateBytes> cut;uint64_t cut_revision=0;
         while(parent&&keep.size()<256){
-            const auto row=read_parent(parent);auto prior=restore(row);keep.push_back(parent);
-            if(keep.size()==256&&prior.ParentSnapshotRevision()){
-                cut_revision=parent;cut=prior.WithParentSnapshotRevision(0).Encode();
+            const auto row=read_parent(parent);const auto prior=parent_of(row);keep.push_back(parent);
+            if(keep.size()==256&&prior){
+                cut_revision=parent;cut=restore(row).WithParentSnapshotRevision(0).Encode();
             }
-            parent=prior.ParentSnapshotRevision();
+            parent=prior;
         }
         {
             auto lease=w.AcquireDatabaseLease();RequireShieldFullSync(lease->Database());Transaction tx(lease->Database());
@@ -834,7 +1088,7 @@ std::unique_ptr<OrchardAccount0RecoveryPlan> OrchardAccountDelivery::PrepareReco
             auto lease=w.AcquireDatabaseLease();data->stamp=RecoveryStamp(lease->Database());
             Check(RecoveryNumber(lease->Database(),"SELECT count(*) FROM orchard_recovery_retained")==int64_t(keep.size()));
         }
-        for(const auto revision:keep){(void)restore(read_parent(revision));auto lease=w.AcquireDatabaseLease();Check(RecoveryStamp(lease->Database())==data->stamp);}
+        for(const auto revision:keep){(void)parent_of(read_parent(revision));auto lease=w.AcquireDatabaseLease();Check(RecoveryStamp(lease->Database())==data->stamp);}
         data->revision=saved->revision;data->state_digest=RecoveryDigest(saved->state);
         auto& proof=data->proof;proof.origin={uint8_t(p.domain.network_code),p.domain.genesis_wire,p.domain.branch_id,p.activation,origin.height,{}};
         std::copy(origin.block_hash.begin(),origin.block_hash.end(),proof.origin.block.begin());
@@ -949,7 +1203,7 @@ bool SameCatalog(const OrchardAccountDelivery::CatalogEnrolled& a,const OrchardA
 }
 struct OrchardCatalogRecoveryPlan::Data {
     struct Step { bool retaining; orchard::LoadedWalletState next; };
-    struct Account { OrchardAccountDelivery::Applied result; std::vector<Step> steps; };
+    struct Account { OrchardAccountDelivery::Applied result; std::vector<Step> steps; std::vector<OrchardAccountDelivery::ExpiredOperation> expired; };
     std::unique_ptr<OrchardAccountDelivery::Owner::CapturedCatalog> expected;
     std::shared_ptr<const RuntimeAccountReplay> replay;
     OrchardAccountDelivery::Profile profile;
@@ -1068,34 +1322,63 @@ void OrchardAccountDelivery::CompleteCatalogRecoveryWithPoints(OrchardCatalogRec
     data->accounts.clear();
     const auto& view=*data->replay;const auto& profile=data->profile;
     data->accounts.reserve(data->before.accounts.size());
+    // How many revisions one plan may add to each account. BoundRetainedHistory
+    // removes the old ones only after the plan.
+    const uint64_t single=std::min<size_t>(kRetainedSlack,
+        (OrchardOwnershipInventory::kMaxRows-kRetainedBudget)/std::max<size_t>(1,data->before.accounts.size()));
     for(size_t i=0;i<data->before.accounts.size();++i){
         const auto& before=data->before.accounts[i];const auto& captured=data->expected->ownership.accounts[i];
         auto& payload=*data->expected->bytes[i];
         Check(before.number==captured.entry.account);
         const Profile p{profile.domain,profile.activation,before.number};
         auto current=before.state;
-        data->accounts.push_back({current,{}});auto& planned=data->accounts.back();
+        data->accounts.push_back({current,{},{}});auto& planned=data->accounts.back();
         const auto replace=[&](OrchardAccountState next,bool retaining){
             Check(current.revision<uint64_t(INT64_MAX));const auto revision=current.revision+1;
             auto encoded=next.Encode();planned.steps.push_back({retaining,{revision,std::move(encoded)}});
             current={revision,std::move(next)};
         };
+        // Whether another waiting operation, of any account, has these coins.
+        const auto held_by_another=[&](const auto& entry){
+            for(size_t other=0;other<data->before.accounts.size();++other){
+                const auto& account=(other==i?current:other<i?data->accounts[other].result:data->before.accounts[other].state).account;
+                for(const auto& [_,waiting]:account.Operations().Entries()){
+                    for(const auto& held:waiting.inputs)for(const auto& input:entry.inputs)
+                        if(input.txid_wire==held.txid_wire&&input.output_index==held.output_index)return true;
+                    for(const auto& held:waiting.nullifiers)
+                        if(std::find(entry.nullifiers.begin(),entry.nullifiers.end(),held)!=entry.nullifiers.end())return true;
+                }
+            }
+            return false;
+        };
         const auto reconcile=[&]{
             const auto receipt=current.account.Delivery();const RuntimeOutboxCursor position{receipt.sequence,receipt.digest};
             const auto selected=view.SelectedHashes(position);
+            const auto origin=points({}).checkpoint.height;
             Check(current.account.Archive()==captured.current.metadata.Archive());
             // CaptureCurrent already authenticated this complete head-to-predecessor
             // sequence. Preserve the same traversal and per-reactivation revisions.
             for(const auto& archived:captured.current.archive){
                 const auto& id=archived.id;const auto& record=archived.record;
                 if(current.account.Operations().Entries().contains(id))continue;
+                if(record.observation.height<=origin)continue; // This view cannot replace it.
                 const auto& checkpoint=current.account.Scan().Checkpoint();
                 if(record.observation.height<=checkpoint.height){
                     const auto hash=selected(record.observation.height);
                     if(!hash.ok())throw consensus::OrchardStateLookupError(hash.status());
                     Check(!hash->IsNull());if(*hash==record.observation.block_hash)continue;
                 }
+                const auto& entry=record.operation.Entries().at(id);
                 const auto fork=view.ForkHeight(position,record.observation.block_hash,record.observation.height);
+                if(MissedSwitch(current.account,p.domain.network_code,entry,fork,points(position).lookups,selected)||
+                   LostForGood(current.account,entry,fork,points(position).lookups,selected)){
+                    if(std::none_of(planned.expired.begin(),planned.expired.end(),[&](const auto& gone){return gone.id==id;}))
+                        planned.expired.push_back(ExpiredRow(id,entry));
+                    continue;
+                }
+                // It comes back when there is room. Until then its coins are free.
+                if(current.account.Operations().Entries().size()>=OrchardOperationQueue::kMaxPending||
+                   held_by_another(entry))continue;
                 const auto tip=selected(checkpoint.height);
                 if(!tip.ok())throw consensus::OrchardStateLookupError(tip.status());
                 Check(*tip==checkpoint.block_hash);
@@ -1107,24 +1390,48 @@ void OrchardAccountDelivery::CompleteCatalogRecoveryWithPoints(OrchardCatalogRec
             }
         };
         if(action==CatalogRecoveryAction::Reconcile)reconcile();
-        if(action==CatalogRecoveryAction::Apply&&current.account.Delivery().sequence<sequence){
-            const auto event=view.Event(sequence);reconcile();
-            if(!event->IsOrchardProfile())replace(current.account.ApplyHistoricalDelivery(*event),true);
-            else if(event->direction==RuntimeBlockDirection::Connect){
-                const auto block=view.Block(sequence);const auto state=view.State(sequence);const auto auth=view.Authorizations(sequence);
-                replace(current.account.AdvanceDelivery(*event,*block,*state,*auth).WithParentSnapshotRevision(current.revision),true);
+        const auto advance=[&](OrchardAccountState next){
+            for(auto& operation:Expired(current.account,next))planned.expired.push_back(std::move(operation));
+            replace(std::move(next),true);
+        };
+        const auto stored=[&](uint64_t revision)->const orchard::WalletStateBytes&{
+            Check(revision<current.revision);
+            for(const auto& step:planned.steps)if(step.next.revision==revision)return step.next.state;
+            if(payload.current.revision==revision)return payload.current.state;
+            const auto found=std::find_if(payload.retained.begin(),payload.retained.end(),
+                [&](const auto& saved){return saved.revision==revision;});Check(found!=payload.retained.end());
+            return found->state;
+        };
+        // Every plan costs several complete readings of the catalog, so one
+        // plan takes the account through all events up to this one. Only the
+        // last of them get a revision each, for the short rewinds near the tip.
+        while(action==CatalogRecoveryAction::Apply&&current.account.Delivery().sequence<sequence){
+            RuntimeReplayCancellationScope::ThrowIfCancelled();
+            const auto next=current.account.Delivery().sequence+1;auto event=view.Event(next);
+            const bool rewind=event->direction==RuntimeBlockDirection::Disconnect;
+            auto far=sequence-next>=single?view.Event(sequence-single)->cursor:RuntimeOutboxCursor{};
+            // The bounded history (v8.2.4) no longer has the state before this
+            // block. Scan to the end of the rewind instead of taking it back.
+            if(rewind&&event->IsOrchardProfile()&&!current.account.ParentSnapshotRevision()){
+                const auto end=Owner::EndOfRewind(view,next);if(end.sequence>far.sequence)far=end;
+            }
+            auto followed=far.sequence>=next?Owner::Follow(current.account,view,far,p,payload.viewing):std::nullopt;
+            if(followed){
+                event=view.Event(far.sequence);advance(std::move(*followed));
             }else{
-                const auto revision=current.account.ParentSnapshotRevision();
-                // A bounded window cut this link: refuse clearly (v8.2.4).
-                if(!revision)throw std::runtime_error(kRewindBeyondWindow);
-                Check(revision<current.revision);
-                const auto found=std::find_if(payload.retained.begin(),payload.retained.end(),
-                    [&](const auto& saved){return saved.revision==revision;});Check(found!=payload.retained.end());
-                const auto parent=points(event->cursor);const auto block=view.Block(sequence);
-                auto prior=OrchardAccountState::Restore(found->state,p.domain,payload.viewing.bytes,p.activation,
-                    parent.checkpoint,parent.lookups);
-                Check(prior.ParentSnapshotRevision()<revision);
-                replace(current.account.RewindDelivery(*event,*block,prior).WithParentSnapshotRevision(prior.ParentSnapshotRevision()),true);
+                reconcile();
+                if(!event->IsOrchardProfile())replace(current.account.ApplyHistoricalDelivery(*event),true);
+                else if(!rewind)advance(current.account.AdvanceDelivery(*event,*view.Block(next),*view.State(next),
+                    *view.Authorizations(next)).WithParentSnapshotRevision(current.revision));
+                else{
+                    const auto revision=current.account.ParentSnapshotRevision();Check(revision!=0);
+                    const auto parent=points(event->cursor);
+                    auto prior=OrchardAccountState::Restore(stored(revision),p.domain,payload.viewing.bytes,p.activation,
+                        parent.checkpoint,parent.lookups);
+                    Check(prior.ParentSnapshotRevision()<revision);
+                    replace(current.account.RewindDelivery(*event,*view.Block(next),prior)
+                        .WithParentSnapshotRevision(prior.ParentSnapshotRevision()),true);
+                }
             }
             reconcile();
             const auto receipt=current.account.Delivery();
@@ -1169,6 +1476,7 @@ OrchardAccountDelivery::Applied OrchardAccountDelivery::CommitCatalogRecoveryAcc
             }
             bytes.current=std::move(step.next);
         }
+        RecordExpiredInTransaction(lease->Database(),p.account,planned.expired);
     }
     // Reauthenticate the complete expected post-write catalog before committing.
     // No scan restore, archive cause computation or proof runs here. The
@@ -1230,7 +1538,7 @@ OrchardAccountDelivery::IssuedReceiver OrchardAccountDelivery::IssueReceiverForR
     Transaction tx(lease->Database());Owner owner(w,session,p,true);
     auto current=owner.RestoreReplay(p,view);
     auto issued=current.account.IssueReceiver(scope);
-    IssuedReceiver result{0,issued.second.EncodeAddress(owner.identity.network)};
+    IssuedReceiver result{0,issued.second.EncodeAddress(owner.identity.network),current.account.NextReceiverIndex(scope)};
     result.revision=owner.Replace(current.revision,std::move(issued.first)).revision;
     tx.Commit();return result;
 }
@@ -1280,6 +1588,7 @@ std::vector<OrchardAccountDelivery::Enrolled> OrchardAccountDelivery::Owner::Rea
         // snapshot table. Recognize only records reached from the restored
         // account's authenticated head; unrelated rows remain a hard refusal.
         std::vector<std::pair<orchard::Hash,uint64_t>> archive_revisions;
+        std::vector<FinishedOperation> finished;
         OrchardOperationArchive archive(owner.lease->Database(),identity,context.domain,owner.seed->Bytes());
         const auto cursor=archive.Begin(account); // Preserve exact current account encoding/owner guard.
         const auto captured=archive.CaptureCurrent(fvk.bytes,context.activation_height);
@@ -1296,8 +1605,9 @@ std::vector<OrchardAccountDelivery::Enrolled> OrchardAccountDelivery::Owner::Rea
             const auto found=inventory.find(record_locator);
             Check(found!=inventory.end()&&found->second==record.revision&&authenticated.insert(record_locator).second);
             archive_revisions.emplace_back(record_locator.first,record.revision);
+            finished.push_back(Finished(archived));
         }
-        result.push_back({identity.account,{saved->revision,std::move(account)},std::move(archive_revisions)});
+        result.push_back({identity.account,{saved->revision,std::move(account)},std::move(archive_revisions),std::move(finished)});
     }
     if(result.empty()&&!allow_empty)throw std::runtime_error("Wallet recovery account baseline reconciliation required");
     Check(authenticated.size()==inventory.size());
@@ -1398,6 +1708,9 @@ ObservedCatalog& Observed(){static ObservedCatalog value;return value;}
 void OrchardAccountDelivery::ForgetObservedCatalog(){
     auto& kept=Observed();std::lock_guard<std::mutex> lock(kept.mutex);
     ++kept.generation;kept.wallet=nullptr;kept.session=0;kept.captured.reset();kept.restored.reset();
+#ifdef DINERO_SHIELDED_POOL
+    ForgetDineroPoolScans();
+#endif
 }
 uint64_t OrchardAccountDelivery::ObservedCatalogRestores(){return Observed().restores.load();}
 std::shared_ptr<const OrchardAccountDelivery::CatalogEnrolled> OrchardAccountDelivery::ObserveCatalogForReplay(
@@ -1497,12 +1810,14 @@ void OrchardAccountDelivery::RememberCatalogRecovery(WalletManager& w,uint64_t s
 void OrchardAccountDelivery::ForgetCatalogRecovery(){
     auto& memo=RecoveryMemo();std::lock_guard<std::mutex> lock(memo.mutex);
     ++memo.generation;memo.wallet=nullptr;memo.session=0;memo.captured.reset();memo.restored.reset();
+    CheckedStates::Instance().Clear();
 }
 uint64_t OrchardAccountDelivery::CatalogRecoveryRestores(){return RecoveryMemo().restores.load();}
 uint64_t OrchardAccountDelivery::CatalogRecoveryGeneration(){
     auto& memo=RecoveryMemo();std::lock_guard<std::mutex> lock(memo.mutex);return memo.generation;
 }
 uint64_t OrchardAccountDelivery::CatalogCaptures() noexcept{return Owner::captures.load();}
+uint64_t OrchardAccountDelivery::OldStatesRestored() noexcept{return Owner::old_states_restored.load();}
 void OrchardAccountDelivery::VerifyCatalogRecoveryReuseForTest(bool on){RecoveryMemo().verify.store(on);}
 namespace {
 // Decrypted catalogs (viewing keys, notes) must not outlive the unlock or the
@@ -1688,9 +2003,16 @@ std::optional<uint64_t> ShieldVirtualSizeBound(std::span<const orchard::Resolved
     const std::vector<orchard::TransparentOutput> transparent(outputs.begin(),outputs.end());
     // A bundle has at least two actions; a shield spends no note.
     const auto actions=static_cast<uint32_t>(std::max<size_t>(payments,2));
-    const uint64_t weight=3*uint64_t(orchard::EnvelopeBytesForActions(bare,transparent,fee,actions))+
-        uint64_t(orchard::EnvelopeBytesForActions(signed_inputs,transparent,fee,actions));
-    return (weight+3)/4;
+    try{
+        const uint64_t weight=3*uint64_t(orchard::EnvelopeBytesForActions(bare,transparent,fee,actions))+
+            uint64_t(orchard::EnvelopeBytesForActions(signed_inputs,transparent,fee,actions));
+        return (weight+3)/4;
+    }catch(const std::invalid_argument&){
+        // Above the size of a transaction: about 780 coins, fewer for key-hash
+        // coins or with several private recipients.
+        if(inputs.size()<400)throw;
+        throw std::runtime_error("Too many coins for one deposit. Nothing was sent. Deposit a smaller amount, and the rest with another deposit.");
+    }
 }
 void RequireShieldFeeRateBeforeChange(std::span<const orchard::ResolvedInput> inputs,bool has_change,
         size_t payments,uint64_t fee,double min_fee_rate){
@@ -1806,7 +2128,7 @@ OrchardAccountDelivery::IssuedReceiver OrchardAccountDelivery::IssueCatalogWithR
     auto issued=account.IssueReceiver(scope);auto encoded=issued.first.Encode();
     const auto expected_revision=creating?0:found->state.revision;
     Check(expected_revision<uint64_t(INT64_MAX));
-    IssuedReceiver result{expected_revision+1,issued.second.EncodeAddress(identity.network)};
+    IssuedReceiver result{expected_revision+1,issued.second.EncodeAddress(identity.network),account.NextReceiverIndex(scope)};
     const auto index=creating?size_t{0}:static_cast<size_t>(found-inventory.accounts.begin());
     if(!creating){
         auto& bytes=*captured->bytes[index];
@@ -1859,6 +2181,10 @@ namespace {
 constexpr const char* kSubmissionTable=
     "CREATE TABLE IF NOT EXISTS orchard_submission_v1(operation_id BLOB PRIMARY KEY CHECK(length(operation_id)=32),"
     "sent INTEGER NOT NULL,attempts INTEGER NOT NULL) WITHOUT ROWID";
+// Operations that were let go of because no block can take them any more. The
+// history row of a signed shield stays (retained snapshots are checked against
+// it), so this is what tells it from a payment that is still waiting.
+constexpr const char* kExpiredTable=WalletManager::kExpiredPaymentTable;
 struct SubmissionStatement {
     sqlite3_stmt* p=nullptr;
     SubmissionStatement(sqlite3* db,const char* sql){Check(sqlite3_prepare_v2(db,sql,-1,&p,nullptr)==SQLITE_OK);}
@@ -1878,6 +2204,28 @@ std::optional<SubmissionRow> SubmissionRead(sqlite3* db,const orchard::Hash& id)
     if(rc==SQLITE_DONE)return std::nullopt;
     const auto sent=sqlite3_column_int64(q.p,0),attempts=sqlite3_column_int64(q.p,1);
     Check((sent==0||sent==1||sent==2)&&attempts>=0);return SubmissionRow{sent==1,attempts,sent==2};
+}
+OrchardAccountDelivery::ExpiredOperation ExpiredRow(const orchard::Hash& id,const OrchardOperationQueue::Entry& entry){
+    OrchardAccountDelivery::ExpiredOperation row;row.id=id;row.shield=entry.shield_request||entry.shield_ready_time;
+    if(entry.phase!=OrchardOperationQueue::Phase::Ready)return row;
+    const auto wire=orchard::TransactionEnvelope::DecodeExact(entry.transaction).Txid();uint256 txid;
+    std::copy(wire.begin(),wire.end(),txid.begin());row.txid=txid.GetHex();return row;
+}
+std::vector<OrchardAccountDelivery::ExpiredOperation> Expired(const OrchardAccountState& before,const OrchardAccountState& after){
+    std::vector<OrchardAccountDelivery::ExpiredOperation> result;
+    for(const auto& [id,entry]:before.Operations().Entries())
+        if(!after.Operations().Entries().contains(id))result.push_back(ExpiredRow(id,entry));
+    return result;
+}
+void RecordExpiredInTransaction(sqlite3* db,uint32_t account,const std::vector<OrchardAccountDelivery::ExpiredOperation>& expired){
+    if(expired.empty())return;
+    Check(db&&!sqlite3_get_autocommit(db));Exec(db,kExpiredTable);
+    for(const auto& row:expired){
+        SubmissionStatement q(db,"INSERT OR IGNORE INTO orchard_expired_v1(operation_id,account,shield,txid) VALUES(?,?,?,?)");
+        q.Id(row.id);
+        Check(sqlite3_bind_int64(q.p,2,account)==SQLITE_OK&&sqlite3_bind_int(q.p,3,row.shield)==SQLITE_OK&&
+            sqlite3_bind_text(q.p,4,row.txid.data(),int(row.txid.size()),SQLITE_TRANSIENT)==SQLITE_OK);q.Done();
+    }
 }
 // In the transaction that makes the operation signed: it exists as signed
 // and has never been handed to anything.
@@ -1927,6 +2275,50 @@ bool OrchardAccountDelivery::SubmissionMayHaveLeft(WalletManager& w,uint64_t ses
     // admitted, and has no attempt whose outcome is unrecorded.
     return !row||row->sent||row->cancelled||row->attempts>0;
 }
+std::vector<OrchardAccountDelivery::ExpiredOperation> OrchardAccountDelivery::ReadExpired(
+        WalletManager& w,uint64_t session,uint32_t account){
+    auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
+    auto* db=lease->Database();std::vector<ExpiredOperation> result;
+    if(!WalletManager::tableExists(db,"orchard_expired_v1"))return result;
+    SubmissionStatement q(db,"SELECT operation_id,shield,txid FROM orchard_expired_v1 WHERE account=? ORDER BY operation_id");
+    Check(sqlite3_bind_int64(q.p,1,account)==SQLITE_OK);
+    int rc;
+    while((rc=sqlite3_step(q.p))==SQLITE_ROW){
+        auto& row=result.emplace_back();Check(sqlite3_column_bytes(q.p,0)==int(row.id.size()));
+        std::memcpy(row.id.data(),sqlite3_column_blob(q.p,0),row.id.size());
+        row.shield=sqlite3_column_int(q.p,1)!=0;
+        row.txid=reinterpret_cast<const char*>(sqlite3_column_text(q.p,2));
+    }
+    Check(rc==SQLITE_DONE);return result;
+}
+static std::string TxidText(const orchard::ResolvedInput& input){
+    uint256 id;std::copy(input.txid_wire.begin(),input.txid_wire.end(),id.begin());return id.GetHex();
+}
+std::vector<std::pair<uint32_t,orchard::Hash>> OrchardAccountDelivery::ReadDepositsSpending(
+        WalletManager& w,uint64_t session,const std::set<std::string>& lost){
+    std::vector<std::pair<uint32_t,orchard::Hash>> result;
+    if(lost.empty()||w.isWalletLocked())return result;
+    auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
+    Transaction tx(lease->Database());
+    const auto seed=lease->CopyRecoverySeed(session);
+    for(const auto& held:OrchardOwnershipInventory::ReadCurrentInputs(lease->Database(),seed->Bytes())){
+        const std::pair deposit(held.account,held.operation);
+        if(lost.contains(TxidText(held.input))&&(result.empty()||result.back()!=deposit))result.push_back(deposit);
+    }
+    tx.Commit();return result;
+}
+std::set<std::string> CoinsHeldByDeposits(WalletManager& w) noexcept {
+    try{
+        auto lease=w.AcquireDatabaseLease();auto* db=lease->Database();
+        std::set<std::string> result;
+        if(!db||w.isWalletLocked())return result;
+        Transaction tx(db);
+        const auto seed=lease->CopyRecoverySeed(lease->Session());
+        for(const auto& held:OrchardOwnershipInventory::ReadCurrentInputs(db,seed->Bytes()))
+            result.insert(TxidText(held.input)+":"+std::to_string(held.input.output_index));
+        tx.Commit();return result;
+    }catch(...){return {};}
+}
 uint64_t OrchardAccountDelivery::CancelReservedForReplay(
         WalletManager& w,uint64_t session,const Profile& p,const RuntimeAccountReplay& view,
         const orchard::Hash& id,OrchardProofJobs* jobs){
@@ -1938,10 +2330,15 @@ uint64_t OrchardAccountDelivery::CancelSignedSpendForReplay(
     Check(bool(in_mempool));
     return CancelOperationForReplay(w,session,p,view,id,nullptr,&in_mempool);
 }
+uint64_t OrchardAccountDelivery::ReleaseLostDepositForReplay(
+        WalletManager& w,uint64_t session,const Profile& p,const RuntimeAccountReplay& view,
+        const orchard::Hash& id,const std::set<std::string>& lost){
+    return CancelOperationForReplay(w,session,p,view,id,nullptr,nullptr,&lost);
+}
 uint64_t OrchardAccountDelivery::CancelOperationForReplay(
         WalletManager& w,uint64_t session,const Profile& p,const RuntimeAccountReplay& view,
         const orchard::Hash& id,OrchardProofJobs* jobs,
-        const std::function<bool(const std::vector<uint8_t>&)>* signed_in_mempool){
+        const std::function<bool(const std::vector<uint8_t>&)>* signed_in_mempool,const std::set<std::string>* lost){
     using Refusal=OrchardOperationNotCancellable;
     Check(p.domain.network_code<=2&&p.account<0x80000000&&p.activation>0);
     const auto context=view.Profile();
@@ -1961,8 +2358,16 @@ uint64_t OrchardAccountDelivery::CancelOperationForReplay(
     const auto& entries=found->state.account.Operations().Entries();
     const auto entry=entries.find(id);
     if(entry==entries.end())
-        throw OrchardOperationNotCancellable(OrchardOperationNotCancellable::Code::NotFound);
-    if(signed_in_mempool){
+        throw OrchardOperationNotCancellable(std::any_of(found->finished.begin(),found->finished.end(),
+            [&](const auto& finished){return finished.id==id;})?OrchardOperationNotCancellable::Code::Observed:
+            OrchardOperationNotCancellable::Code::NotFound);
+    if(lost){
+        // It may have been sent, and undone together with the coin. Only a
+        // block that has it now would show that the coin exists.
+        if(found->state.account.Observations().contains(id))throw Refusal(Refusal::Code::Observed);
+        Check(std::any_of(entry->second.inputs.begin(),entry->second.inputs.end(),
+            [&](const auto& input){return lost->contains(TxidText(input));}));
+    }else if(signed_in_mempool){
         if(entry->second.phase!=OrchardOperationQueue::Phase::Ready)throw Refusal(Refusal::Code::NotSigned);
         if(entry->second.shield_request||entry->second.shield_ready_time)throw Refusal(Refusal::Code::Shield);
         if(found->state.account.Observations().contains(id))throw Refusal(Refusal::Code::Observed);
@@ -1972,7 +2377,8 @@ uint64_t OrchardAccountDelivery::CancelOperationForReplay(
         throw Refusal(Refusal::Code::Signed);
     // The entry is the whole reservation: its notes, or a shield's transparent
     // inputs and change, are held only by it (CommitShieldReservation).
-    auto encoded=(signed_in_mempool?found->state.account.CancelUnsentSpend(id):
+    auto encoded=(lost?found->state.account.ReleaseLostDeposit(id):
+        signed_in_mempool?found->state.account.CancelUnsentSpend(id):
         found->state.account.CancelReserved(id)).Encode();
     const auto expected_revision=found->state.revision;
     Check(expected_revision<uint64_t(INT64_MAX));
@@ -1998,6 +2404,7 @@ uint64_t OrchardAccountDelivery::CancelOperationForReplay(
             SubmissionStatement mark(db,"UPDATE orchard_submission_v1 SET sent=2 WHERE operation_id=? AND sent=0 AND attempts=0");
             mark.Id(id);mark.Done();Check(sqlite3_changes(db)==1);
         }
+        if(lost)RecordExpiredInTransaction(lease->Database(),p.account,{ExpiredRow(id,entry->second)});
         {
             Owner owner(w,session,p,true,false);
             Check(owner.store.StageReplaceRetaining(expected_revision,encoded)==revision);
@@ -2442,6 +2849,7 @@ std::unique_ptr<OrchardCatalogRecoveryPlan> OrchardAccountDelivery::PrepareShiel
     // Exact retries precede availability and reconciliation. They do not issue
     // change, generate a plan, inspect an executor or release reservations.
     if(retry||existing_only)return prepared;
+    CheckPrivateRecipients(view,payments);
     CheckRequest(found->state.revision==expected,OrchardRequestError::Code::StaleAccountRevision);
     CheckShieldSourcePosition(view);
     for(size_t i=0;i<data.before.accounts.size();++i){
@@ -2451,6 +2859,7 @@ std::unique_ptr<OrchardCatalogRecoveryPlan> OrchardAccountDelivery::PrepareShiel
         Check(std::none_of(archive.begin(),archive.end(),[&](const auto& record){return record.id==id;}));
     }
     CompleteCatalogRecoveryWithPoints(*prepared,CatalogRecoveryAction::Reconcile,0,points);
+    CheckRoomForOperation(data.accounts[index].result.account);
     return prepared;
 }
 bool OrchardAccountDelivery::PreparedShieldNeedsInputSelection(const OrchardCatalogRecoveryPlan& prepared){
@@ -2554,8 +2963,14 @@ OrchardAccountDelivery::ShieldResult OrchardAccountDelivery::CommitShieldReserva
         auto recovery=request?std::make_shared<const orchard::WalletStateBytes>(plan.ExportRecovery()):nullptr;
         const auto intent=plan.Intent(signing);Check(!intent.Nullifiers().empty()&&intent.Inputs().size()==inputs.size());
         std::unique_ptr<OrchardProofJobs::Submission> submission;
-        if(jobs)submission=jobs->PrepareOwned(id,{owner.identity,p.domain.branch_id,session,lease->InstanceToken()},
-            std::move(plan),std::move(signing));
+        if(jobs){
+            const OrchardProofJobs::Binding binding{owner.identity,p.domain.branch_id,session,lease->InstanceToken()};
+            std::set<orchard::Hash> present;
+            for(const auto& account:data.accounts)for(const auto& [operation,entry]:account.result.account.Operations().Entries())
+                present.insert(operation);
+            jobs->DropOwnedExcept(binding,present);
+            submission=jobs->PrepareOwned(id,binding,std::move(plan),std::move(signing));
+        }
         auto staged=owner.Replace(current.revision,request?
             current.account.ReserveShieldRequest(id,intent,*request,StoreShieldRequest(owner.identity.network,payments,outputs,fee),std::move(recovery)):
             current.account.Reserve(id,intent));
@@ -2661,6 +3076,7 @@ OrchardAccountDelivery::SpendResult OrchardAccountDelivery::ReserveSpendWithRest
             transaction.Commit();return result;
         }
     }
+    CheckOldSpendOpen(view,payments);
     CheckRequest(requested->state.revision==expected,OrchardRequestError::Code::StaleAccountRevision);
     const auto head=view.Head();Check(head.sequence&&!head.digest.IsNull());
     for(size_t i=0;i<data.before.accounts.size();++i){
@@ -2673,6 +3089,7 @@ OrchardAccountDelivery::SpendResult OrchardAccountDelivery::ReserveSpendWithRest
     // missing owner or silently change the request/revision checked above.
     CompleteCatalogRecoveryWithPoints(*prepared,CatalogRecoveryAction::Reconcile,0,points);
     auto current=data.accounts[index].result;
+    CheckRoomForOperation(current.account);
     std::set<orchard::Hash> reserved;std::set<orchard::Hash> operations;
     for(const auto& account:data.accounts)for(const auto& [operation,entry]:account.result.account.Operations().Entries()){
         Check(operations.insert(operation).second);
@@ -2681,7 +3098,7 @@ OrchardAccountDelivery::SpendResult OrchardAccountDelivery::ReserveSpendWithRest
     // One function selects the notes and sizes the result, for this path and
     // for the fee estimate (EstimateSpendFee): they cannot disagree.
     const auto shape=SizeSpendForIntent(current.account,reserved,payments.size(),outputs,required,fee);
-    Check(shape.has_value());
+    if(!shape)throw OrchardInsufficientForFee();
     uint64_t selected=shape->selected;std::vector<orchard::WalletSpendInput> inputs;
     inputs.reserve(shape->notes.size());
     for(const auto* note:shape->notes)inputs.push_back({*note->note,*note->witness});
@@ -2845,6 +3262,13 @@ OrchardAccountDelivery::RequestProof OrchardAccountDelivery::ReadCatalogProofWit
     const auto head=view.Head();
     const bool eligible=resume_missing&&entry.phase==OrchardOperationQueue::Phase::Reserved&&
         !requested->state.account.Observations().contains(id);
+    // Asked to finish a request that is not signed yet, in the format that the
+    // next block no longer accepts: nothing was sent, so cancel it and say so
+    // instead of signing a transaction that cannot be mined.
+    if(eligible&&DineroPoolOpen(view)&&OrchardOperationQueue::IsOldFormat(entry)){
+        (void)CancelReservedForReplay(w,session,p,view,id,&jobs);
+        throw OrchardSavedPlanRetired();
+    }
     std::unique_ptr<orchard::WalletKeys> recovery_keys;
     {
         auto lease=w.AcquireDatabaseLease();
@@ -3120,9 +3544,17 @@ OrchardAccountDelivery::Applied OrchardAccountDelivery::ApplyForReplay(WalletMan
     current=owner.Reconcile(std::move(current),p,view);
     auto result=[&]{
         if(!event.IsOrchardProfile())return owner.Replace(current.revision,current.account.ApplyHistoricalDelivery(event));
-        if(event.direction==RuntimeBlockDirection::Connect)
-            return owner.Replace(current.revision,current.account.AdvanceDelivery(event,*view.Block(sequence),*view.State(sequence),*view.Authorizations(sequence))
-                .WithParentSnapshotRevision(current.revision));
+        if(event.direction==RuntimeBlockDirection::Connect){
+            auto next=current.account.AdvanceDelivery(event,*view.Block(sequence),*view.State(sequence),*view.Authorizations(sequence))
+                .WithParentSnapshotRevision(current.revision);
+            RecordExpiredInTransaction(owner.lease->Database(),p.account,Expired(current.account,next));
+            return owner.Replace(current.revision,std::move(next));
+        }
+        if(!current.account.ParentSnapshotRevision())
+            if(auto next=Owner::Follow(current.account,view,Owner::EndOfRewind(view,sequence),p,owner.fvk)){
+                RecordExpiredInTransaction(owner.lease->Database(),p.account,Expired(current.account,*next));
+                return owner.Replace(current.revision,std::move(*next));
+            }
         return owner.Undo(p,current,event,*view.Block(sequence),view.Point(event.cursor));
     }();
     result=owner.Reconcile(std::move(result),p,view);tx.Commit();return result;
@@ -3149,6 +3581,115 @@ OrchardAccountDelivery::Applied OrchardAccountDelivery::Historical(WalletManager
     Owner owner(w,s,p);Transaction tx(owner.lease->Database());auto current=owner.Restore(p,point);Check(current.revision==expected);
     auto result=owner.Replace(expected,current.account.ApplyHistoricalDelivery(event));tx.Commit();return result;
 }
+bool OrchardAccountDelivery::ArchiveFinished(WalletManager& w,uint64_t session,const RuntimeAccountReplay& view,
+        const CatalogEnrolled& catalog,const std::function<void()>& fence){
+    // Each move writes the account again, so wait for a few, and take only so
+    // many at once that nobody waits long for the wallet.
+    constexpr size_t kFewest=8,kMost=32;
+    std::vector<std::pair<const Enrolled*,std::vector<orchard::Hash>>> moves;
+    for(const auto& enrolled:catalog.accounts){
+        const auto& account=enrolled.state.account;
+        const bool filling=account.Operations().Entries().size()>=OrchardOperationQueue::kMaxPending/2;
+        const uint64_t depth=filling?10:100;
+        std::vector<std::pair<uint32_t,orchard::Hash>> buried;
+        for(const auto& [id,seen]:account.Observations())
+            if(seen.outcome==OrchardAccountState::OperationOutcome::Confirmed&&
+               seen.height+depth<=account.Scan().Checkpoint().height)buried.emplace_back(seen.height,id);
+        if(buried.size()<kFewest)continue;
+        std::sort(buried.begin(),buried.end());buried.resize(std::min(buried.size(),kMost));
+        auto& move=moves.emplace_back(&enrolled,std::vector<orchard::Hash>{}).second;
+        for(const auto& [height,id]:buried)move.push_back(id);
+    }
+    if(moves.empty())return false;
+    const auto context=view.Profile();
+    auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
+    auto* db=lease->Database();RequireShieldFullSync(db);Transaction tx(db);
+    const auto seed=lease->CopyRecoverySeed(session);
+    for(const auto& [enrolled,operations]:moves){
+        const Profile profile{context.domain,context.activation_height,enrolled->number};
+        OrchardOperationArchive archive(db,ExistingIdentity(db,profile),context.domain,seed->Bytes());
+        auto current=enrolled->state;const auto receipt=current.account.Delivery();
+        Check(RuntimeOutboxCursor{receipt.sequence,receipt.digest}==view.Head());
+        const auto point=view.Point(view.Head());
+        for(const auto& id:operations){
+            auto staged=archive.StageCompleted(current.revision,current.account,id,point.lookups);
+            current={staged.revision,std::move(staged.account)};
+        }
+    }
+    // The inventory must still authenticate as a whole.
+    (void)OrchardOwnershipInventory::Read(db,seed->Bytes());
+    if(fence)fence();
+    tx.Commit();return true;
+}
+bool OrchardAccountDelivery::AccountsHaveRead(WalletManager& w,const Profile& source,const uint256& origin,
+        const RuntimeOutboxCursor& head){
+    auto lease=w.AcquireDatabaseLease();auto* db=lease->Database();Check(db);
+    RequireShieldFullSync(db);Transaction tx(db);
+    auto seed=lease->CopyRecoverySeed(lease->Session());
+    const auto catalog=OrchardAccountCatalog::Read(db,seed->Bytes());
+    if(!catalog||!catalog->KnownInventory())return true; // No private account.
+    for(const auto& entry:catalog->accounts){
+        const Profile p{source.domain,source.activation,entry.account};
+        const Owner::ViewingKey fvk(orchard::WalletKeys::FromSeed(seed->Bytes(),entry.account));
+        const auto saved=orchard::WalletSnapshotStore(db,ExistingIdentity(db,p),seed->Bytes()).Read();Check(saved.has_value());
+        const auto receipt=OrchardAccountState::ReadDeliveryMetadata(saved->state,p.domain,fvk.bytes,p.activation,origin);
+        if(receipt.sequence!=head.sequence||receipt.digest!=head.digest)return false;
+    }
+    return true;
+}
+
+bool OrchardAccountDelivery::HasOtherRecordAccounts(WalletManager& w,uint64_t session,const RuntimeAccountReplay& view){
+    auto lease=w.AcquireDatabaseLease();auto* db=lease->Database();Check(lease->Session()==session&&db);
+    RequireShieldFullSync(db);Transaction tx(db);
+    const auto seed=lease->CopyRecoverySeed(session);
+    const auto catalog=OrchardAccountCatalog::Read(db,seed->Bytes());
+    if(!catalog||!catalog->KnownInventory())return false; // No private account.
+    const auto facts=view.Profile();
+    for(const auto& entry:catalog->accounts){
+        const Profile p{facts.domain,facts.activation_height,entry.account};
+        const Owner::ViewingKey viewing(orchard::WalletKeys::FromSeed(seed->Bytes(),entry.account));
+        const auto saved=orchard::WalletSnapshotStore(db,ExistingIdentity(db,p),seed->Bytes()).Read();Check(saved.has_value());
+        if(!Owner::InRecord(view,saved->state,p,viewing))return true;
+    }
+    return false;
+}
+size_t OrchardAccountDelivery::RescanOtherRecordAccounts(WalletManager& w,uint64_t session,const RuntimeAccountReplay& view){
+    const auto facts=view.Profile();const auto head=view.Head();
+    const auto capture=[&]{return Owner::CaptureCatalog(w,session,{facts.domain,facts.activation_height,0});};
+    std::unique_ptr<Owner::CapturedCatalog> captured;
+    {
+        auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
+        RequireShieldFullSync(lease->Database());Transaction tx(lease->Database());captured=capture();tx.Commit();
+    }
+    // The scan holds no wallet owner. It can take minutes.
+    struct Rescanned {Profile profile;uint64_t revision;orchard::WalletStateBytes state;std::vector<ExpiredOperation> expired;};
+    std::vector<Rescanned> rescanned;
+    for(size_t i=0;i<captured->bytes.size();++i){
+        const auto& saved=*captured->bytes[i];
+        const Profile p{facts.domain,facts.activation_height,captured->ownership.accounts[i].entry.account};
+        if(Owner::InRecord(view,saved.current.state,p,saved.viewing))continue;
+        const auto next=Owner::Rescan(saved.current.state,view,head,p,saved.viewing);
+        if(!next)throw OtherRecordError();
+        const auto before=OrchardAccountState::RestoreForRescan(saved.current.state,p.domain,saved.viewing.bytes,
+            p.activation,view.ActivationOrigin().checkpoint.block_hash);
+        rescanned.push_back({p,saved.current.revision,next->Encode(),Expired(before,*next)});
+    }
+    if(rescanned.empty())return 0;
+    auto lease=w.AcquireDatabaseLease();Check(lease->Session()==session&&lease->Database());
+    RequireShieldFullSync(lease->Database());Transaction tx(lease->Database());
+    captured->Recheck(*capture());
+    for(const auto& next:rescanned){
+        // It has no link to the states saved before it: they stand in the other
+        // record. BoundRetainedHistory removes them with the next ones.
+        Owner owner(w,session,next.profile,Owner::ExistingRead{});
+        Check(owner.store.StageReplace(next.revision,next.state)==next.revision+1);
+        RecordExpiredInTransaction(lease->Database(),next.profile.account,next.expired);
+    }
+    (void)capture(); // What was written authenticates as a whole.
+    tx.Commit();
+    return rescanned.size();
+}
+
 size_t OrchardAccountDelivery::BoundRetainedHistory(WalletManager& w,uint64_t session,const RuntimeAccountReplay& view,
         size_t window_for_test){
     Check(window_for_test<=kRetainedWindow);
@@ -3171,7 +3712,9 @@ size_t OrchardAccountDelivery::BoundRetainedHistory(WalletManager& w,uint64_t se
         // plus 64 rows of slack. Every catalog account needs a current row, so
         // <=128 current rows is a safe cheap upper bound on account count.
         // Larger (older) catalogs use the minimum 1,024-account allowance.
-        Statement current(db,"SELECT count(*) FROM orchard_wallet_snapshots");
+        // The archive's rows are in this table too, each under an id of its own.
+        Statement current(db,"SELECT count(*) FROM orchard_wallet_snapshots WHERE wallet_id="
+            "(SELECT runtime_delivery_id FROM wallet_meta WHERE id=1)");
         Check(sqlite3_step(current.p)==SQLITE_ROW);
         const auto current_rows=uint64_t(sqlite3_column_int64(current.p,0));
         const auto allowance=current_rows<=kMaxRetainedAccounts?

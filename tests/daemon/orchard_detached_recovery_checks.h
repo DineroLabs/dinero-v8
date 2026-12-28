@@ -190,5 +190,29 @@ TEST(OrchardDetachedRecovery, UndoReactivationPreservesArchiveAndNonretainingRev
     EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::AppliedPrefix);EXPECT_EQ(archive_bytes(),archived);
     EXPECT_EQ(f.Account(3).revision,restored.revision);
 }
+// The same for a full node with the v2 index, whose delivery also advances the
+// transparent stores: it restored the account and all it retains per event, so
+// a wallet that had blocks to catch up with became slower with every one.
+TEST(OrchardDetachedRecovery, TransparentDeliveryReusesItsCommittedCatalogToo){
+    using Delivery=wallet::OrchardAccountDelivery;
+    struct Verify{Verify(){Delivery::VerifyCatalogRecoveryReuseForTest(true);}
+        ~Verify(){Delivery::VerifyCatalogRecoveryReuseForTest(false);}} every_reuse;
+    OrchardCatalogRecoveryFixture f;ASSERT_FALSE(f.Call(17).isMember("error"));f.Adopt();
+    const auto [body,bundle]=f.Shield(f.AccountKeys(17));(void)f.Mine(body);
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::AppliedPrefix);
+    constexpr int kEvents=20;
+    for(int i=0;i<kEvents;++i)f.MineEmpty();
+    auto before=Delivery::CatalogRecoveryRestores();
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::AppliedPrefix);
+    EXPECT_LE(Delivery::CatalogRecoveryRestores()-before,2u) << "delivery restored its catalog per event";
+    const auto view=f.f.service->getRuntimeAccountReplay();ASSERT_TRUE(view.ok());
+    EXPECT_EQ(f.Account(17).account.Delivery().sequence,(*view)->Head().sequence);
+    EXPECT_EQ(f.Account(17).account.Scan().BalanceUna(),500000u);
+    // A write delivery did not make is never reused over.
+    ASSERT_FALSE(f.Issue(17).isMember("error"));f.MineEmpty();
+    before=Delivery::CatalogRecoveryRestores();
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::AppliedPrefix);
+    EXPECT_GE(Delivery::CatalogRecoveryRestores()-before,1u) << "reused across a foreign write";
+}
 } // namespace dinero
 #endif

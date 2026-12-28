@@ -186,6 +186,12 @@ public:
     // Address generation (Taproot-only; non-taproot requests are ignored/rejected by callers).
     std::string getNewAddress(const std::string& label = "", const std::string& address_type = "taproot");
     std::string getNewChangeAddress(const std::string& label = "", const std::string& address_type = "taproot");
+    // For an older copy of the wallet file: gives out again every Taproot
+    // address up to the last one of these (script, path) that the seed proves,
+    // and a few after it. Returns how many.
+    size_t ReissueTaprootAddresses(const std::map<std::vector<uint8_t>, std::string>& known);
+    // The index at the end of a path of this chain ("m/86'/1448'/0'/0/").
+    static std::optional<uint32_t> PathIndex(const std::string& path, const std::string& chain);
     // #939 phase 2: hand out the next unissued Taproot receive script of a
     // native v3 wallet's sealed pool. Writes only the unguarded pool table
     // (issued flag and label), never the guarded script domain, so both v3
@@ -223,6 +229,13 @@ public:
     // supported path is the offline `dinerod --upgrade-wallet-index-v3`.
     // Set once when chainstate binds the v2 index; one-way per manager.
     void MarkFullArchiveV2LegacySource();
+    // The same v2 index on a full node that was started from an Orchard
+    // snapshot. It keeps one delivery receipt too, and no index update exists
+    // for it. Set once when chainstate binds that index; one-way per manager.
+    void MarkSnapshotV2Source();
+    // The wallet an intact v2 receipt was sealed for, as its delivery
+    // identity; nothing for a v3 index or a missing or damaged receipt.
+    [[nodiscard]] static std::optional<std::string> V2IndexReceiptOwner(const dinero::UTXOIndex& index);
     // Recorded by chainstate when it refuses this database session's legacy
     // (or never-enrolled) transparent recovery because the node is not a
     // full-archive source (snapshot, AssumeUTXO, compact, stateless or
@@ -231,6 +244,15 @@ public:
     // when another database session (wallet switch or reopen) is active.
     bool NoteLegacyRecoveryRequiresFullArchive(uint64_t session);
     [[nodiscard]] bool LegacyRecoveryRequiresFullArchive(uint64_t session) const;
+    // Recorded by chainstate for this database session: the node was started
+    // from a snapshot that is newer than the wallet. It follows the private
+    // accounts, but cannot prove which public coins the wallet has.
+    void NotePublicCoinsNeedFullHistory(uint64_t session);
+    [[nodiscard]] bool PublicCoinsNeedFullHistory(uint64_t session) const;
+    static constexpr const char* kPublicCoinsNeedFullHistory =
+        "This node was started from a snapshot and does not have the older blocks, so the public "
+        "coins of this wallet may be missing here. The coins are safe. To see all of them, use the "
+        "wallet in a data folder that was synced from the first block.";
     // Recorded by chainstate when a legacy wallet's full-archive v3
     // reconcile finds rows that this tip proves can never reconcile: history
     // the chain does not contain, or sends that never confirmed. Kept for this
@@ -317,6 +339,15 @@ public:
         "Wallet index upgrade required: stop dinerod and run "
         "`dinerod --upgrade-wallet-index-v3 --datadir=<dir>`, then restart. "
         "Balances stay unavailable until the upgrade completes.";
+    // The remedy was run with real folders: --adopt-wallets into a folder that
+    // syncs from the first block serves every wallet copied there.
+    static constexpr const char* kSecondWalletOnSnapshotNode =
+        "This node cannot show this wallet: it was started from a snapshot, so it can keep one "
+        "wallet up to date, and another wallet already has that place in this data folder. The coins "
+        "are safe on the chain and this wallet's keys are unchanged. To use it, stop dinerod, copy the "
+        "wallets into a new folder with `dinerod --adopt-wallets --from=<this folder> "
+        "--datadir=<new folder>`, and start dinerod on the new folder; it reads the whole chain and "
+        "can serve all wallets.";
     // A complete legacy wallet whose durable tip, scan height and in-memory
     // height are not yet one published height (delivery is still finishing).
     // Typed so balance readers can report the retryable catch-up state;
@@ -424,6 +455,7 @@ public:
     // SQLite callers cannot interleave statements with this lease. It does not
     // make separate wallet databases atomic or acknowledge chain delivery.
     class DatabaseLease;
+    struct CheckedHdAddresses;
     // A recovery key copy is wiped on destruction. It must not be published or
     // retained beyond the owning database lease by a recovery consumer.
     class RecoverySeed {
@@ -548,6 +580,12 @@ public:
         // (writing nothing) if no chain is low.
         [[nodiscard]] bool BeginNativePoolExtensionV3(
             const dinero::UTXOIndex& metadata_index, uint64_t expected_session);
+        // A complete wallet whose folder has a new wallet index (its chain data
+        // was deleted and downloaded again) returns to Pending, so the normal
+        // coverage replay certifies both stores again. Its ordinary receipt
+        // goes; addresses, payments and accounts stay.
+        void RequireNewIndexCoverageV3(
+            const dinero::UTXOIndex& metadata_index, uint64_t expected_session);
         // Financial reads/sends refuse pending migration, and refuse the
         // brief complete-before-height-publication window.
         void RequireLegacyTransparentFinancialReady() const;
@@ -555,6 +593,10 @@ public:
         // never-enrolled (absent) or pending legacy transparent wallet, or
         // another wallet owns the folder's single index delivery receipt.
         [[nodiscard]] bool LegacyV3UpgradeRequired() const;
+        // Non-mutating: a full node that was started from a snapshot, whose
+        // single index delivery receipt belongs to another wallet. Unlike the
+        // class above there is no index update to run.
+        [[nodiscard]] bool SecondWalletOnSnapshotNode() const;
         // An identity alone never makes this transparent-only wallet an
         // Orchard account or a source of Orchard binding authority.
         void RequireOrchardWalletReady() const;
@@ -575,8 +617,10 @@ public:
             const std::string& script_pubkey, const RecoverySeed& owner);
         // Exact key lookup in this lease's already-active transaction and seed
         // pin. Reads only; never begins/commits/rolls back the caller transaction.
+        // `checked`: what this transaction's check of all addresses found.
         [[nodiscard]] std::optional<SigningKey> ResolveSigningKeyInTransaction(
-            const std::string& script_pubkey, const RecoverySeed& owner);
+            const std::string& script_pubkey, const RecoverySeed& owner,
+            const CheckedHdAddresses* checked = nullptr);
         // Called only after exact-input signing under this lease and seed pin.
         // Commits body, real payment intent, history and reservations together;
         // no admission or chain callback is allowed while this owner is held.
@@ -597,6 +641,20 @@ public:
         // set aside is never issued again. Returns the removed payments.
         std::vector<PendingPayment> SetAsidePendingPaymentsInTransaction(
             const RecoverySeed&,const std::set<std::string>& txids);
+        // Drops the stored payments that are finished: 100 blocks deep in the
+        // chain, or never to be mined, because another transaction that deep
+        // spent one of their coins, or a coin came from a mining reward or a
+        // payment that the chain dropped for good. The caller knows those
+        // `lost` ones (transaction IDs). The other coins of a dead payment become
+        // spendable, and the history shows it as expired. A payment made for a
+        // request stays: its owner looks it up. Uses its own transaction and
+        // returns how many it dropped; none while the wallet's rows are not
+        // checked against the chain. `dead` gets the ones that can never be mined.
+        size_t ReleaseFinishedPayments(const RecoverySeed&,const std::set<std::string>& lost,
+            std::vector<uint256>* dead=nullptr);
+        // Names the state of the chain that the wallet's public rows were last
+        // checked against. Empty while they are not checked.
+        [[nodiscard]] std::string PublicRowsReceipt() const;
         // The notice a legacy v3 recovery stored when it set rows aside (JSON:
         // count, payments, file, backup, tip_height); nullopt when none.
         [[nodiscard]] std::optional<std::string> RecoverySetAsideNotice() const;
@@ -847,7 +905,9 @@ public:
         uint64_t pq_confirmed_una = 0;
         std::map<std::string, double> available_by_script;
     };
-    BalanceSummary getBalanceSummary(const std::string& expected_wallet = {}) const;
+    // `held`: coins ("txid:vout") that something outside of this list of payments reserves.
+    BalanceSummary getBalanceSummary(const std::string& expected_wallet = {},
+                                     const std::set<std::string>& held = {}) const;
     Balance getBalance(const void* mempool_ptr = nullptr) const;
     Balance getAddressBalance(const std::string& address, const void* mempool_ptr = nullptr) const;
     Balance getScriptPubKeyBalance(const std::string& script_pubkey, const void* mempool_ptr = nullptr) const;
@@ -863,7 +923,19 @@ public:
         std::string label;
         bool is_coinbase;
         uint32_t height{0};
+        // Signed but never mined, and no block can take it any more: it was
+        // made before the switch to the Dinero pool, or a coin it needs is
+        // gone. Its other coins are free again.
+        bool expired{false};
     };
+    // Transaction IDs of such payments. Their rows stay in the history. The
+    // operation ID of a public payment is its transaction ID, its account -1.
+    static constexpr const char* kExpiredPaymentTable=
+        "CREATE TABLE IF NOT EXISTS orchard_expired_v1(operation_id BLOB PRIMARY KEY CHECK(length(operation_id)=32),"
+        "account INTEGER NOT NULL,shield INTEGER NOT NULL,txid TEXT NOT NULL) WITHOUT ROWID"; // No txid: never signed.
+    static std::set<std::string> ExpiredTransactions(sqlite3*, bool private_ones = true);
+    // Whether an outgoing payment still waits for a block. An expired one does not.
+    static bool HasUnminedOutgoing(sqlite3*, std::optional<int> wallet_id = std::nullopt);
     std::vector<TransactionInfo> getTransactionHistory(int limit = 100, int offset = 0) const;
     std::vector<TransactionInfo> getAddressHistory(const std::string& address, int limit = 100) const;
     
@@ -1457,7 +1529,8 @@ private:
     std::vector<PendingPayment> ReadPendingPaymentsOwned(std::span<const uint8_t> seed) const;
     std::vector<PendingPayment> ReadSetAsidePaymentsOwned(std::span<const uint8_t> seed) const;
     std::optional<std::vector<uint8_t>> deriveKeyForScriptPubKeyOwned(
-        const std::string& script_pubkey, SigningKeyPolicy* policy, bool pinned_signing = false, bool owned_transaction = false);
+        const std::string& script_pubkey, SigningKeyPolicy* policy, bool pinned_signing = false, bool owned_transaction = false,
+        const CheckedHdAddresses* checked = nullptr);
     void rewriteEncryptionPolicy(const std::string& old_passphrase,
         const std::string& new_passphrase, bool encrypted);
 
@@ -1515,6 +1588,8 @@ private:
     mutable std::recursive_mutex database_lifecycle_mutex_;
     bool full_archive_v3_legacy_rescans_disabled_ = false; // same lock; one-way per manager
     bool full_archive_v2_legacy_source_ = false; // same lock; one-way per manager
+    uint64_t public_coins_need_history_session_ = 0; // same lock
+    bool snapshot_v2_source_ = false; // same lock; one-way per manager
     std::optional<uint64_t> legacy_full_archive_refused_session_; // same lock
     std::optional<std::pair<uint64_t, LegacyReconcileRefusal>> legacy_reconcile_refusal_; // same lock
     std::optional<std::pair<uint64_t, std::string>> legacy_reconcile_wait_; // same lock

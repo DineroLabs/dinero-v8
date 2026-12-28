@@ -165,6 +165,17 @@ private:
     static constexpr size_t HeaderBytes=97;
     [[noreturn]] static void Refuse(){throw std::runtime_error("Retained Orchard history DATA refused");}
     static void Need(bool value){if(!value)Refuse();}
+    // What is saved here does not depend on the minimum chain work, which rises
+    // with a release. The files keep the value they were first named with (that
+    // of block 13000); otherwise an update would download all of them again.
+    static std::array<uint8_t,32> Profile(){
+        auto text=consensus::OrchardValidationProfile();
+        if(const auto& work=Params().nMinimumChainWork;!work.empty()){
+            const auto at=text.find('\n'+work+'\n');Need(at!=std::string::npos);
+            text.replace(at+1,work.size(),"000000000000000000000000000000000000000000000000000001198ed06efa");
+        }
+        std::array<uint8_t,32> profile{};crypto::CSHA256().Write(text).Finalize(profile.data());return profile;
+    }
 #ifndef _WIN32
     struct Fd{int fd=-1;explicit Fd(int f,bool optional=false):fd(f){Need(f>=0||optional);}~Fd(){if(fd>=0)::close(fd);}
         Fd(Fd&& o):fd(std::exchange(o.fd,-1)){}Fd(const Fd&)=delete;};
@@ -208,13 +219,11 @@ private:
     static void WriteExact(int fd,std::span<const uint8_t> bytes){while(!bytes.empty()){const auto n=::write(fd,bytes.data(),bytes.size());if(n<0&&errno==EINTR)continue;Need(n>0);bytes=bytes.subspan(size_t(n));}}
     static uint64_t Number(std::span<const uint8_t> bytes,size_t at){Need(at+8<=bytes.size());uint64_t n=0;for(unsigned i=0;i<8;++i)n|=uint64_t(bytes[at+i])<<(8*i);return n;}
     Bytes Header(char kind,const uint256& id,uint64_t length)const{
-        Need(kind=='p'||kind=='b');Bytes bytes{'D','N','O','H','C','0','1',0};std::array<uint8_t,32> profile{};
-        crypto::CSHA256().Write(consensus::OrchardValidationProfile()).Finalize(profile.data());bytes.insert(bytes.end(),profile.begin(),profile.end());
+        Need(kind=='p'||kind=='b');Bytes bytes{'D','N','O','H','C','0','1',0};const auto profile=Profile();bytes.insert(bytes.end(),profile.begin(),profile.end());
         const auto s=Stat(root_);for(auto n:{uint64_t(s.st_dev),uint64_t(s.st_ino)})for(unsigned i=0;i<8;++i)bytes.push_back(uint8_t(n>>(8*i)));
         bytes.push_back(uint8_t(kind));bytes.insert(bytes.end(),id.begin(),id.end());for(unsigned i=0;i<8;++i)bytes.push_back(uint8_t(length>>(8*i)));Need(bytes.size()==HeaderBytes);return bytes;
     }
-    static std::string Name(char kind,const uint256& id){Need(kind=='p'||kind=='b');std::array<uint8_t,32> profile{};
-        crypto::CSHA256().Write(consensus::OrchardValidationProfile()).Finalize(profile.data());std::string name(1,kind);name+='-';
+    static std::string Name(char kind,const uint256& id){Need(kind=='p'||kind=='b');const auto profile=Profile();std::string name(1,kind);name+='-';
         for(auto b:profile){name.push_back("0123456789abcdef"[b>>4]);name.push_back("0123456789abcdef"[b&15]);}return name+'-'+id.GetHex()+".raw";}
 #else
     struct WinHandle {
@@ -293,8 +302,7 @@ private:
     static uint64_t Number(std::span<const uint8_t> bytes,size_t at){Need(at+8<=bytes.size());uint64_t n=0;
         for(unsigned i=0;i<8;++i)n|=uint64_t(bytes[at+i])<<(8*i);return n;}
     Bytes Header(char kind,const uint256& id,uint64_t length)const{
-        Need(kind=='p'||kind=='b');Bytes bytes{'D','N','O','H','C','0','1',0};std::array<uint8_t,32> profile{};
-        crypto::CSHA256().Write(consensus::OrchardValidationProfile()).Finalize(profile.data());
+        Need(kind=='p'||kind=='b');Bytes bytes{'D','N','O','H','C','0','1',0};const auto profile=Profile();
         bytes.insert(bytes.end(),profile.begin(),profile.end());
         const auto root=Info(root_);for(auto n:{uint64_t(root.dwVolumeSerialNumber),FileIndex(root)})
             for(unsigned i=0;i<8;++i)bytes.push_back(uint8_t(n>>(8*i)));
@@ -302,8 +310,7 @@ private:
         for(unsigned i=0;i<8;++i)bytes.push_back(uint8_t(length>>(8*i)));
         Need(bytes.size()==HeaderBytes);return bytes;
     }
-    static std::string Name(char kind,const uint256& id){Need(kind=='p'||kind=='b');std::array<uint8_t,32> profile{};
-        crypto::CSHA256().Write(consensus::OrchardValidationProfile()).Finalize(profile.data());std::string name(1,kind);name+='-';
+    static std::string Name(char kind,const uint256& id){Need(kind=='p'||kind=='b');const auto profile=Profile();std::string name(1,kind);name+='-';
         for(auto b:profile){name.push_back("0123456789abcdef"[b>>4]);name.push_back("0123456789abcdef"[b&15]);}
         return name+'-'+id.GetHex()+".raw";}
     bool HasWindows(char kind,const uint256& id)const{

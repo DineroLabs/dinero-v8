@@ -61,6 +61,30 @@ struct ShieldMaturityFixture : ShieldReservationFixture {
     }
 };
 }
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+// Option B closes the old format at height 120, before this height-103
+// coinbase can mature. A new old-format request would reserve funds for a
+// transaction no block can contain.
+TEST(WalletShieldMaturity, OldFormatRequestsAreRefusedOnceTheDineroPoolIsActive) {
+    ShieldMaturityFixture f;f.AdvanceToNextSpendAge(100);
+    const auto before=f.Snapshot();const auto revision=f.Account(3).revision;const auto payments=f.Payments();
+    constexpr auto refusal="This is an old private address (it starts with rdinorch1). It can no longer receive DIN. "
+        "Ask for the new private address, which starts with rdinsh1.";
+    auto use=WalletService::AcquireWalletUse(f.wallet);auto& jobs=use->OrchardProofs();
+    try {(void)f.QueueCoinbase(jobs);FAIL()<<"Old-format shield was queued";}
+    catch(const std::runtime_error& error){EXPECT_STREQ(error.what(),refusal);}
+    try {(void)f.ReserveCoinbase();FAIL()<<"Old-format shield was reserved";}
+    catch(const std::runtime_error& error){EXPECT_STREQ(error.what(),refusal);}
+    const auto view=f.View();
+    try {
+        (void)wallet::OrchardAccountDelivery::QueueCatalogSpendForReplay(use->Wallet(),f.Selected().session,
+            {f.Domain(),102,3},revision,*view,orchard::Hash{82},payments,{},10000,jobs);
+        FAIL()<<"Old-format spend was queued";
+    } catch(const std::runtime_error& error){EXPECT_STREQ(error.what(),refusal);}
+    EXPECT_EQ(f.Snapshot(),before);
+    EXPECT_FALSE(jobs.Query(orchard::Hash{81}));EXPECT_FALSE(jobs.Query(orchard::Hash{82}));
+}
+#else
 TEST(WalletShieldMaturity, OneBlockBeforeMaturityRefusesWithoutReservation) {
     ShieldMaturityFixture f;
     ASSERT_EQ(consensus::UTREEXO_STATELESS_COINBASE_MATURITY,100u);
@@ -98,5 +122,6 @@ TEST(WalletShieldMaturity, ExactMaturitySignsMinesAndRecovers) {
     EXPECT_EQ(f.Account(17).account.Scan().BalanceUna(),ShieldMaturityFixture::ShieldAmount);
     EXPECT_EQ(f.f.ingress->mempool().size(),0u);
 }
+#endif
 } // namespace dinero
 #endif

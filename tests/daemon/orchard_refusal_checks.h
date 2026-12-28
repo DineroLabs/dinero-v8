@@ -298,6 +298,74 @@ TEST(OrchardRefusal, DamagedCopyInAStoredBranchIsFetchedAgain) {
     EXPECT_EQ(f.f.service->GetActiveTip()->hash,branch.hash);
     EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
 }
+// While another copy is on its way, the next block comes in its short form. The
+// thread that hands it in reads the other copy too, so it may not be kept.
+TEST(OrchardRefusal, AChildOfABlockThatIsFetchedAgainIsAnsweredAtOnce) {
+    QueuedIngressFixture f;RefusalSwitch branch;ASSERT_NO_FATAL_FAILURE(branch.Build(f));
+    std::vector<uint256> queued;
+    f.queue->setBlockApplyCallback([&](const Block& block){queued.push_back(block.GetHash());
+        return BlockAcceptResult::Accepted(block.GetHash(),104);});
+    const auto hand_in=[&](const uint256& parent){Block block;block.header=branch.second->Header();block.header.prev_block_hash=parent;
+        return std::make_pair(f.ingress.Submit(block,BlockOrigin::P2P),block.GetHash());};
+    (void)f.Submit(branch.damaged);f.f.service->ActivateBestChain();
+    ASSERT_TRUE(f.f.db.getBlockHeight(branch.hash).ok());ASSERT_FALSE(f.f.service->hasBlockByHash(branch.hash));
+    const auto [early,early_hash]=hand_in(branch.hash);
+    EXPECT_EQ(early.code,BlockRejectCode::MISSING_PARENT)<<early.reason;EXPECT_EQ(early.block_hash,early_hash);
+    EXPECT_EQ(queued,std::vector<uint256>{});
+    (void)f.Submit(branch.second->WireBytes());ASSERT_TRUE(f.f.service->hasBlockByHash(branch.hash));
+    const auto [later,later_hash]=hand_in(branch.hash);
+    EXPECT_TRUE(later.accepted())<<later.reason;EXPECT_EQ(queued,std::vector<uint256>{later_hash});
+}
+// Its parent is taken away when it is already in the queue. The acceptor keeps it
+// for later, and the node goes on as soon as the good copies are there.
+TEST(OrchardRefusal, AQueuedChildOfABlockThatIsFetchedAgainIsKeptForLater) {
+    struct Copy {BlockHeader header;std::vector<uint8_t> bytes;
+        const BlockHeader& Header()const{return header;} const std::vector<uint8_t>& WireBytes()const{return bytes;}} first,second,third;
+    std::vector<uint8_t> damaged;Block child;
+    {
+        CanonicalPoolFixture f;RefusalSwitch branch;ASSERT_NO_FATAL_FAILURE(branch.Build(f));
+        (void)f.Submit(branch.second->WireBytes());f.f.service->ActivateBestChain();
+        ASSERT_EQ(f.f.service->GetActiveTip()->hash,branch.hash);
+        BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+        const auto next=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(next);
+        ASSERT_TRUE(f.Submit(next->WireBytes()).connected);
+        const auto read=f.f.service->getBlockByHash(next->Header().GetHash());ASSERT_TRUE(read.ok());child=read.value();
+        first={branch.first->Header(),branch.first->WireBytes()};second={branch.second->Header(),branch.second->WireBytes()};
+        third={next->Header(),next->WireBytes()};damaged=branch.damaged;
+    }
+    const auto parent=second.header.GetHash();ASSERT_EQ(child.header.prev_block_hash,parent);ASSERT_EQ(child.GetHash(),third.header.GetHash());
+    QueuedIngressFixture f;f.f.service->setRuntimeBlockNotifications(std::make_shared<TypedForkNotices>());
+    ASSERT_NO_FATAL_FAILURE(BranchReplayHistory(f));ASSERT_TRUE(f.Submit(first.bytes).connected);std::string error;
+    ASSERT_TRUE(f.f.service->InvalidateBlock(first.header.GetHash(),error))<<error;
+    const auto [sibling,sibling_bytes]=ForkSibling(first);ASSERT_TRUE(f.Submit(sibling_bytes).connected);
+    ASSERT_TRUE(f.f.service->ReconsiderBlock(first.header.GetHash(),error))<<error;
+    (void)f.Submit(damaged);f.f.service->ActivateBestChain();ASSERT_FALSE(f.f.service->hasBlockByHash(parent));
+    f.queue->setBlockApplyCallback([](const Block& block){return BlockAcceptor::AcceptBlockFromPeer(block,"validation-queue");});
+    auto answer=std::async(std::launch::async,[&]{return f.queue->submitAndWait(child,104,parent);});
+    EXPECT_EQ(answer.wait_for(std::chrono::seconds(60)),std::future_status::ready)<<"it waits for its parent";
+    f.queue->stop();const auto kept=answer.get();
+    EXPECT_FALSE(kept.connected);EXPECT_TRUE(f.f.service->hasBlockByHash(child.GetHash()))<<kept.reason;
+    EXPECT_EQ(f.f.service->GetActiveTip()->hash,sibling.GetHash());
+    (void)f.Submit(second.bytes);f.f.service->ActivateBestChain();
+    EXPECT_FALSE(f.f.service->OrchardRefusals().IsRefused(child.GetHash()));
+    (void)f.Submit(third.bytes);f.f.service->ActivateBestChain();
+    EXPECT_EQ(f.f.service->GetActiveTip()->hash,child.GetHash());
+    EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+}
+// The maintenance step throws the damaged copy away. As soon as the good one is
+// there the next step switches: that attempt was no reason to wait.
+TEST(OrchardRefusal, AGoodCopyIsTriedAtTheNextMaintenanceStep) {
+    CanonicalPoolFixture f;RefusalSwitch branch;ASSERT_NO_FATAL_FAILURE(branch.Build(f));
+    (void)f.Submit(branch.damaged);f.f.service->PumpReplayMetadataRecovery();
+    EXPECT_EQ(f.f.service->GetActiveTip()->hash,branch.sibling.GetHash());
+    const auto row=f.f.db.getHeaderMetadata(branch.hash);ASSERT_TRUE(row.ok());
+    ASSERT_EQ(row->status_flags&BLOCK_HAVE_DATA,0u)<<"the damaged copy is still there";
+    (void)f.Submit(branch.second->WireBytes());
+    ASSERT_EQ(f.f.service->GetActiveTip()->hash,branch.sibling.GetHash())<<"submitting may not switch, or this shows nothing";
+    f.f.service->PumpReplayMetadataRecovery();
+    EXPECT_EQ(f.f.service->GetActiveTip()->hash,branch.hash);
+    EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+}
 // The same through the download queue. A block of another branch is stored first
 // and checked later, so the queue has handed it over once already.
 TEST(OrchardRefusal, ReplacementForADownloadedBranchBlockIsHandedOver) {
@@ -367,6 +435,54 @@ TEST(OrchardRefusal, OnlyRulesOfTheBlockBlameTheBlock) {
     // ...except in the stage that reads nothing but the block.
     try {OrchardContentStage([]()->int{throw std::invalid_argument("malformed");});ADD_FAILURE();}
     catch(...) {EXPECT_EQ(ClassifyOrchardRefusal(std::current_exception(),block),OrchardRefusal::Invalid);}
+}
+// The pool can only pay out what its recorded balance allows, so that record has
+// to be right. Make it one unit too small, in the state and in the undo record
+// alike: the node must notice before it judges a payout, and stop.
+TEST(OrchardRefusal, WrongPoolBalanceStopsTheNode) {
+    using Rows=ChainDBTransactionReadTestPeer;
+    OrchardCycleFixture f;const auto owner=orchard::WalletKeys::FromSeed(std::array<uint8_t,64>{57},0);
+    const auto [shield,shield_bundle]=f.Shield(owner);(void)f.Mine(shield);
+    BlockAssembler assembler(&f.f.db);WireOrchardAssembler(assembler,f.f);
+    const auto quiet=assembler.CreateOrchardBlock(OrchardMiningPayout);ASSERT_TRUE(quiet);
+    ASSERT_EQ(quiet->Transactions().size(),1u);ASSERT_TRUE(f.Submit(quiet->WireBytes()).connected);
+    const auto parent=f.f.service->GetActiveTip()->hash;
+    const auto empty=orchard::OrchardFrontier::Empty();const auto leaves=CycleCommitments(shield_bundle.Authorization());
+    auto [note,index]=CycleReceive(owner,shield_bundle.Authorization());ASSERT_EQ(note.Facts().amount,500000u);
+    const auto witness=orchard::WalletWitness::ForAppendedLeaf(empty,leaves,index);
+    const std::vector<orchard::WalletSpendInput> spend{{note,witness}};
+    const std::vector<orchard::TransparentOutput> cash{{400000,f.f.script}};
+    const auto bundle=orchard::WalletBundlePlan::PrepareSpend(owner,spend,empty.Append(leaves).Root(),{})
+        .Prove(orchard::SigningContext::Create(f.Domain(),0,{},cash,100000));
+    const auto payout=MempoolTransaction::FromOrchard(orchard::TransactionEnvelope::Create(0,{},cash,100000,bundle.Bytes()));
+    const auto block=f.Mine(payout);const auto hash=block->Orchard().Header().GetHash();
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::DisconnectBoundary(*f.f.service,f.f.service->GetActiveTip()));
+    ASSERT_EQ(f.f.service->GetActiveTip()->hash,parent);
+    const auto undo_key=std::string("O1U")+std::string(reinterpret_cast<const char*>(parent.data),32);
+    const auto state=Rows::HandoffOrchardRow(f.f.db,"O1S"),undo=Rows::HandoffOrchardRow(f.f.db,undo_key);
+    // The balance follows magic, height, block hash and anchor in each state.
+    // An undo record is the state before and after, each behind its length.
+    const auto lower=[](std::string row,size_t start) {
+        for(size_t i=0;i<8;++i)row[start+72+i]=char(uint64_t{499999}>>(8*i));
+        return row;
+    };
+    const auto after=undo.find(state);ASSERT_NE(after,std::string::npos);ASSERT_GT(after,8u+72u);
+    ASSERT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+    ASSERT_FALSE(f.f.service->IsInSafeMode());
+    const auto low_state=lower(state,0);
+    Rows::HandoffPutOrchardRow(f.f.db,f.f.token,"O1S",low_state);
+    Rows::HandoffPutOrchardRow(f.f.db,f.f.token,undo_key,lower(lower(undo,8),after));
+    ASSERT_TRUE(f.f.db.getOrchardState().ok());ASSERT_EQ(f.f.db.getOrchardState()->pool_balance,499999u);
+    EXPECT_FALSE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+    EXPECT_TRUE(f.f.service->IsInSafeMode());
+    EXPECT_FALSE(f.f.ingress->SubmitBody(payout,TxOrigin::INTERNAL).accepted());
+    EXPECT_FALSE(f.Submit(block->Orchard().WireBytes()).connected);
+    // The fault is in this node, so the block is not to blame.
+    EXPECT_FALSE(f.f.service->OrchardRefusals().IsRefused(hash));
+    EXPECT_EQ(f.f.service->GetActiveTip()->hash,parent);
+    EXPECT_EQ(Rows::HandoffOrchardRow(f.f.db,"O1S"),low_state);
+    EXPECT_EQ(f.f.db.getCoin(payout.GetTxid().AsUint256(),0).status(),Status::NotFound);
+    EXPECT_EQ(f.f.db.getOrchardNullifierOwner(CycleHash(note.Facts().nullifier)).status(),Status::NotFound);
 }
 #endif
 } // namespace dinero

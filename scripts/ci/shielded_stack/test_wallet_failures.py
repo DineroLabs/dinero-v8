@@ -115,6 +115,23 @@ class WalletFailures(unittest.TestCase):
             device.rpc.return_value = info
             with self.assertRaisesRegex(RuntimeError, "history unavailable"):
                 mobile_wallet.recovered_seed(device, "restored", binding, tip)
+        # The wallet's own recovery can end between the refusal and the next question.
+        shown = {"walletname": "restored", "orchard_account0_recovery": {"state": "in_progress"}}
+        device.rpc.side_effect = lambda *_: dict(shown)
+        def finished_meanwhile(*_, **__):
+            shown.pop("orchard_account0_recovery")
+            return busy
+        device.call.side_effect = finished_meanwhile
+        self.assertFalse(mobile_wallet.recovered_seed(device, "restored", binding, tip))
+        device.call.side_effect = [done]
+        self.assertEqual(mobile_wallet.recovered_seed(device, "restored", binding, tip), done)
+        # A wallet that still reads the newest blocks says so. Any other error is one.
+        device.rpc.side_effect = RuntimeError("wallet.getwalletinfo: " + wallet_cycle.CATCHING_UP)
+        self.assertFalse(mobile_wallet.recovered_seed(device, "restored", binding, tip))
+        device.rpc.side_effect = RuntimeError("wallet.getwalletinfo: No active wallet")
+        with self.assertRaisesRegex(RuntimeError, "No active wallet"):
+            mobile_wallet.recovered_seed(device, "restored", binding, tip)
+        device.rpc.side_effect = lambda *_: {"walletname": "restored"}
         for result in (dict(done, generated=True), dict(done, checkpoint_hash="b" * 64)):
             device.call.side_effect = [result]
             with self.assertRaisesRegex(ValueError, "origin or chain tip"):

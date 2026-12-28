@@ -106,7 +106,7 @@ BuildResult UnsignedTxBuilder::Build(
         }
     } else {
         // No change output, add leftover to fee
-        final_fee = potential_change;
+        final_fee = estimated_fee + potential_change;
     }
 
     // Build transaction structure

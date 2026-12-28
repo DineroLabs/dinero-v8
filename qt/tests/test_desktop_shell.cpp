@@ -23,6 +23,7 @@
 #include <memory>
 #include <QTableWidget>
 #include "mainwindow.h"
+#include "changeaddressmanager.h"
 #include "rpcclient.h"
 #include "desktopshell.h"
 #include "i18n.h"
@@ -416,6 +417,47 @@ private Q_SLOTS:
         QVERIFY(!DesktopStyle::light());
         window->desktop_->notify("Test event");
         QVERIFY(QSettings().value("desktop/notices").toStringList().first().endsWith("Test event"));
+    }
+    void anOlderWalletOnASnapshotNodeIsExplained(){
+        auto* line=window->lblErrorMessage_;
+        const auto balance=[&](bool incomplete){
+            QJsonObject reply{{"walletname",window->currentWalletName_},{"confirmed",0.0},{"unconfirmed",0.0},
+                              {"immature",0.0},{"total",0.0},{"spendable",0.0}};
+            if(incomplete)reply["public_coins_incomplete"]=true;
+            window->onRpcResult("wallet.getbalance",reply);
+        };
+        const auto shown=[&]{
+            return !line->isHidden()&&line->text().endsWith("Public coins may be missing from this balance.")&&
+                line->toolTip().contains("reads the whole chain from the first block");
+        };
+        line->clear();line->setVisible(false);
+        balance(false);QVERIFY(line->isHidden());
+        balance(true);QVERIFY(shown());
+        balance(true);QVERIFY(shown());
+        // Another wallet, or the whole chain is there now: the notice goes.
+        balance(false);QVERIFY(line->isHidden());QVERIFY(line->text().isEmpty());QVERIFY(line->toolTip().isEmpty());
+        // An error keeps the line until its own call succeeds.
+        window->onRpcError("wallet.listtransactions",-1,"Test error");
+        const auto error=line->text();QVERIFY(!line->isHidden());QVERIFY(error.contains("Test error"));
+        balance(true);QCOMPARE(line->text(),error);
+        window->onRpcResult("wallet.listtransactions",QJsonArray());
+        QVERIFY(line->isHidden());
+        balance(true);QVERIFY(shown());
+        balance(false);QVERIFY(line->isHidden());
+    }
+    void aRefusedPaymentIsNoLongerInProgress(){
+        // The wallet can be changed again, and the next payment can be made.
+        auto* addresses=window->changeAddrMgr_;const auto before=addresses->walletIdentityKey();
+        addresses->setWalletIdentityKey("refused:0");
+        window->activeReservationId_=addresses->reserve().reservationId;window->sendSubmissionPending_=true;
+        window->btnSend_->setText("Processing...");
+        QVERIFY(!window->activeReservationId_.isEmpty());
+        window->onRpcError("wallet.sendtoaddress",-32603,"Nothing was sent: Fee rate too low");
+        QVERIFY(window->activeReservationId_.isEmpty());QVERIFY(!window->sendSubmissionPending_);
+        QVERIFY(window->lblSendStatus_->text().contains("Nothing was sent: Fee rate too low"));
+        QVERIFY(window->btnSend_->text()!="Processing...");
+        addresses->setWalletIdentityKey(before);
+        window->onRpcResult("wallet.sendtoaddress",QJsonObject{{"error",""}});
     }
     void diagnosticsAreLocal(){
         click("desktopNav_Settings");

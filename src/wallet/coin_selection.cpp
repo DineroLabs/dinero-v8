@@ -34,9 +34,101 @@ size_t InitialP2MRProbe(const std::vector<CanonicalWalletUTXO>& utxos) {
     return 0;
 }
 
+// What a coin adds to a payment, less the fee for its own bytes (the input
+// parts of EstimateTransactionSize()), in quarters of a una.
+int64_t NetValue(const CanonicalWalletUTXO& coin, uint64_t fee_rate) {
+    const int64_t weight = 41 * 4 + (CountP2MRInputs({coin}) ? 5274 : 66);
+    return static_cast<int64_t>(coin.value.GetUna()) * 4 - weight * static_cast<int64_t>(fee_rate);
+}
+
 } // namespace
 
 CoinSelectionResult CoinSelector::SelectCoins(
+    const std::vector<CanonicalWalletUTXO>& available_utxos,
+    uint64_t target_amount,
+    uint64_t fee_rate,
+    size_t num_outputs
+) {
+    // A coin that is worth less than the fee for its own bytes makes every
+    // payment poorer. With enough of them the others would not pay either.
+    std::vector<CanonicalWalletUTXO> worth;
+    for (const auto& coin : available_utxos) {
+        if (NetValue(coin, fee_rate) > 0) worth.push_back(coin);
+    }
+    if (worth.empty() && !available_utxos.empty()) {
+        CoinSelectionResult none;
+        none.error = "Insufficient funds: every coin is worth less than the fee for spending it";
+        return none;
+    }
+    auto result = SelectFrom(worth, target_amount, fee_rate, num_outputs);
+    if (!result.success || EstimateSerializedSize(result.selected_coins.size(), num_outputs,
+            CountP2MRInputs(result.selected_coins)) <= MAX_PAYMENT_BYTES) {
+        return result;
+    }
+
+    // No block can take a transaction of that size. Choose again, only from
+    // coins that fit into one payment all together, and as few as will do.
+    auto fitting = MostThatFits(worth, fee_rate, num_outputs);
+    uint64_t total = 0, fee = 0;
+    size_t count = 0, p2mr = 0;
+    while (count < fitting.size() && (count == 0 || total < target_amount + fee)) {
+        p2mr += CountP2MRInputs({fitting[count]});
+        total += fitting[count++].value.GetUna();
+        fee = CalculateFee(EstimateTransactionSize(count, num_outputs, p2mr), fee_rate);
+    }
+    fitting.resize(count);
+    result = SelectFrom(fitting, target_amount, fee_rate, num_outputs);
+    if (!result.success && total > fee) {
+        const uint64_t most = total - fee;
+        const auto part = std::to_string(most % 100000000);
+        result.error = "Too many coins for one payment. The most that can be sent at once is " +
+                       std::to_string(most / 100000000) + "." + std::string(8 - part.size(), '0') + part +
+                       " DIN. Send the rest with another payment.";
+    }
+    return result;
+}
+
+std::vector<CanonicalWalletUTXO> CoinSelector::MostThatFits(
+    const std::vector<CanonicalWalletUTXO>& coins,
+    uint64_t fee_rate,
+    size_t num_outputs
+) {
+    std::vector<CanonicalWalletUTXO> taproot, p2mr;
+    for (const auto& coin : coins) (CountP2MRInputs({coin}) ? p2mr : taproot).push_back(coin);
+    const auto larger = [](const CanonicalWalletUTXO& a, const CanonicalWalletUTXO& b) { return a.value > b.value; };
+    std::stable_sort(taproot.begin(), taproot.end(), larger);
+    std::stable_sort(p2mr.begin(), p2mr.end(), larger);
+
+    // A P2MR coin takes the room of about 50 Taproot coins: try every number of them.
+    int64_t taproot_total = 0, p2mr_total = 0, best_total = 0;
+    size_t taproot_count = 0, best_taproot = 0, best_p2mr = 0;
+    const auto fits = [&](size_t t, size_t q) {
+        return EstimateSerializedSize(t + q, num_outputs, q) <= MAX_PAYMENT_BYTES;
+    };
+    while (taproot_count < taproot.size() && fits(taproot_count + 1, 0)) {
+        taproot_total += NetValue(taproot[taproot_count++], fee_rate);
+    }
+    for (size_t q = 0; q <= p2mr.size(); ++q) {
+        if (q > 0) p2mr_total += NetValue(p2mr[q - 1], fee_rate);
+        while (taproot_count > 0 && !fits(taproot_count, q)) {
+            taproot_total -= NetValue(taproot[--taproot_count], fee_rate);
+        }
+        if (!fits(taproot_count, q)) break;
+        if (taproot_total + p2mr_total > best_total) {
+            best_total = taproot_total + p2mr_total;
+            best_taproot = taproot_count;
+            best_p2mr = q;
+        }
+    }
+    taproot.resize(best_taproot);
+    taproot.insert(taproot.end(), p2mr.begin(), p2mr.begin() + static_cast<std::ptrdiff_t>(best_p2mr));
+    std::stable_sort(taproot.begin(), taproot.end(), [&](const CanonicalWalletUTXO& a, const CanonicalWalletUTXO& b) {
+        return NetValue(a, fee_rate) > NetValue(b, fee_rate);
+    });
+    return taproot;
+}
+
+CoinSelectionResult CoinSelector::SelectFrom(
     const std::vector<CanonicalWalletUTXO>& available_utxos,
     uint64_t target_amount,
     uint64_t fee_rate,
@@ -63,7 +155,9 @@ CoinSelectionResult CoinSelector::SelectCoins(
     // This is better for privacy and reduces fees.
     result = SelectCoinsBnB(privacy_sorted, target_amount, estimated_fee);
 
-    if (result.success) {
+    // The match was made for the fee of one coin. More coins may cost more.
+    if (result.success && result.total_value >= target_amount + CalculateFee(EstimateTransactionSize(
+            result.selected_coins.size(), num_outputs, CountP2MRInputs(result.selected_coins)), fee_rate)) {
         // BnB found exact match! No change output needed.
         std::cout << "INFO: BnB found exact match - no change output (better privacy)" << std::endl;
         // Phase 10: recompute fee against the actual selection so the caller
@@ -88,16 +182,20 @@ CoinSelectionResult CoinSelector::SelectCoins(
             result.selected_coins.size(), num_outputs, p2mr_inputs);
         uint64_t actual_fee = CalculateFee(actual_size, fee_rate);
 
-        // Check if we need to select more coins to cover the higher fee
-        uint64_t total_needed = target_amount + actual_fee;
-        if (result.total_value < total_needed) {
+        // Check if we need to select more coins to cover the higher fee. More
+        // coins raise the fee again, so repeat until the coins cover it.
+        while (result.total_value < target_amount + actual_fee) {
+            // Too large already: SelectCoins() chooses again.
+            if (EstimateSerializedSize(result.selected_coins.size(), num_outputs, p2mr_inputs) > MAX_PAYMENT_BYTES) {
+                return result;
+            }
             // Try again with updated fee
             result = SelectCoinsLeastWaste(privacy_sorted, target_amount, actual_fee);
             if (!result.success) {
                 return result;
             }
 
-            // Recalculate one more time with final input count
+            // Recalculate with the new input count
             p2mr_inputs = CountP2MRInputs(result.selected_coins);
             actual_size = EstimateTransactionSize(
                 result.selected_coins.size(), num_outputs, p2mr_inputs);
@@ -284,8 +382,8 @@ size_t CoinSelector::EstimateTransactionSize(size_t num_inputs,
     // Non-witness portion (counted at 4× weight per BIP141).
     // Note: marker+flag bytes only appear in witness-inclusive form, so we
     // count base_size as version(4) + input_count(1) + output_count(1) +
-    // locktime(4) = 10 for weight purposes.
-    size_t base_size = 10;
+    // locktime(4) = 10 for weight purposes. A count above 252 takes 3 bytes.
+    size_t base_size = 10 + (num_inputs > 252 ? 2 : 0) + (num_outputs > 252 ? 2 : 0);
     base_size += num_inputs * 41;
     base_size += num_outputs * 43;
 
@@ -306,6 +404,14 @@ size_t CoinSelector::EstimateTransactionSize(size_t num_inputs,
     // vsize = (weight + 3) / 4  (ceiling division)
     size_t weight = base_size * 4 + witness_size;
     return (weight + 3) / 4;
+}
+
+size_t CoinSelector::EstimateSerializedSize(size_t num_inputs, size_t num_outputs, size_t num_p2mr_inputs) {
+    // The parts are those of EstimateTransactionSize(), every byte counted in
+    // full, with the longer form of both counts.
+    num_p2mr_inputs = std::min(num_p2mr_inputs, num_inputs);
+    return 16 + num_inputs * 41 + num_outputs * 43
+        + (num_inputs - num_p2mr_inputs) * 66 + num_p2mr_inputs * 5274;
 }
 
 uint64_t CoinSelector::CalculateFee(size_t tx_size, uint64_t fee_rate) {

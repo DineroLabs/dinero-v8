@@ -4438,6 +4438,14 @@ Weka anwani lengwa:</translation>
         <source>Refresh Wallet</source>
         <translation>Onyesha pochi upya</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Huenda sarafu za umma hazimo kwenye salio hili.</translation>
+    </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Malipo moja yanaweza kubeba sehemu tu ya sarafu zako. Tuma zilizobaki kwa malipo mengine.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7298,6 +7306,130 @@ Jaribu tena.</translation>
         <source>wait for the current payment to finish</source>
         <translation>subiri malipo ya sasa yakamilike</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Salio la faragha</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Sasisha sarafu zangu za faragha</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Huhamisha sarafu za kabla ya mabadiliko ili uweze kuzitumia. Zinabaki kuwa zako na za faragha.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>DIN %1 kati ya hizo zinahitaji kusasishwa mara moja kabla uweze kuzitumia. Sarafu zinabaki kuwa zako na za faragha.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>DIN %1 kati ya hizo zinasasishwa. Unaweza kuzitumia baada ya kitalu kinachofuata.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Pochi huipanga. Utaiona kabla ya kitu chochote kutumwa.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>subiri sarafu zako za faragha zisasishwe</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>muombe mpokeaji anwani mpya ya faragha (%1…) kwa sababu hii ni ya kabla ya mabadiliko</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>subiri mabadiliko kwa sababu anwani hii mpya ya faragha itafanya kazi kuanzia hapo</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>weka anwani ya faragha (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>subiri vitalu vichache kwa sababu malipo ya umma kutoka salio la faragha bado hayajafunguliwa</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Jibu la nodi halikueleweka. Hakuna kilichotumwa.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Kwa sasa unaweza kutuma DIN %1 zaidi katika malipo moja.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Kwa sasa hakuna cha kutumia katika akaunti hii.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Sasisha sarafu zako za faragha ili utumie zilizobaki.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Unaweza kutumia zaidi baada ya kitalu kinachofuata.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Fungua pochi na ubonyeze kitufe tena ili kuendelea.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Jibu la nodi halikueleweka.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Sarafu zako za faragha zimesasishwa. Unaweza kuzitumia baada ya kitalu kinachofuata.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Hakuna cha kusasisha.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Usasishe DIN %1 za sarafu za faragha?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Zinabaki katika pochi hii na zinabaki za faragha. Unabaki na DIN %1 na unalipa ada ya mtandao ya DIN %2. Hii inaweza kuchukua dakika moja.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Sasisha</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Inasasisha sarafu zako za faragha — hatua %1 kati ya %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Inasasisha sarafu zako za faragha…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Haijatumwa</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Hazina ya Dinero yenyewe iliyolindwa, iliyojengwa kwa teknolojia huria ya Orchard na Halo 2.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Sarafu za faragha zitaboreshwa kwenye kitalu %1 (baada ya vitalu %2, %3). Hakuna cha kufanya sasa. Baada ya kitalu hicho, bonyeza “Sasisha sarafu zangu za faragha” mara moja na utoe anwani yako mpya ya faragha. Malipo ya faragha yaliyotumwa muda mfupi kabla yake huenda yasipite. Hilo likitokea, sarafu zinabaki kuwa zako.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Ilikosa mabadiliko — haijatumwa</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Muda umeisha — hakuna kilichotumwa</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>DIN %1 kati ya hizo haziwezi kutumika: sarafu hizi ni ndogo sana hivi kwamba ada ya mtandao ingegharimu zaidi.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7506,6 +7638,42 @@ Hakikisha umeweka maneno halali 12/15/18/21/24 ya urejeshaji ya BIP-39.</transla
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Pochi yenye jina hilo ipo tayari. Hakuna kilichobadilishwa. Chagua jina jipya la pochi inayorejeshwa.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Soma mnyororo wote</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero inaweza kuandaa folda mpya ya data inayosoma mnyororo wote, na kuanza upya sasa.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Kisha inasoma kila bloku kuanzia ya kwanza. Hilo huchukua saa nyingi na huhitaji takriban GB 32 za nafasi iliyo wazi. Folda unayotumia sasa inabaki kama ilivyo.
+
+Weka maneno yako ya urejeshaji karibu: Dinero haiyahifadhi. Yarejeshe tena mara tu baada ya kuanza upya. Sarafu zako zinaonekana kadiri bloku zinavyosomwa.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Andaa na uanzishe upya</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Si sasa</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Hakuna nafasi ya kutosha iliyo wazi kwenye diski hii: takriban GB 32 zinahitajika. Hakuna kilichobadilishwa.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero imeshindwa kuandaa folda mpya ya data. Hakuna kilichobadilishwa.
+
+Msimbo: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7678,6 +7846,10 @@ Anwani zako za Taproot zimerejeshwa. Ili kurejesha fedha za P2MR, nenda kwenye P
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Urejeshaji haukurejesha kila kitu%1. Fungua pochi ikiwa imefungwa, kisha bofya Kagua pochi upya.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Hakuna kilichobadilishwa, na sarafu zako ziko salama. Dinero hii iliandaliwa kutoka kwa picha ya hali ili iweze kuanza haraka. Haina bloku za zamani zinazoonyesha ni sarafu zipi ni za maneno yako ya urejeshaji. Maneno hayo lazima yarejeshwe katika folda ya data inayosoma mnyororo wote kuanzia bloku ya kwanza. Hilo huchukua saa nyingi na huhitaji takriban GB 32 za nafasi iliyo wazi.</translation>
     </message>
 </context>
 <context>

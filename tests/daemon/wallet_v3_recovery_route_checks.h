@@ -1017,12 +1017,14 @@ TEST(WalletV3NativeInterim, TheSnapshotLifecycleBaseAloneRefusesWalletCreation) 
 // credited. WalletService::Start acts only on this decision.
 TEST(WalletV3NativeInterim, NoImplicitDefaultWalletOnANodeThatCouldNeverCreditIt) {
     using W=WalletService::ImplicitDefaultWallet;
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,false),W::NoneNeverCredited);
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,true),W::Create);      // plain archive: as before
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(true,false,true),W::NoneOnV3Index);
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,true,true),W::NoneWhileSnapshotLoads);
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,false,false),W::NoneNeverCredited);
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,true,false),W::Create);      // plain archive: as before
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(true,false,true,false),W::NoneOnV3Index);
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,true,true,true),W::NoneWhileSnapshotLoads);
     // A snapshot still loading says "wait", not "never": it may become servable.
-    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,true,false),W::NoneWhileSnapshotLoads);
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,true,false,true),W::NoneWhileSnapshotLoads);
+    // It would take the only place of a node started from a snapshot.
+    EXPECT_EQ(WalletService::DecideImplicitDefaultWallet(false,false,true,true),W::NoneOnSnapshotNode);
 }
 // A node synced from the first block (v3 index) is where a new wallet belongs.
 TEST(WalletV3NativeInterim, V3CreatesGeneratedWalletsWithThreeAddresses) {
@@ -3093,6 +3095,34 @@ TEST(WalletV3RecoveryRoute, RealSyncSignalsPeerAboveTheTipKeepsWaiting) {
     EXPECT_TRUE(LegacyBalanceReply(f)["retryable"].asBool());
     EXPECT_EQ(rows(),1) << "a peer above the tip keeps the wallet waiting";
 }
+// Reported heights count until the headers are known, and never after that.
+TEST(WalletV3RecoveryRoute, NetworkHeightFollowsTheHeadersOnceTheyAreKnown) {
+    CanonicalRecoveryFixture f(false,true);
+    auto& chain=*f.f.service;
+    const auto tip=chain.GetActiveTip()->height;
+    const auto headers=chain.GetSyncSnapshot();
+    ASSERT_TRUE(headers.has_best_header);
+    ASSERT_EQ(headers.best_header_height,tip);
+    chain.UpdateNetworkHeight(tip);
+    EXPECT_FALSE(chain.NetworkHeadersKnown());
+    chain.NoteHeadersComplete();
+    EXPECT_TRUE(chain.NetworkHeadersKnown());
+    // The peer that had no more headers can be behind. Another one reports more.
+    chain.UpdateNetworkHeight(tip+48);
+    EXPECT_FALSE(chain.NetworkHeadersKnown());
+    EXPECT_TRUE(chain.IsInIBD());
+    EXPECT_EQ(chain.GetIBDProgress().network_height,tip+48);
+    // It had a minute to show them.
+    chain.NoteHeadersComplete(std::chrono::steady_clock::now()-std::chrono::seconds(61));
+    chain.NoteHeadersComplete(); // Only the first time counts.
+    for(const uint32_t reported:{tip+48,tip+5000}) {
+        chain.UpdateNetworkHeight(reported);
+        EXPECT_TRUE(chain.NetworkHeadersKnown());
+        EXPECT_FALSE(chain.IsInIBD());
+        EXPECT_EQ(chain.GetNetworkHeight(),tip);
+        EXPECT_EQ(chain.GetIBDProgress().network_height,tip);
+    }
+}
 TEST(WalletV3RecoveryRoute, RealSyncSignalsAtTheTipCancel) {
     CanonicalRecoveryFixture f(false,true);
     (void)f.PrepareFundedHistoricalWallet();
@@ -4423,6 +4453,223 @@ TEST(WalletV3NativePool, PrePoolEnrollmentAdoptsShownRowsAsIssued) {
     EXPECT_EQ(issued["address"].asString(),
         NativeChainAddress(WalletService::AcquireWalletUse(f.wallet)->Wallet(),0,WalletManager::kNativeV3ReceivePool));
     ExpectNativeReceiptsCurrent(f,102);
+}
+
+namespace {
+// The node knows the headers of its own chain (it is in sync), or none yet.
+void KnowOwnHeaders(CanonicalRecoveryFixture& f,bool known) {
+    auto headers=std::make_shared<consensus::HeaderChainSelector>();
+    for(int h=0;known && h<=int(f.f.service->GetActiveTip()->height);++h)
+        OrchardAdmissionFixture::Require(headers->AddHeader(f.f.db.getHeader(f.f.db.getBlockHashByHeight(h).value()).value()));
+    f.f.service->setHeaderChainSelector(headers);
+    OrchardAdmissionFixture::Require(f.f.service->GetSyncSnapshot().IsConverged()==known);
+}
+double SpendableTotal(CanonicalRecoveryFixture& f) {
+    ExecutionContext request;request.daemon=&f.context;request.walletName="canonical-recovery";
+    const auto balance=rpc_context_wallet_getbalance(request,din::obj());
+    return balance.isMember("error")?-1:balance["total"].asDouble();
+}
+}
+// Complete covers the wallet and the wallet index of its folder. When the chain
+// data was deleted, the new index has never seen the wallet. Once the node is in
+// sync and the wallet is unlocked, both are certified again, exactly once.
+// Opening the wallet while the new chain is still short sets its height back,
+// which takes its receipt too: that must not stop it.
+TEST(WalletV3NativeRoute, ANewWalletIndexIsCertifiedAgainOnceInSync) {
+    for(const bool legacy:{false,true})for(const bool set_back:{false,true}) {
+        SCOPED_TRACE(std::string(legacy?"legacy wallet":"native wallet")+(set_back?", set back":""));
+        const auto set_height_back=[&](CanonicalRecoveryFixture& f) {
+            auto use=WalletService::AcquireWalletUse(f.wallet);
+            use->Wallet().setBlockchainHeight(0);
+            ASSERT_FALSE(RuntimeOrdinaryDelivery::ReadPlace(use->Wallet(),f.Session()));
+        };
+        CanonicalRecoveryFixture f(true,legacy);
+        if(legacy){(void)f.PrepareFundedHistoricalWallet();f.DowngradeToPreIdentityTransparentWallet();}
+        (void)f.MineToWallet();
+        const auto state=[&]{return WalletService::AcquireWalletUse(f.wallet)->Wallet().AcquireDatabaseLease()->TypedTransparentState();};
+        double had=0;
+        {
+            NativeV3IndexScope old_index(f,"v3-index-of-the-old-chain-data");
+            std::string error;
+            ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+                WalletService::CanonicalRecovery::AppliedPrefix) << error;
+            ASSERT_EQ(state(),WalletManager::LegacyTransparentState::Complete);
+            ExpectNativeReceiptsCurrent(f,102);
+            had=SpendableTotal(f);ASSERT_GT(had,0);
+        }
+        if(set_back)ASSERT_NO_FATAL_FAILURE(set_height_back(f));
+        NativeV3IndexScope new_index(f,"v3-index-of-the-new-chain-data");
+        KnowOwnHeaders(f,false);
+        EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),WalletService::CanonicalRecovery::Deferred);
+        EXPECT_EQ(state(),WalletManager::LegacyTransparentState::Complete) << "a node that still downloads replays nothing";
+        KnowOwnHeaders(f,true);
+        {auto use=WalletService::AcquireWalletUse(f.wallet);use->Wallet().lockWallet();}
+        EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),WalletService::CanonicalRecovery::Deferred);
+        EXPECT_EQ(state(),WalletManager::LegacyTransparentState::Complete) << "the replay needs the unlocked wallet";
+        {auto use=WalletService::AcquireWalletUse(f.wallet);use->Wallet().unlockWallet("canonical-fixture-pass",0);}
+        std::string error;
+        EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+            WalletService::CanonicalRecovery::AppliedPrefix) << error;
+        EXPECT_EQ(state(),WalletManager::LegacyTransparentState::Complete);
+        ExpectNativeReceiptsCurrent(f,102);
+        EXPECT_NEAR(SpendableTotal(f),had,1e-8);
+        // The next block is an ordinary delivery on top of it.
+        (void)f.MineToWallet();
+        ASSERT_NE(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+            WalletService::CanonicalRecovery::Deferred) << error;
+        ExpectNativeReceiptsCurrent(f,103);
+        EXPECT_GT(SpendableTotal(f),had);
+        if(set_back) {  // The same with an index that has the wallet.
+            had=SpendableTotal(f);
+            ASSERT_NO_FATAL_FAILURE(set_height_back(f));
+            if(!legacy) {  // An attempt that finds the index busy is not the one that counts.
+                sqlite3* other=nullptr;
+                ASSERT_EQ(sqlite3_open_v2(new_index.path.string().c_str(),&other,SQLITE_OPEN_READWRITE,nullptr),SQLITE_OK);
+                ASSERT_EQ(sqlite3_exec(other,"BEGIN IMMEDIATE",nullptr,nullptr,nullptr),SQLITE_OK);
+                EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),WalletService::CanonicalRecovery::Deferred);
+                EXPECT_EQ(state(),WalletManager::LegacyTransparentState::Complete);
+                ASSERT_EQ(sqlite3_exec(other,"ROLLBACK",nullptr,nullptr,nullptr),SQLITE_OK);
+                ASSERT_EQ(sqlite3_close(other),SQLITE_OK);
+            }
+            EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+                WalletService::CanonicalRecovery::AppliedPrefix) << error;
+            ExpectNativeReceiptsCurrent(f,103);
+            EXPECT_NEAR(SpendableTotal(f),had,1e-8);
+        }
+        f.wallet->Stop();
+    }
+}
+
+// The wallet file is an older copy, from before the wallet was certified on this
+// index or from soon after. The index has its coins, also on addresses that the
+// copy never gave out, and the store of its quantum-safe keys is newer too. The
+// wallet has no password, so no unlock brings those keys back. It takes all of
+// them back by itself and is certified again.
+TEST(WalletV3NativeRoute, AnOlderFileThanItsIndexIsCertifiedAgain) {
+    enum class Kind { NativeBefore,NativeAfter,NativeLow,Legacy,LegacyWithoutIdentity };
+    for(const auto kind:{Kind::NativeBefore,Kind::NativeAfter,Kind::NativeLow,Kind::Legacy,Kind::LegacyWithoutIdentity}) {
+        SCOPED_TRACE(int(kind));
+        const bool native=kind<Kind::Legacy;
+        CanonicalRecoveryFixture f(false,!native);
+        if(!native){(void)f.PrepareFundedHistoricalWallet();f.DowngradeToPreIdentityTransparentWallet();}
+        (void)f.MineToWallet();
+        NativeV3IndexScope v3(f,"v3-index-newer-than-the-file");
+        KnowOwnHeaders(f,true);
+        const auto older=f.f.path/"older.wallet";std::filesystem::path file;
+        const auto state=[&]{return WalletService::AcquireWalletUse(f.wallet)->Wallet().AcquireDatabaseLease()->TypedTransparentState();};
+        const auto older_missing=[&]{return !std::filesystem::exists(older);};
+        const auto copy=[&](WalletManager::LegacyTransparentState expected) {
+            ASSERT_EQ(state(),expected);
+            auto use=WalletService::AcquireWalletUse(f.wallet);auto lease=use->Wallet().AcquireDatabaseLease();
+            if(kind==Kind::Legacy)(void)lease->EnsureDeliveryIdentity();
+            file=sqlite3_db_filename(lease->Database(),"main");
+            ASSERT_EQ(sqlite3_exec(lease->Database(),("VACUUM INTO '"+older.string()+"'").c_str(),nullptr,nullptr,nullptr),SQLITE_OK);
+        };
+        if(kind!=Kind::NativeAfter && kind!=Kind::NativeLow)ASSERT_NO_FATAL_FAILURE(copy(WalletManager::LegacyTransparentState::Absent));
+        std::string error;
+        ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+            WalletService::CanonicalRecovery::AppliedPrefix) << error;
+        if(kind==Kind::NativeAfter)ASSERT_NO_FATAL_FAILURE(copy(WalletManager::LegacyTransparentState::Complete));
+        if(native) {  // On to addresses that the certification alone does not prepare.
+            ExecutionContext request;request.daemon=&f.context;request.walletName="canonical-recovery";
+            // A coin on an unknown quantum-safe address brings those keys back on another way.
+            std::vector<std::pair<const char*,int>> rounds{{"taproot",16}};  // So many leave too few.
+            if(kind==Kind::NativeAfter)rounds.push_back({"p2mr",16});
+            if(kind==Kind::NativeLow)rounds.push_back({"taproot",12});
+            for(const auto& [type,issues]:rounds) {
+                const auto count=[&,type=type]{return NativeTestCount(WalletService::AcquireWalletUse(f.wallet)->Wallet(),
+                    std::string("SELECT count(*) FROM watch_scripts WHERE path LIKE '")+(type[0]=='t'?"m/86''/%":"m/88''/%")+"'");};
+                const int before=count();
+                for(int i=0;i<issues;++i)ASSERT_FALSE(NativeIssue(request,type).isMember("error"));
+                // This copy also has to get new addresses made, but its history comes first.
+                if(kind==Kind::NativeLow && older_missing())
+                    ASSERT_NO_FATAL_FAILURE(copy(WalletManager::LegacyTransparentState::Complete));
+                ASSERT_NE(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+                    WalletService::CanonicalRecovery::Deferred) << error;
+                ASSERT_GT(count(),before) << type;
+                din::Json issued;
+                for(int i=0;i<8;++i){issued=NativeIssue(request,type);ASSERT_FALSE(issued.isMember("error"))<<issued.toStyledString();}
+                f.receive_address=issued["address"].asString();
+                (void)f.MineToWallet();
+            }
+        }
+        (void)f.MineToWallet();
+        const uint32_t height=f.f.service->GetActiveTip()->height;
+        ASSERT_NE(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+            WalletService::CanonicalRecovery::Deferred) << error;
+        ExpectNativeReceiptsCurrent(f,height);
+        const double had=SpendableTotal(f);ASSERT_GT(had,0);
+
+        f.wallet->Stop();
+        for(const char* rest:{"-wal","-shm"})std::filesystem::remove(file.string()+rest);
+        std::filesystem::copy_file(older,file,std::filesystem::copy_options::overwrite_existing);
+        RestartNativeWallet(f,v3);
+        for(int i=0;i<8 && SpendableTotal(f)!=had;++i)(void)f.wallet->RecoverActiveWalletFromCanonicalSource(&error);
+        ASSERT_EQ(state(),WalletManager::LegacyTransparentState::Complete) << error;
+        ExpectNativeReceiptsCurrent(f,height);
+        EXPECT_NEAR(SpendableTotal(f),had,1e-8);
+        (void)f.MineToWallet();
+        ASSERT_NE(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+            WalletService::CanonicalRecovery::Deferred) << error;
+        ExpectNativeReceiptsCurrent(f,height+1);
+        EXPECT_GT(SpendableTotal(f),had);
+        f.wallet->Stop();
+    }
+}
+
+// A copied wallet arrives Pending, with the receipt of the folder it came from.
+// That folder may have recorded the same chain differently (a chain switch in
+// its past). The receipt is then as good as none; a damaged one still refuses.
+TEST(WalletV3NativeRoute, AReceiptOfAnotherRecordDoesNotStopTheReplay) {
+    for(const bool legacy:{false,true}) {
+        SCOPED_TRACE(legacy?"legacy wallet":"native wallet");
+        CanonicalRecoveryFixture f(false,legacy);
+        if(legacy){(void)f.PrepareFundedHistoricalWallet();f.DowngradeToPreIdentityTransparentWallet();}
+        (void)f.MineToWallet();
+        std::string receipt;double had=0;
+        {
+            NativeV3IndexScope source(f,"v3-index-of-the-source");
+            ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),WalletService::CanonicalRecovery::AppliedPrefix);
+            receipt=NativeTestText(WalletService::AcquireWalletUse(f.wallet)->Wallet(),
+                "SELECT hex(runtime_ordinary_receipt) FROM wallet_meta WHERE id=1");
+            had=SpendableTotal(f);ASSERT_GT(had,0);
+        }
+        std::string bytes;
+        for(size_t i=0;i+1<receipt.size();i+=2)bytes.push_back(char(std::stoul(receipt.substr(i,2),nullptr,16)));
+        // The digest of its place in the record comes before two heights, two
+        // block hashes and the checksum.
+        ASSERT_GT(bytes.size(),32u+72u+32u);
+        const auto digest_end=bytes.size()-32-72;
+        const auto cursor=RuntimeOrdinaryDelivery::ReadForWallet(
+            WalletService::AcquireWalletUse(f.wallet)->Wallet(),f.Session())->cursor;
+        ASSERT_EQ(std::memcmp(bytes.data()+digest_end-32,cursor.digest.begin(),32),0);
+        bytes[digest_end-1]^=1;
+        const auto arrive=[&](bool sound) {
+            auto copy=bytes;
+            if(sound) {
+                uint256 sum;crypto::CSHA256().Write(copy.substr(0,copy.size()-32)).Finalize(sum.data);
+                std::memcpy(copy.data()+copy.size()-32,sum.data,32);
+            }
+            auto use=WalletService::AcquireWalletUse(f.wallet);auto lease=use->Wallet().AcquireDatabaseLease();
+            sqlite3_stmt* q=nullptr;
+            OrchardAdmissionFixture::Require(sqlite3_prepare_v2(lease->Database(),(std::string("UPDATE wallet_meta SET ")+
+                (legacy?"runtime_legacy_transparent_state_v1":"runtime_native_v3_state_v1")+
+                "='pending',runtime_ordinary_invalid=0,runtime_ordinary_receipt=? WHERE id=1").c_str(),-1,&q,nullptr)==SQLITE_OK);
+            sqlite3_bind_blob(q,1,copy.data(),int(copy.size()),SQLITE_TRANSIENT);
+            const int rc=sqlite3_step(q);sqlite3_finalize(q);
+            OrchardAdmissionFixture::Require(rc==SQLITE_DONE);
+        };
+        NativeV3IndexScope target(f,"v3-index-of-the-target");
+        arrive(false);
+        EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),WalletService::CanonicalRecovery::Deferred);
+        arrive(true);
+        std::string error;
+        EXPECT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+            WalletService::CanonicalRecovery::AppliedPrefix) << error;
+        ExpectNativeReceiptsCurrent(f,102);
+        EXPECT_NEAR(SpendableTotal(f),had,1e-8);
+        f.wallet->Stop();
+    }
 }
 
 } // namespace dinero

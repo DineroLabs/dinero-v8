@@ -51,14 +51,21 @@ fn blob(out: &mut Vec<u8>, bytes: &[u8]) {
 }
 // Independent Rust construction of the complete fixed synthetic transaction
 // context. Never signs the effects alone. C++ and Python must reproduce this D.
-fn intent(effect: [u8; 32], count: usize, balance: i64, input_start: u8, network: u8) -> [u8; 32] {
+fn intent(
+    effect: [u8; 32],
+    count: usize,
+    balance: i64,
+    input_start: u8,
+    network: u8,
+    lock_time: u32,
+) -> [u8; 32] {
     assert!((-5000..=500).contains(&balance));
     let mut out = b"DIN/orchard-v2/tx-sighash/v1\0".to_vec();
     out.push(network);
     out.extend_from_slice(&hex::<32>(
         "6fb72815ae47a082ff3b0f45246c928888c0d00ef43f232c7ef2ab361c000000",
     ));
-    for n in [0xa1b2c3d4_u32, 7, 12345, 2] {
+    for n in [0xa1b2c3d4_u32, 7, lock_time, 2] {
         out.extend_from_slice(&n.to_le_bytes());
     }
     let mut taproot = vec![0x51, 32];
@@ -135,21 +142,28 @@ fn save(dir: &Path, name: &str, bundle: &Bundle<Authorized, i64>, digest: [u8; 3
     );
 }
 fn main() {
-    let dir = std::env::args()
-        .nth(1)
+    let mut args = std::env::args().skip(1);
+    let dir = args
+        .next()
         .expect("explicit fixture output directory required");
+    // The pre-fork fixtures and A's two source-producer rehearsals use
+    // different modes of the same generator. Keep them mutually exclusive.
+    let (pre_fork, producer) = match args.next().as_deref() {
+        None => (false, None),
+        Some("--pre-fork") => (true, None),
+        Some("upstream") => (false, Some(51u8)),
+        Some("vendored") => (false, Some(52u8)),
+        _ => panic!("expected --pre-fork, upstream, or vendored"),
+    };
+    assert!(args.next().is_none());
+    let lock_time = if pre_fork { 0 } else { 12345 };
+    let prefix = if pre_fork { "prefork" } else { "combined" };
     let dir = Path::new(&dir);
     std::fs::create_dir_all(dir).unwrap();
     let version = BundleVersion::orchard_v2();
     let pk = ProvingKey::build(version.circuit_version());
     // Qualification makes a distinct pair per producer. Invoking the fixture
     // generator with just a directory retains its original data and RNG.
-    let producer = match std::env::args().nth(2).as_deref() {
-        None => None,
-        Some("upstream") => Some(51u8),
-        Some("vendored") => Some(52u8),
-        _ => panic!("expected upstream or vendored"),
-    };
     let mut rng = FixtureRng(ChaCha20Rng::from_seed([producer.unwrap_or(41); 32]));
     let sk = SpendingKey::from_bytes([7; 32]).unwrap();
     let fvk = FullViewingKey::from(&sk);
@@ -172,13 +186,13 @@ fn main() {
     let (unproven, _) = builder.build::<i64>(&mut rng).unwrap().unwrap();
     assert_eq!(*unproven.value_balance(), -5000);
     let effect: [u8; 32] = unproven.commitment(TxVersion::V5).unwrap().into();
-    let d = intent(effect, unproven.actions().len(), -5000, 32, 2);
+    let d = intent(effect, unproven.actions().len(), -5000, 32, 2, lock_time);
     let shield = unproven
         .create_proof(&pk, &mut rng)
         .unwrap()
         .apply_signatures(&mut rng, d, &[])
         .unwrap();
-    save(dir, "combined-shield", &shield, d);
+    save(dir, &format!("{prefix}-shield"), &shield, d);
 
     let ivk = PreparedIncomingViewingKey::new(&fvk.to_ivk(Scope::External));
     let (index, note) = shield
@@ -204,14 +218,18 @@ fn main() {
         }),
     );
     let anchor = path.root(cmx);
-    std::fs::write(dir.join("combined-spend.anchor"), anchor.to_bytes()).unwrap();
     std::fs::write(
-        dir.join("combined-spend.funding-index"),
+        dir.join(format!("{prefix}-spend.anchor")),
+        anchor.to_bytes(),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join(format!("{prefix}-spend.funding-index")),
         (index as u32).to_le_bytes(),
     )
     .unwrap();
     std::fs::write(
-        dir.join("combined-spend.note-nullifier"),
+        dir.join(format!("{prefix}-spend.note-nullifier")),
         note.nullifier(&fvk).to_bytes(),
     )
     .unwrap();
@@ -237,7 +255,7 @@ fn main() {
     let (unproven, _) = builder.build::<i64>(&mut rng).unwrap().unwrap();
     assert_eq!(*unproven.value_balance(), 500);
     let effect: [u8; 32] = unproven.commitment(TxVersion::V5).unwrap().into();
-    let d = intent(effect, unproven.actions().len(), 500, 96, 2);
+    let d = intent(effect, unproven.actions().len(), 500, 96, 2, lock_time);
     let spend = unproven
         .create_proof(&pk, &mut rng)
         .unwrap()
@@ -252,7 +270,7 @@ fn main() {
         })
         .unwrap();
     assert_eq!(received.0.value().inner(), 4500);
-    save(dir, "combined-spend", &spend, d);
+    save(dir, &format!("{prefix}-spend"), &spend, d);
     if producer.is_some() {
         return;
     }
@@ -270,13 +288,17 @@ fn main() {
     let (unproven, _) = builder.build::<i64>(&mut rng).unwrap().unwrap();
     assert_eq!(unproven.anchor().to_bytes(), anchor.to_bytes());
     let effect: [u8; 32] = unproven.commitment(TxVersion::V5).unwrap().into();
-    let d = intent(effect, unproven.actions().len(), -5000, 32, 2);
+    let d = intent(effect, unproven.actions().len(), -5000, 32, 2, lock_time);
     let anchored = unproven
         .create_proof(&pk, &mut rng)
         .unwrap()
         .apply_signatures(&mut rng, d, &[])
         .unwrap();
-    save(dir, "combined-anchored-shield", &anchored, d);
+    save(dir, &format!("{prefix}-anchored-shield"), &anchored, d);
+
+    if pre_fork {
+        return;
+    }
 
     // The same two shapes signed for the MAINNET domain (network code 0),
     // where the anchor rule is not active: they pin that below the rule
@@ -289,7 +311,7 @@ fn main() {
         .unwrap();
     let (unproven, _) = builder.build::<i64>(&mut rng).unwrap().unwrap();
     let effect: [u8; 32] = unproven.commitment(TxVersion::V5).unwrap().into();
-    let d = intent(effect, unproven.actions().len(), -5000, 32, 0);
+    let d = intent(effect, unproven.actions().len(), -5000, 32, 0, lock_time);
     let anchored = unproven
         .create_proof(&pk, &mut rng)
         .unwrap()
@@ -310,7 +332,7 @@ fn main() {
         .unwrap();
     let (unproven, _) = builder.build::<i64>(&mut rng).unwrap().unwrap();
     let effect: [u8; 32] = unproven.commitment(TxVersion::V5).unwrap().into();
-    let d = intent(effect, unproven.actions().len(), 500, 96, 0);
+    let d = intent(effect, unproven.actions().len(), 500, 96, 0, lock_time);
     let spend = unproven
         .create_proof(&pk, &mut rng)
         .unwrap()

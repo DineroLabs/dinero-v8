@@ -32,5 +32,9 @@ the release source itself holds the two patches and their pinned outer bundle.
 
 Changing the bundle, either patch, the locks or the selected compiler needs a
 new qualification result and release review. The owned source corrections do
-not change Orchard proof arithmetic or the chain rules. Option B is a separate
-protocol effort.
+not change Orchard proof arithmetic or the chain rules.
+
+The Dinero shielded pool (Option B) is built from the registry archive inside
+the same bundle. `rust/shielded_fork/prepare.py` derives its sources at build
+time, and `rust/shielded_fork/modifications.json` pins every change. See
+[its README](../rust/shielded_fork/README.md).

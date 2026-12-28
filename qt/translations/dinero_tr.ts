@@ -7059,6 +7059,14 @@ Hedef adresi girin:</translation>
         <source>Refresh Wallet</source>
         <translation>Cüzdanı yenile</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Bu bakiyede herkese açık coinler eksik olabilir.</translation>
+    </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Tek bir ödeme coinlerinizin yalnızca bir bölümünü alabilir. Kalanını başka bir ödemeyle gönderin.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -8289,6 +8297,42 @@ Geçerli bir 12/15/18/21/24 sözcüklü BIP-39 tohum ifadesi girdiğinizi denetl
     <message>
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Bu adda bir cüzdan zaten var. Değişiklik yapılmadı. Kurtarılan cüzdan için yeni bir ad seçin.</translation>
+    </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Zincirin tamamını oku</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero, zincirin tamamını okuyan yeni bir veri klasörü hazırlayıp şimdi yeniden başlayabilir.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Ardından ilk bloktan başlayarak her bloğu okur. Bu işlem saatler sürer ve yaklaşık 32 GB boş alan gerektirir. Şu anda kullandığınız klasör olduğu gibi kalır.
+
+Kurtarma kelimelerinizi hazır bulundurun: Dinero bunları saklamaz. Yeniden başlatmanın hemen ardından kelimeleri tekrar geri yükleyin. Bloklar okundukça coinleriniz görünür.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Hazırla ve yeniden başlat</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Şimdi değil</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Bu diskte yeterli boş alan yok: yaklaşık 32 GB gerekiyor. Hiçbir şey değiştirilmedi.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero yeni veri klasörünü hazırlayamadı. Hiçbir şey değiştirilmedi.
+
+Kod: %1</translation>
     </message>
 </context>
 <context>
@@ -12427,6 +12471,130 @@ Kod: %1</translation>
         <source>wait for the current payment to finish</source>
         <translation>mevcut ödemenin tamamlanmasını bekleyin</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Gizli bakiye</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Gizli coinlerimi güncelle</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Geçişten önceki coinleri harcayabilmeniz için taşır. Coinler sizin olmaya ve gizli kalmaya devam eder.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>Bunun %1 DIN kadarını harcamadan önce bir kez güncellemeniz gerekir. Coinler sizin olmaya ve gizli kalmaya devam eder.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>Bunun %1 DIN kadarı güncelleniyor. Bir sonraki bloktan sonra harcayabilirsiniz.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Ücreti cüzdan belirler. Herhangi bir şey gönderilmeden önce görürsünüz.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>gizli coinlerinizin güncellenmesini bekleyin</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>alıcıdan yeni bir gizli adres (%1…) isteyin. Bu adres geçişten önceye ait</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>geçişi bekleyin. Bu yeni gizli adres ancak o zaman çalışır</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>gizli bir adres girin (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>birkaç blok bekleyin. Gizli bakiyeden herkese açık ödemeler henüz açılmadı</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Düğümün yanıtı anlaşılamadı. Hiçbir şey gönderilmedi.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Şu anda tek ödemede en fazla %1 DIN gönderebilirsiniz.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Bu hesapta şu anda harcanabilecek bir şey yok.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Kalanını kullanmak için gizli coinlerinizi güncelleyin.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Bir sonraki bloktan sonra daha fazlasını harcayabilirsiniz.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Devam etmek için cüzdan kilidini açın ve düğmeye yeniden basın.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Düğümün yanıtı anlaşılamadı.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Gizli coinleriniz güncellendi. Bir sonraki bloktan sonra harcayabilirsiniz.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Güncellenecek bir şey yok.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>%1 DIN tutarındaki gizli coinler güncellensin mi?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Bu cüzdanda ve gizli kalırlar. %1 DIN sizde kalır, %2 DIN ağ ücreti ödersiniz. Bu işlem bir dakika sürebilir.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Güncelle</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Gizli coinleriniz güncelleniyor — adım %1 / %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Gizli coinleriniz güncelleniyor…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Gönderilmedi</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Dinero’nun, açık kaynaklı Orchard ve Halo 2 teknolojisi üzerine kurulu kendi korumalı havuzu.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Gizli coinler %1 numaralı blokta yükseltiliyor (%2 blok sonra, %3). Şu anda yapmanız gereken bir şey yok. O bloktan sonra bir kez “Gizli coinlerimi güncelle” düğmesine basın ve yeni gizli adresinizi paylaşın. Hemen öncesinde gönderilen gizli bir ödeme gerçekleşmeyebilir. Bu durumda coinler sizin olmaya devam eder.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Geçişe yetişmedi — gönderilmedi</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Süresi doldu — hiçbir şey gönderilmedi</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>Bunun %1 DIN kadarı kullanılamaz: bu coinler o kadar küçük ki ağ ücreti daha pahalıya gelir.</translation>
+    </message>
 </context>
 <context>
     <name>SwapWidget</name>
@@ -12520,6 +12688,10 @@ Taproot adresleri geri yüklendi. P2MR fonları için Cüzdan bölümünü açı
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Her şey kurtarılamadı%1. Cüzdan kilitliyse kilidi açın ve Cüzdanı yeniden tara’ya tıklayın.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Hiçbir şey değiştirilmedi ve coinleriniz güvende. Bu Dinero, hızlı başlayabilmesi için bir anlık görüntüden kuruldu. Hangi coinlerin kurtarma kelimelerinize ait olduğunu gösteren eski bloklar burada yok. Kelimeler, zincirin tamamını ilk bloktan itibaren okuyan bir veri klasöründe geri yüklenmelidir. Bu işlem saatler sürer ve yaklaşık 32 GB boş alan gerektirir.</translation>
     </message>
 </context>
 <context>

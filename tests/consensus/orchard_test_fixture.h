@@ -2,6 +2,7 @@
 // Shared public synthetic fixture for component tests only.
 #include "consensus/orchard_transparent.h"
 #include "consensus/contextual_locks.h"
+#include "consensus/dinero_shielded_profile.h"
 #include <openssl/evp.h>
 #include <secp256k1.h>
 #include <secp256k1_extrakeys.h>
@@ -20,6 +21,10 @@ using namespace dinero::consensus;
 using namespace dinero::orchard;
 using Bytes = std::vector<uint8_t>;
 using Error = OrchardTransparentErrorCode;
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+// These fixtures are old-format and final only above height 12345.
+static const bool kOldFormatFixturesOnly = g_old_format_fixtures_only = true;
+#endif
 static_assert(!std::is_default_constructible_v<VerifiedOrchardTransparentInputs>);
 static_assert(!std::is_copy_assignable_v<VerifiedOrchardTransparentInputs>);
 static void Require(bool ok, std::source_location at = std::source_location::current()) {

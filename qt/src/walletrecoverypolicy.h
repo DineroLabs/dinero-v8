@@ -74,6 +74,9 @@ enum class RecoveryMarkerState { Unfinished, Complete };
 struct RecoveryMarker {
     RecoveryMarkerState state = RecoveryMarkerState::Unfinished;
     std::string source;  // old data folder the wallets were copied from
+    // How many wallets were copied. 0 is a folder made to read the whole chain
+    // before its first wallet exists; unknown when the line is missing or bad.
+    std::optional<std::uint64_t> wallets;
 };
 RecoveryMarker ParseRecoveryMarker(std::string_view contents);
 

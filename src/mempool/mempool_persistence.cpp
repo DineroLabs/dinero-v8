@@ -5,6 +5,13 @@
 #include <fstream>
 #include <filesystem>
 #include <cstring>
+#ifdef _WIN32
+#include <io.h>
+#include <fcntl.h>
+#else
+#include <fcntl.h>
+#include <unistd.h>
+#endif
 
 namespace dinero {
 
@@ -241,6 +248,22 @@ bool MempoolPersistence::atomicWrite(const std::string& filepath, const std::vec
         file.close();
 
         if (!file.good()) {
+            std::filesystem::remove(tmp_path);
+            return false;
+        }
+
+        // On the disk before it takes the old one's place: after a power cut the
+        // name must not lead to an empty file.
+#ifdef _WIN32
+        const int written = _wopen(std::filesystem::path(tmp_path).c_str(), _O_RDWR | _O_BINARY);
+        const bool durable = written >= 0 && _commit(written) == 0;
+        if (written >= 0) _close(written);
+#else
+        const int written = open(tmp_path.c_str(), O_RDONLY);
+        const bool durable = written >= 0 && fsync(written) == 0;
+        if (written >= 0) close(written);
+#endif
+        if (!durable) {
             std::filesystem::remove(tmp_path);
             return false;
         }

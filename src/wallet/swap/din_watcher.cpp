@@ -3,6 +3,9 @@
 #include "bech32/bech32.hpp"
 #include "primitives/hash_domains.h"
 #include "primitives/transaction.h"
+#ifdef DINERO_HAS_ORCHARD_SWAP_READER
+#include "primitives/transaction_reader.h"
+#endif
 
 #include <algorithm>
 #include <vector>
@@ -44,20 +47,55 @@ uint64_t ReadCompact(const std::vector<uint8_t>& b, size_t& pos, bool& ok) {
     return le(first == 0xfd ? 2 : first == 0xfe ? 4 : 8);
 }
 
+struct BlockTransaction {
+    TxId txid;
+    Transaction tx;  // of a private payment: its transparent inputs and outputs only
+};
+
+// Reads the first transaction of these bytes; returns its size, 0 if it cannot be read.
+size_t ReadTransaction(const uint8_t* data, size_t size, BlockTransaction& out) {
+#ifdef DINERO_HAS_ORCHARD_SWAP_READER
+    if (TransactionSerializer::HasOrchardEnvelopeMarker(data, size)) {
+        try {
+            const auto [parsed, consumed] =
+                ParsedTransaction::DecodePrefix({data, size}, TransactionReadMode::StagedOrchard);
+            out.txid = parsed.GetTxid();
+            for (const auto& from : parsed.Orchard().Inputs()) {
+                TxInput in;
+                uint256 txid;
+                std::copy(from.txid_wire.begin(), from.txid_wire.end(), txid.begin());
+                in.prevout = TxOutPoint(TxId(txid), from.output_index);
+                in.sequence = from.sequence;
+                in.witness = from.witness;
+                out.tx.vin.push_back(std::move(in));
+            }
+            for (const auto& to : parsed.Orchard().Outputs())
+                out.tx.vout.emplace_back(AmountUna::Una(to.amount_una), to.script_pub_key);
+            return consumed;
+        } catch (const std::exception&) {
+            return 0;
+        }
+    }
+#endif
+    size_t consumed = 0;
+    if (!TransactionSerializer::Deserialize(out.tx, std::vector<uint8_t>(data, data + size), consumed)) return 0;
+    out.txid = TxId::Compute(out.tx);
+    return consumed;
+}
+
 // Transactions of a raw block: 128-byte header, compact count, transactions,
 // then the optional Utreexo section.
-std::optional<std::vector<Transaction>> ParseBlockTransactions(const std::vector<uint8_t>& block) {
+std::optional<std::vector<BlockTransaction>> ParseBlockTransactions(const std::vector<uint8_t>& block) {
     if (block.size() < kBlockHeaderSize + 1) return std::nullopt;
     size_t pos = kBlockHeaderSize;
     bool ok = true;
     const uint64_t count = ReadCompact(block, pos, ok);
     if (!ok || count == 0 || count > 100'000) return std::nullopt;
-    std::vector<Transaction> txs;
+    std::vector<BlockTransaction> txs;
     for (uint64_t i = 0; i < count; ++i) {
-        Transaction tx;
-        size_t consumed = 0;
-        const std::vector<uint8_t> rest(block.begin() + pos, block.end());
-        if (!TransactionSerializer::Deserialize(tx, rest, consumed) || consumed == 0) return std::nullopt;
+        BlockTransaction tx;
+        const size_t consumed = ReadTransaction(block.data() + pos, block.size() - pos, tx);
+        if (consumed == 0) return std::nullopt;
         pos += consumed;
         txs.push_back(std::move(tx));
     }
@@ -105,7 +143,7 @@ DinWatchReport DinWatcher::Observe() {
         if (!hash || !hash->isString()) return std::nullopt;
         return hash->asString();
     };
-    auto block_txs = [&](const std::string& hash) -> std::optional<std::vector<Transaction>> {
+    auto block_txs = [&](const std::string& hash) -> std::optional<std::vector<BlockTransaction>> {
         Json::Value bp(Json::arrayValue);
         bp.append(hash);
         bp.append(0);
@@ -143,9 +181,8 @@ DinWatchReport DinWatcher::Observe() {
         if (!hash) return report;
         const auto txs = block_txs(*hash);
         if (!txs) return report;
-        for (const auto& tx : *txs) {
+        for (const auto& [txid, tx] : *txs) {
             if (!funding_) {
-                const TxId txid = TxId::Compute(tx);
                 if (target_.expected_funding_txid.empty() ||
                     txid.AsUint256().GetHex() == target_.expected_funding_txid) {
                     for (uint32_t n = 0; n < tx.vout.size(); ++n) {
@@ -172,7 +209,7 @@ DinWatchReport DinWatcher::Observe() {
                     FoundSpend sp;
                     sp.height = h;
                     if (!tx.vout.empty()) {
-                        sp.output.txid = TxId::Compute(tx);
+                        sp.output.txid = txid;
                         sp.output.vout = 0;
                         sp.output.value = tx.vout[0].value;
                         sp.output.script_pubkey = tx.vout[0].scriptPubKey;

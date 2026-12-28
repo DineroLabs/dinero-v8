@@ -233,7 +233,7 @@ public:
         for(uint32_t height=1;height<=101;++height) {
             Block block;block.header.version=1;block.header.prev_block_hash=parent;
             block.header.timestamp=SelectedGenesis().header.timestamp+height*120;
-            block.header.difficulty=0x1d00ffff;block.header.ZeroReserved();
+            block.header.difficulty=0x1d00ffff;block.header.nonce=0;block.header.ZeroReserved();
             if(real_pow) {
                 block.header.difficulty=GetNextWorkRequiredForCandidate(height,block.header.timestamp,
                     GetConsensusForNetwork(dinero::Params()),static_cast<const CBlockIndex*>(nullptr),
@@ -342,22 +342,23 @@ public:
     }
     MempoolTransaction Shield(uint32_t coin_height) {
         const auto point=OutPoint(blocks.at(coin_height).vtx.front().GetTxid(),0);
-        const auto& coin=replay->ProvenUtxos().at(point);
+        return Shield(point,replay->ProvenUtxos().at(point),FirstBoundaryView(*replay));
+    }
+    MempoolTransaction Shield(const OutPoint& point,const consensus::UTXOEntry& coin,const consensus::ChainStateView& view) {
         orchard::SigningDomain domain;domain.network_code=2;domain.branch_id=Params().orchard_branch_id;
         const auto genesis=uint256::FromHexUnsafe(Params().genesis_hash);
         std::copy(genesis.begin(),genesis.end(),domain.genesis_wire.begin());
         orchard::EnvelopeInput input{};std::copy(point.txid.AsUint256().begin(),point.txid.AsUint256().end(),input.txid_wire.begin());
-        input.output_index=0;input.sequence=UINT32_MAX;
+        input.output_index=point.vout;input.sequence=UINT32_MAX;
         constexpr uint64_t fee=100000;const auto shield=shield_amount;
         std::vector<orchard::TransparentOutput> outputs{{coin.value.GetUna()-fee-shield,script}};
         auto keys=orchard::WalletKeys::FromSeed(shield_seed,0);
         const std::vector<orchard::WalletPayment> payments{{shield,keys.Receiver(orchard::WalletScope::External,{}),shield_memo}};
         auto plan=orchard::WalletBundlePlan::PrepareShield(keys,payments);
-        const std::vector<orchard::ResolvedInput> resolved{{input.txid_wire,0,input.sequence,coin.value.GetUna(),script}};
+        const std::vector<orchard::ResolvedInput> resolved{{input.txid_wire,point.vout,input.sequence,coin.value.GetUna(),script}};
         const auto signing=orchard::SigningContext::Create(domain,0,resolved,outputs,fee);
         const auto bundle=std::move(plan).Prove(signing);last_bundle=bundle.Bytes();
         auto envelope=orchard::TransactionEnvelope::Create(0,{input},outputs,fee,bundle.Bytes());
-        FirstBoundaryView view(*replay);
         const auto snapshot=consensus::OrchardCoinSnapshot::ResolveUnderChainstateLock(envelope,view);
         const auto digest=consensus::OrchardTransparentSigningDigest(snapshot,domain,0);
         std::unique_ptr<secp256k1_context,decltype(&secp256k1_context_destroy)> ctx(

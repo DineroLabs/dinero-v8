@@ -4438,6 +4438,14 @@ Indtast destinationsadresse:</translation>
         <source>Refresh Wallet</source>
         <translation>Opdater tegnebog</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Der mangler muligvis offentlige mønter i denne saldo.</translation>
+    </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Én betaling kan kun tage en del af dine mønter. Send resten med en ny betaling.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7298,6 +7306,130 @@ Prøv igen.</translation>
         <source>wait for the current payment to finish</source>
         <translation>vent på, at den aktuelle betaling er fuldført</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Privat saldo</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Opdater mine private mønter</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Flytter mønterne fra før skiftet, så du kan bruge dem. De er stadig dine og forbliver private.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>%1 DIN af saldoen skal opdateres én gang, før du kan bruge dem. Mønterne er stadig dine og forbliver private.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>%1 DIN af saldoen er ved at blive opdateret. Du kan bruge dem efter næste blok.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Tegnebogen fastsætter det. Du ser det, før noget sendes.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>vent, til dine private mønter er opdateret</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>bed modtageren om en ny privat adresse (%1…), da denne er fra før skiftet</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>vent på skiftet, da denne nye private adresse først virker derefter</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>indtast en privat adresse (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>vent et par blokke, da offentlige betalinger fra den private saldo endnu ikke er åbne</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Nodens svar blev ikke forstået. Intet blev sendt.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Du kan højst sende %1 DIN i én betaling nu.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Der er intet at bruge på denne konto lige nu.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Opdater dine private mønter for at bruge resten.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Du kan bruge mere efter næste blok.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Lås tegnebogen op, og klik på knappen igen for at fortsætte.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Nodens svar blev ikke forstået.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Dine private mønter er opdateret. Du kan bruge dem efter næste blok.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Der er intet at opdatere.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Opdater %1 DIN i private mønter?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>De bliver i denne tegnebog og forbliver private. Du beholder %1 DIN og betaler %2 DIN i netværksgebyr. Det kan tage et minut.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Opdater</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Opdaterer dine private mønter — trin %1 af %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Opdaterer dine private mønter…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Ikke sendt</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Dineros egen skærmede pulje, bygget på open source-teknologien fra Orchard og Halo 2.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Private mønter får en opgradering ved blok %1 (om %2 blokke, %3). Du skal ikke gøre noget nu. Klik én gang på »Opdater mine private mønter« efter den blok, og del din nye private adresse. En privat betaling, der er sendt lige inden, går måske ikke igennem. Så er mønterne stadig dine.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Nåede ikke skiftet — ikke sendt</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Udløbet — intet blev sendt</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN af den kan ikke bruges: Disse mønter er så små, at netværksgebyret ville koste mere.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7506,6 +7638,42 @@ Kontrollér, at du har indtastet en gyldig BIP-39-gendannelsesfrase på 12/15/18
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Der findes allerede en tegnebog med det navn. Intet blev ændret. Vælg et nyt navn til den gendannede tegnebog.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Læs hele kæden</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero kan oprette en ny datamappe, der læser hele kæden, og genstarte nu.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Derefter læses hver blok fra den første. Det tager mange timer og kræver omkring 32 GB ledig plads. Den mappe, du bruger nu, forbliver, som den er.
+
+Hav dine gendannelsesord klar: Dinero gemmer dem ikke. Gendan dem igen lige efter genstarten. Dine mønter vises, efterhånden som blokkene læses.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Opret og genstart</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Ikke nu</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Der er ikke nok ledig plads på denne disk: Der kræves omkring 32 GB. Intet blev ændret.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero kunne ikke oprette den nye datamappe. Intet blev ændret.
+
+Kode: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7678,6 +7846,10 @@ Dine Taproot-adresser er gendannet. For at gendanne P2MR-midler skal du åbne Te
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Ikke alt blev gendannet%1. Lås tegnebogen op, hvis den er låst, og klik derefter på Scan tegnebogen igen.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Intet blev ændret, og dine mønter er i sikkerhed. Denne Dinero blev sat op fra et øjebliksbillede, så den kunne starte hurtigt. Den har ikke de ældre blokke, der viser, hvilke mønter der hører til dine gendannelsesord. Ordene skal gendannes i en datamappe, der læser hele kæden fra den første blok. Det tager mange timer og kræver omkring 32 GB ledig plads.</translation>
     </message>
 </context>
 <context>

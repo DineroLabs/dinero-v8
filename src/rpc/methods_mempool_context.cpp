@@ -27,6 +27,12 @@
 #include "daemon/interfaces/tx_ingress.h"        // Step 5: ITxIngress interface
 #include "daemon/interfaces/origin.h"            // Step 5: TxOrigin enum
 #include "daemon/mempool.h"
+#ifdef DINERO_SHIELDED_POOL
+#include "consensus/dinero_shielded_release.h"
+#include "daemon/relay_transaction_reader.h"
+#include "orchard_transaction.h"
+#include "util/hex.h"
+#endif
 #include "mempool/fee_estimator.h"  // v0.13.0.3: Fee estimation
 #include "mempool/mempool.h"         // Phase 38: For MempoolAcceptResult
 #include "wallet/transaction.h"      // Phase 38: For Transaction::Deserialize
@@ -1041,14 +1047,29 @@ din::Json rpc_context_mempool_sendrawtransaction(const ExecutionContext& ctx, co
     try {
         std::string raw_tx_hex = params[0].as<std::string>();
 
-        // Step 1: Deserialize transaction
-        Transaction tx;
-        if (!TransactionSerializer::Deserialize(tx, raw_tx_hex)) {
-            result["error"] = "TX decode failed";
-            return result;
+        dinero::MempoolTransaction body;
+#ifdef DINERO_SHIELDED_POOL
+        // Preserve the exact typed bytes through RPC admission, as in peer ingress.
+        const auto prefix = ::util::HexToBytes(raw_tx_hex.substr(0, 12));
+        if (dinero::consensus::DineroShieldedHeight(dinero::Params()) != dinero::consensus::kDineroUnscheduled &&
+            TransactionSerializer::HasOrchardEnvelopeMarker(prefix.data(), prefix.size())) {
+            std::vector<uint8_t> bytes;
+            if (raw_tx_hex.size() > 2 * dinero::orchard::kMaxTransactionBytes || !::util::unhex(raw_tx_hex, bytes)) {
+                result["error"] = "Invalid shielded transaction hex";
+                return result;
+            }
+            body = dinero::DecodeRelayTransaction(bytes, dinero::RelayTransactionReadMode::AvailableFamilies);
+        } else
+#endif
+        {
+            Transaction tx;
+            if (!TransactionSerializer::Deserialize(tx, raw_tx_hex)) {
+                result["error"] = "TX decode failed";
+                return result;
+            }
+            body = dinero::MempoolTransaction(tx);
         }
-
-        uint256 txid = tx.GetTxid().AsUint256();  // Phase M.4: Unwrap TxId
+        const auto txid = body.GetTxid().AsUint256();
 
         // Step 2: Submit to mempool using canonical ingress
         // Step 5: Prefer ITxIngress interface, fall back to direct mempool
@@ -1064,11 +1085,10 @@ din::Json rpc_context_mempool_sendrawtransaction(const ExecutionContext& ctx, co
             }
 
             // Submit via canonical interface (TxOrigin::RPC auto-relays)
-            submit_result = ctx.daemon->tx_ingress->Submit(tx, dinero::TxOrigin::RPC);
+            submit_result = ctx.daemon->tx_ingress->SubmitBody(body, dinero::TxOrigin::RPC);
         } else {
             // Fallback to direct mempool (legacy path)
-            auto& mempool = mempool_service->mempool();
-            submit_result = mempool.submitTransaction(tx, "rpc:sendrawtransaction", true);  // relay=true
+            submit_result = mempool_service->mempool().submitBody(body, "rpc:sendrawtransaction", true);
         }
 
         // Step 3: Handle result with structured rejection info

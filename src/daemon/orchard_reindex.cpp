@@ -685,8 +685,11 @@ StatusOr<consensus::BlockReindexer::Stats> OrchardReindexOwner::Reconstruct(
                     if(compact)compact->retirement=*boundary;
                 }
                 const auto forest=live.GetForest();
+                // This repeats what the node did, also on blocks that an older version
+                // took. A daemon leaves such a branch right after its start.
                 auto owner=connect ? PreparedOrchardChainstateWrite::ConnectIndexed(mutex,candidate,token,files,index,live,
-                    *selected,body,parent,forest,mtp,witness,true,boundary,true,nullptr,catalog.get(),true) :
+                    *selected,body,parent,forest,mtp,witness,true,boundary,true,nullptr,catalog.get(),true,
+                    ShieldedFormatRule::Recorded) :
                     PreparedOrchardChainstateWrite::DisconnectIndexed(mutex,candidate,token,files,index,live,
                     *selected,body,parent,forest,witness,true);
                 owner->Commit();

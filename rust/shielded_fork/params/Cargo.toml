@@ -1,0 +1,10 @@
+[package]
+name = "dinero-shielded-parameters"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+group = "=0.14.0"
+pasta_curves = "=0.6.1"
+hex = "=0.4.3"

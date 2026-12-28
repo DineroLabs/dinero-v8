@@ -108,11 +108,15 @@ start_peer() {
         || fail "relay peer did not start"
 }
 wait_same_tip() {
+    # With an expected tip, both nodes must reach it: once Orchard is active,
+    # reconsiderblock returns before the block reconnects, so two equal tips
+    # can still be the old one.
+    local expected="${1:-}"
     for _ in $(seq 1 180); do
         local a b
         a="$(rpc_result getbestblockhash '[]' | jq -r '.result')"
         b="$(peer_result getbestblockhash '[]' | jq -r '.result')"
-        [[ "${a}" == "${b}" ]] && return 0
+        [[ "${a}" == "${b}" && ( -z "${expected}" || "${a}" == "${expected}" ) ]] && return 0
         sleep 1
     done
     fail "nodes did not converge on the same tip"
@@ -241,7 +245,7 @@ proof_on rpc_result >/dev/null
 pass "disconnect restores canonical coin and proof on both nodes"
 peer_result blockchain.reconsiderblock "[\"${SPENT_BLOCK}\"]" >/dev/null
 rpc_result blockchain.reconsiderblock "[\"${SPENT_BLOCK}\"]" >/dev/null
-wait_same_tip
+wait_same_tip "${SPENT_BLOCK}"
 for rpc in rpc_result peer_result; do
     REJECT="$("${rpc}" blockchain.verifyutxoproofs_batch "[${PROOFS}]")"
     jq -e '.result.valid == 0 and .result.results[0].error_code == "utxo-not-found"' \

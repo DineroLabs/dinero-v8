@@ -307,10 +307,22 @@ jobs:
           cargo build --release --locked --features dinero-sv2-gpu-miner/cuda
           if ($LASTEXITCODE -ne 0) { throw 'SV2 worker build with CUDA failed' }
           $imports = (& dumpbin /dependents 'target\release\dinero-sv2-gpu-miner.exe') -join "`n"
-          if ($imports -notmatch '(?im)^\s*nvcuda\.dll\s*$' -or
-              $imports -notmatch '(?im)^\s*nvrtc64_.*\.dll\s*$' -or
-              $imports -notmatch '(?im)^\s*OpenCL\.dll\s*$') {
-            throw 'SV2 GPU worker must include CUDA, NVRTC and OpenCL'
+          if ($imports -notmatch '(?im)^\s*OpenCL\.dll\s*$') {
+            Write-Host $imports
+            throw 'SV2 GPU worker must include OpenCL'
+          }
+          # The worker loads CUDA and NVRTC while it runs, so they are no
+          # imports; it says itself what it contains. This machine has no NVIDIA
+          # driver, and the worker must start all the same.
+          $openclBin = "$env:VCPKG_INSTALLATION_ROOT\installed\x64-windows\bin"
+          if (-not (Test-Path "$openclBin\OpenCL.dll" -PathType Leaf)) { throw 'OpenCL.dll is missing from vcpkg' }
+          $env:PATH = "$openclBin;$env:PATH"
+          $report = & 'target\release\dinero-sv2-gpu-miner.exe' --print-backends
+          if ($LASTEXITCODE -ne 0) { throw "SV2 GPU worker cannot report its backends: $LASTEXITCODE" }
+          Write-Host $report
+          $compiled = ($report | ConvertFrom-Json).compiled
+          if ($compiled -notcontains 'cuda' -or $compiled -notcontains 'opencl') {
+            throw 'SV2 GPU worker must include CUDA and OpenCL'
           }
 
       - name: Cache vendored OpenSSL

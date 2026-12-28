@@ -165,7 +165,7 @@ RecoveryNextStep NextRecoveryStep(const AdoptWalletsStatus& status) {
 
 RecoveryMarker ParseRecoveryMarker(std::string_view contents) {
     RecoveryMarker marker;
-    bool versioned = false, haveState = false, haveSource = false;
+    bool versioned = false, haveState = false, haveSource = false, haveWallets = false;
     while (!contents.empty()) {
         const auto end = contents.find('\n');
         const auto line = TrimLineEnd(contents.substr(0, end));
@@ -182,6 +182,11 @@ RecoveryMarker ParseRecoveryMarker(std::string_view contents) {
             if (haveSource) return {};
             haveSource = true;
             marker.source = std::string(line.substr(7));
+        } else if (StartsWith(line, "wallets=")) {
+            if (haveWallets) return {};
+            haveWallets = true;
+            std::uint64_t count = 0;
+            if (ParseUnsigned(line.substr(8), count)) marker.wallets = count;
         }
     }
     return marker;

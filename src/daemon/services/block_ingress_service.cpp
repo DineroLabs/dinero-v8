@@ -10,6 +10,8 @@
 #include <limits>
 #include <iostream>
 #include <sstream>
+#include <chrono>
+#include <thread>
 
 namespace dinero {
 
@@ -29,11 +31,17 @@ public:
         if (!context || context->chainstate != source_)
             return BlockAcceptResult::Rejected(BlockRejectCode::CONNECT_FAILED,
                 "Queued Orchard selected owner changed", hash_, height_);
-        const auto result = source_->TryAcceptOrchardBlockFromRPC(util::hex(wire_));
-        if (!result)
-            return BlockAcceptResult::Rejected(BlockRejectCode::CONNECT_FAILED,
-                "Queued Orchard profile unavailable", hash_, height_);
-        return *result;
+        const auto hex=util::hex(wire_);
+        for(unsigned attempt=0;attempt<3;++attempt) {
+            const auto result=source_->TryAcceptOrchardBlockFromRPC(hex);
+            if(result && (result->code!=BlockRejectCode::CONNECT_FAILED || attempt==2))return *result;
+            if(!result && attempt==2)
+                return BlockAcceptResult::Rejected(BlockRejectCode::CONNECT_FAILED,
+                    "Queued Orchard profile unavailable", hash_, height_);
+            std::this_thread::sleep_for(std::chrono::milliseconds(25u << attempt));
+        }
+        return BlockAcceptResult::Rejected(BlockRejectCode::CONNECT_FAILED,
+            "Orchard retry budget exhausted", hash_, height_);
     }
 private:
     const std::shared_ptr<ChainstateService> source_;
@@ -175,6 +183,9 @@ BlockAcceptResult BlockIngressService::SubmitHex(const std::string& hex_block, B
                 return BlockAcceptResult::Rejected(BlockRejectCode::CONNECT_FAILED, "Queued block parent height unavailable", header->GetHash());
             height = uint64_t(*parent) + 1;
             orchard = consensus::OrchardActiveForHeight(Params(), static_cast<uint32_t>(height));
+            if (orchard)
+                if (auto refused = chainstate->RefuseNewOrchardHeader(*header, static_cast<uint32_t>(height)))
+                    return *refused;
         }
         if (orchard) {
             const auto queue = ctx_->validation_queue;
@@ -191,6 +202,10 @@ BlockAcceptResult BlockIngressService::SubmitHex(const std::string& hex_block, B
     }
     // Existing historical/RPC handling is unchanged.
     return BlockAcceptor::AcceptBlockFromRPC(hex_block, source);
+}
+
+void BlockIngressService::PrepareQueue(consensus::ValidationQueue& queue) {
+    queue.setParentReadyCallback([](const uint256&) { return true; });
 }
 
 BlockAcceptResult BlockIngressService::SubmitViaValidationQueue(const Block& block) {
@@ -220,6 +235,14 @@ BlockAcceptResult BlockIngressService::SubmitViaValidationQueue(const Block& blo
             );
         }
         height = static_cast<uint64_t>(parent_height.value()) + 1;
+        if (!chainstate->hasBlockByHash(prev_hash)) {
+            return BlockAcceptResult::Rejected(
+                BlockRejectCode::MISSING_PARENT,
+                "Only the header of the parent block is here",
+                block.GetHash(),
+                height
+            );
+        }
     }
 
     return ctx_->validation_queue->submitAndWait(block, height, prev_hash);

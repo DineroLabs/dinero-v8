@@ -309,6 +309,13 @@ public:
      */
     void AnnounceTip();
 
+    /**
+     * Announce the tip unless it was announced already. A longer branch is
+     * connected step by step, so its last block can become the tip long after
+     * it arrived. The first call only remembers the tip of the start.
+     */
+    void AnnounceNewTip(const uint256& tip);
+
     // ========================================================================
     // Block Request Handling (Inbound)
     // ========================================================================
@@ -825,6 +832,7 @@ private:
     // Seen blocks (duplicate prevention)
     mutable std::mutex seen_blocks_mutex_;
     std::unordered_set<uint256> seen_blocks_;
+    uint256 last_announced_;  // Guarded by seen_blocks_mutex_.
 
     // Legacy relay request tracking (when download_scheduler_ is not configured).
     // Allows daemon ingress to identify payloads that were explicitly requested

@@ -3,6 +3,7 @@
 #include "consensus/validation_queue.h"
 #include "consensus/chainstate_guard.h"
 #include "common/test_logger.h"
+#include <future>
 namespace dinero {
 TEST(OrchardQueuedIngress, MissingSelectedOwnerRefuses) {
     const auto before=Params();struct Restore {ChainParams value;~Restore(){MutableParams()=value;}} restore{before};
@@ -29,6 +30,7 @@ struct QueuedIngressFixture : CanonicalPoolFixture {
         if(queue)queue->stop();context.validation_queue.reset();
         config.worker_pool_threads=1;
         queue=std::make_shared<consensus::ValidationQueue>(f.service->GetConsensusUTXOSet(),&guard,config);
+        BlockIngressService::PrepareQueue(*queue);
         context.validation_queue=queue;queue->start();
     }
     ~QueuedIngressFixture(){queue->stop();context.validation_queue.reset();ingress.Stop();}
@@ -62,6 +64,34 @@ TEST(OrchardQueuedIngress, FramingAndProviderRefusalKeepRetryAvailable) {
     f.f.service->setRuntimeBlockNotifications(f.notices);
     ASSERT_TRUE(f.Receive(block->WireBytes()).accepted());EXPECT_EQ(f.queue->getTotalProcessed(),1u);
     EXPECT_EQ(f.queue->getMetrics().blocks_failed.load(),2u);EXPECT_EQ(f.notices->published,1u);
+}
+TEST(OrchardQueuedIngress, WhatIsNoBlockIsAnsweredAtOnce) {
+    QueuedIngressFixture f;const auto block=f.Build();ASSERT_TRUE(block);const auto wire=block->WireBytes();
+    auto trailing=wire;trailing.push_back(0);
+    auto cut=wire;cut.resize(cut.size()/2);
+    for(const auto& bytes:{trailing,cut}) {
+        const auto result=f.Receive(bytes);
+        EXPECT_EQ(result.code,BlockRejectCode::PARSE_ERROR)<<result.reason;EXPECT_EQ(result.block_hash,block->Header().GetHash());
+    }
+    EXPECT_EQ(f.queue->getMetrics().blocks_submitted.load(),2u);
+    // A new header that does not pass the rules: its body is not even queued.
+    auto header=block->Header();header.timestamp=1;auto unknown=wire;
+    const auto prefix=header.SerializeForHash();ASSERT_EQ(prefix.size(),128u);std::copy(prefix.begin(),prefix.end(),unknown.begin());
+    const auto refused=f.Receive(unknown);
+    EXPECT_EQ(refused.code,BlockRejectCode::INVALID_HEADER)<<refused.reason;EXPECT_EQ(refused.block_hash,header.GetHash());
+    EXPECT_EQ(refused.height,102u);EXPECT_EQ(f.queue->getMetrics().blocks_submitted.load(),2u);
+    // None of that says anything about the real block.
+    ASSERT_TRUE(f.Receive(wire).accepted());EXPECT_EQ(f.notices->published,1u);
+}
+// Its parent was there when it was let in, and was taken away before its turn.
+TEST(OrchardQueuedIngress, AQueuedBlockDoesNotWaitForItsParent) {
+    QueuedIngressFixture f;unsigned applied=0;Block child;child.header.prev_block_hash.data[0]=7;
+    f.queue->setBlockApplyCallback([&](const Block& block){++applied;
+        return BlockAcceptResult::Rejected(BlockRejectCode::MISSING_PARENT,"No parent",block.GetHash(),103);});
+    auto answer=std::async(std::launch::async,[&]{return f.queue->submitAndWait(child,103,child.header.prev_block_hash);});
+    EXPECT_EQ(answer.wait_for(std::chrono::seconds(20)),std::future_status::ready)<<"it waits for its parent";
+    f.queue->stop();  // Lets go of a caller that still waits.
+    EXPECT_EQ(answer.get().code,BlockRejectCode::MISSING_PARENT);EXPECT_EQ(applied,1u);
 }
 TEST(OrchardQueuedIngress, CountAndByteLimitsRefuseBeforeCanonicalApply) {
     QueuedIngressFixture f;const auto block=f.Build();ASSERT_TRUE(block);

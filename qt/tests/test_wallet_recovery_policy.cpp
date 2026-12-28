@@ -196,10 +196,17 @@ int main() {
             "wallet_recovery_target_version=1\nstate=complete\nsource=/data/Old Dinero\n");
         Check("a complete marker is complete", marker.state == RecoveryMarkerState::Complete);
         Check("marker source keeps its spaces", marker.source == "/data/Old Dinero");
+        Check("a missing wallet count is unknown, not zero", !marker.wallets);
     }
-    for (const auto* extra : {"state=complete", "source=other", "wallet_recovery_target_version=2"}) {
+    Check("the wallet count is read",
+          ParseRecoveryMarker("state=complete\nwallets=0\n").wallets == 0u &&
+          ParseRecoveryMarker("state=complete\nwallets=2\nwallet=1 wallets=0\n").wallets == 2u);
+    for (const auto* bad : {"wallets=", "wallets=none", "wallets=-1", "wallets=0x", "wallets= 0"})
+        Check("a bad wallet count is unknown, not zero",
+              !ParseRecoveryMarker(std::string("state=complete\n") + bad + "\n").wallets);
+    for (const auto* extra : {"state=complete", "source=other", "wallet_recovery_target_version=2", "wallets=0"}) {
         Check("ambiguous marker refused",
-              ParseRecoveryMarker(std::string("state=complete\nsource=old\n") + extra).state ==
+              ParseRecoveryMarker(std::string("state=complete\nsource=old\nwallets=0\n") + extra).state ==
                   RecoveryMarkerState::Unfinished);
     }
     Check("an unfinished marker is unfinished",

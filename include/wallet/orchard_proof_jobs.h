@@ -3,6 +3,7 @@
 #include <chrono>
 #include <memory>
 #include <optional>
+#include <set>
 #include <stdexcept>
 
 namespace dinero::wallet {
@@ -86,6 +87,10 @@ private:
         const Binding&,orchard::WalletBundlePlan,orchard::SigningContext);
     [[nodiscard]] Capture CaptureOwned(const orchard::Hash&,const Binding&,
         const OrchardOperationQueue&) const;
+    // Block delivery can let go of a reservation without knowing about its job.
+    // Frees the slots of this wallet's jobs whose operation is not listed; a
+    // proof that is still running gives its slot back once it has returned.
+    void DropOwnedExcept(const Binding&,const std::set<orchard::Hash>& operations);
     // Captured token keeps a particular completed job identity alive. Retirement
     // follows checked Ready COMMIT and never touches durable reservations.
     // A replaced/absent job or lock failure leaves executor capacity unchanged.

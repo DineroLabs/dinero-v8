@@ -21,7 +21,7 @@ cmake_minimum_required(VERSION 3.21)
 # In a monorepo release the root owns the shared version. Keep a standalone
 # fallback for legacy direct builds of qt/.
 if(NOT DEFINED DINERO_MONOREPO_VERSION)
-  set(DINERO_MONOREPO_VERSION 8.2.11)
+  set(DINERO_MONOREPO_VERSION 8.3.0)
 endif()
 project(dinero-qt VERSION ${DINERO_MONOREPO_VERSION} LANGUAGES CXX)
 
@@ -668,6 +668,7 @@ set(GUI_SOURCES
   src/overviewconnectivitycard.cpp
   src/overviewconnectivitycard.h
   src/responsiveuipolicy.h
+  src/sendmaxpolicy.h
   src/transactiontypedisplay.h
   src/peerssection.cpp
   src/peerssection.h
@@ -1734,8 +1735,15 @@ if(BUILD_TESTING)
 
   if(DIN_ENABLE_ORCHARD_UI)
     # The Orchard preview screens, offline (no node).
+    if(DINERO_SHIELDED_REGTEST_FORK)
+      add_executable(qt_private_migration_regtest tests/private_migration_regtest.cpp
+        src/orchardwidget.cpp src/orchardwidget.h src/rpcclient.cpp src/rpcclient.h src/paycollectpolicy.cpp src/chaintiming.cpp)
+      target_include_directories(qt_private_migration_regtest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+      target_link_libraries(qt_private_migration_regtest PRIVATE Qt6::Widgets Qt6::Network)
+      target_compile_definitions(qt_private_migration_regtest PRIVATE QT_NO_KEYWORDS)
+    endif()
     add_executable(test_orchard_tab tests/test_orchard_tab.cpp
-      src/orchardwidget.cpp src/orchardwidget.h src/rpcclient.cpp src/rpcclient.h src/paycollectpolicy.cpp)
+      src/orchardwidget.cpp src/orchardwidget.h src/rpcclient.cpp src/rpcclient.h src/paycollectpolicy.cpp src/chaintiming.cpp)
     target_include_directories(test_orchard_tab PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(test_orchard_tab PRIVATE Qt6::Widgets Qt6::Network Qt6::Test)
     target_compile_definitions(test_orchard_tab PRIVATE QT_NO_KEYWORDS)
@@ -1808,7 +1816,8 @@ if(BUILD_TESTING)
   target_include_directories(test_upgrade_policy PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_link_libraries(test_upgrade_policy PRIVATE Qt6::Core Qt6::Test)
   target_compile_definitions(test_upgrade_policy PRIVATE QT_NO_KEYWORDS
-    UPGRADE_VECTORS="${CMAKE_CURRENT_SOURCE_DIR}/tests/vectors/network_upgrade_policy_v1.json")
+    UPGRADE_VECTORS="${CMAKE_CURRENT_SOURCE_DIR}/tests/vectors/network_upgrade_policy_v1.json"
+    UPGRADE_TEMPLATE="${CMAKE_CURRENT_SOURCE_DIR}/../docs/release/network-upgrade.v8.3.0.json")
   add_test(NAME UpgradePolicy COMMAND test_upgrade_policy)
   set_tests_properties(UpgradePolicy PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
 

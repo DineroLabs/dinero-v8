@@ -115,6 +115,7 @@ din::Json rpc_context_wallet_decoderawtransaction(const ExecutionContext&, const
 #include "wallet/runtime_index_delivery.h"
 #include "wallet/runtime_wallet_recovery.h"
 #include "wallet/orchard_account_delivery.h"
+#include "wallet/orchard_held_coins.h"
 #endif
 #include <sqlite3.h>
 #include <filesystem>
@@ -235,6 +236,10 @@ struct ShieldedStateStartupTestAccess {
     static void SetRetainedSnapshotBaseForPayment(ChainstateService& service, uint32_t height) {
         service.promoted_base_height_ = height;
     }
+    static uint64_t PoolProofChecks(ChainstateService& service) {
+        std::lock_guard<AnnotatedRecursiveMutex> lock(service.activation_mutex_);
+        return service.orchard_pool_proof_checks_;
+    }
     static bool HasBoundaryCache(ChainstateService& service) {
         std::lock_guard lock(service.boundary_parent_cache_mutex_);
         return bool(service.boundary_parent_cache_);
@@ -306,6 +311,9 @@ struct ShieldedStateStartupTestAccess {
     static auto ParentRetryCandidate(ChainstateService& service) {
         std::lock_guard<AnnotatedRecursiveMutex> lock(service.activation_mutex_);
         return service.activation_parent_retry_candidate_;
+    }
+    static auto HoldActivationPreparation(ChainstateService& service) {
+        return std::unique_lock<std::mutex>(service.activation_prepare_mutex_);
     }
     static void PumpParentRetryAt(ChainstateService& service,std::chrono::steady_clock::time_point now) {
         service.PumpActivationParentRetry(now);

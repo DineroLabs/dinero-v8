@@ -1,0 +1,7 @@
+{
+  "round": 6,
+  "error": "<urlopen error [Errno 54] Connection reset by peer>",
+  "daemon_logs": [
+    "boundary-6-failure-process-1.log.gz"
+  ]
+}

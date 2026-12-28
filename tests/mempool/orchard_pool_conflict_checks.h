@@ -7,6 +7,7 @@
 #ifdef DINERO_TEST_ORCHARD_BODY
 #include "daemon/orchard_connected_block_effects.h"
 #include "consensus/merkle_root.h"
+#include "consensus/dinero_shielded_release.h"
 #endif
 namespace dinero {
 class MempoolOrchardConflictTestPeer {
@@ -69,6 +70,12 @@ protected:
     static orchard::TransactionEnvelope envelope() {
         return orchard::TransactionEnvelope::DecodeExact(load("candidate-envelope.bin"));
     }
+    static orchard::TransactionEnvelope migration() {
+        std::ifstream file(std::filesystem::path(DINERO_SHIELDED_FORK_FIXTURES)/"migration.bin",std::ios::binary);
+        if(!file.good())throw std::runtime_error("missing private migration fixture");
+        const std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(file),{}};
+        return orchard::TransactionEnvelope::DecodeExact(bytes);
+    }
     static OrchardBlockCandidate block(const orchard::TransactionEnvelope& tx) {
         auto cb=ordinary({},0);cb.vin.emplace_back();cb.vin[0].prevout.vout=UINT32_MAX;cb.vin[0].scriptSig={1,1};
         const auto body=MempoolTransaction::FromOrchard(tx);
@@ -123,6 +130,80 @@ TEST_F(OrchardPoolConflicts, AllActionIdentitiesSurviveBodyCopyAndBlockExtractio
     const auto shield=orchard::TransactionEnvelope::Create(0,{},{{1000,{0x51}}},100,load("combined-shield.bundle"));
     EXPECT_EQ(shield.UnverifiedFacts().flags & 1,0); // Disabled spends still have action nullifiers.
 }
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+TEST_F(OrchardPoolConflicts, MigrationBlockEffectsIncludeTheHistoricalExitNullifier) {
+    const auto tx=migration();ASSERT_TRUE(tx.IsDinero());
+    const auto body=MempoolTransaction::FromOrchard(tx);
+    const auto effects=BuildOrchardConnectedBlockEffects(block(tx));
+    const auto native=tx.UnverifiedFacts().action_count;
+    ASSERT_EQ(native,2U);
+    ASSERT_EQ(body.OrchardNullifiers().size(),4U);
+    EXPECT_EQ(effects.orchard_nullifiers,body.OrchardNullifiers());
+    EXPECT_FALSE(std::equal(effects.orchard_nullifiers.front().begin(),
+                            effects.orchard_nullifiers.front().end(),
+                            tx.UnverifiedFacts().nullifiers[0]));
+    for(size_t i=0;i<native;++i)
+        EXPECT_TRUE(std::equal(effects.orchard_nullifiers[i+native].begin(),
+                               effects.orchard_nullifiers[i+native].end(),
+                               tx.UnverifiedFacts().nullifiers[i]));
+
+    // A competing valid migration has a different txid and new-pool
+    // nullifier but spends this same historical note.
+    ConnectedBlockEffects competing;
+    competing.orchard_nullifiers.push_back(effects.orchard_nullifiers.front());
+    dinero::ChainDbMempoolView view{&db};Mempool pool(&view,&coins);
+    MempoolOrchardConflictTestPeer::Install(pool,{body});
+    EXPECT_EQ(pool.onBlockConnected(competing,111),1U);
+    EXPECT_TRUE(pool.getTransactionIds().empty());
+}
+TEST_F(OrchardPoolConflicts, ForkBlockEvictsPendingHistoricalShieldedBody) {
+    SelectParams(Chain::REGTEST);
+    Transaction old=ordinary({},27);old.version=7;
+    old.shielded_bundle_bytes={1};
+    const MempoolTransaction body(old);
+    dinero::ChainDbMempoolView view{&db};Mempool pool(&view,&coins);
+    MempoolOrchardConflictTestPeer::Install(pool,{body});
+    EXPECT_EQ(pool.onBlockConnected(ConnectedBlockEffects{},102),1U);
+    EXPECT_TRUE(pool.getTransactionIds().empty());
+}
+TEST_F(OrchardPoolConflicts, OptionBForkEvictsOldOrchardAndRetainsNativeMigration) {
+    SelectParams(Chain::REGTEST);
+    const auto old=MempoolTransaction::FromOrchard(envelope());
+    const auto native=MempoolTransaction::FromOrchard(migration());
+    ASSERT_FALSE(old.Orchard().IsDinero());
+    ASSERT_TRUE(native.Orchard().IsDinero());
+    dinero::ChainDbMempoolView view{&db};Mempool pool(&view,&coins);
+    MempoolOrchardConflictTestPeer::Install(pool,{old,native});
+    EXPECT_EQ(pool.onBlockConnected(ConnectedBlockEffects{},118),0U);
+    EXPECT_EQ(ids(pool).size(),2U);
+    // Block 120, the next one, can no longer take the old one.
+    EXPECT_EQ(pool.onBlockConnected(ConnectedBlockEffects{},119),1U);
+    EXPECT_EQ(ids(pool),std::vector<uint256>{native.GetTxid().AsUint256()});
+}
+#else
+// Every build reads the format. A network without a first block refuses it before
+// any cryptography. Mainnet has a first block and refuses this envelope by its
+// signatures, which are for regtest: the digest alone shows that the inputs are fine.
+TEST_F(OrchardPoolConflicts, NormalBuildRefusesPrivateMigrationEnvelope) {
+    const auto tx=migration();ASSERT_TRUE(tx.IsDinero());
+    const auto status=[](const auto& call) {
+        try {call();return int32_t(DINERO_ORCHARD_OK);}
+        catch(const orchard::BackendError& error) {return error.Status();}
+    };
+    for(const auto chain:{Chain::MAINNET,Chain::TESTNET,Chain::REGTEST}) {
+        SelectParams(chain);const auto network=consensus::ShieldedNetworkCode(Params());
+        orchard::SigningDomain domain{network,{},consensus::kDineroShieldedUpgrade};
+        uint256 genesis;ASSERT_TRUE(uint256::FromHex(Params().genesis_hash,genesis));
+        std::copy(genesis.begin(),genesis.end(),domain.genesis_wire.begin());
+        const bool starts=consensus::DineroShieldedHeight(network)!=consensus::kDineroUnscheduled;
+        EXPECT_EQ(starts,chain==Chain::MAINNET);
+        EXPECT_EQ(status([&]{(void)tx.SigningDigest(domain,{});}),
+            starts?DINERO_ORCHARD_OK:DINERO_ORCHARD_FORMAT)<<int(network);
+        EXPECT_EQ(status([&]{(void)tx.VerifyAuthorization(domain,{});}),
+            starts?DINERO_ORCHARD_BINDING_SIGNATURE:DINERO_ORCHARD_FORMAT)<<int(network);
+    }
+}
+#endif
 TEST_F(OrchardPoolConflicts, ConflictAndDescendantsAbandonThenPublish) {
     const auto body=MempoolTransaction::FromOrchard(envelope());ASSERT_GT(body.OutputCount(),0U);
     const auto child=ordinary({{body.GetTxid(),0}},21),grandchild=ordinary({{child.GetTxid(),0}},22),survivor=ordinary({},23);

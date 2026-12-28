@@ -11,6 +11,7 @@
 #include "daemon/services/mempool_service.h"
 #include "daemon/services/rpc_service.h"
 #include "daemon/http_rpc_server.h"
+#include "consensus/dinero_shielded_release.h"
 #include "consensus/chainparams.h"
 #include "daemon/services/chainstate_service.h"
 #include "daemon/block_acceptor.h"
@@ -253,7 +254,7 @@ Json::Value CompletedActivationCold(const Json::Value& request){
     profile.shielded_activation_height=1;profile.shielded_epoch_reset_height=UINT32_MAX;
     profile.shielded_spend_auth_epoch_reset_height=UINT32_MAX;profile.orchard_catalog_commitment_activation_height=102;
     profile.state_commitment_burial_depth=1;
-    if(dinero::ConsensusChecksum(profile)!=request["profile"].asString())throw std::runtime_error("cold fixture profile mismatch");
+    if(dinero::consensus::StoredDataChecksum(profile)!=request["profile"].asString())throw std::runtime_error("cold fixture profile mismatch");
     const auto path=std::filesystem::path(request["datadir"].asString());
     if(!path.is_absolute()||!std::filesystem::is_directory(path/"blockchain"))throw std::runtime_error("cold fixture requires retained root");
     dinero::daemon::DatadirGuard guard;std::string error;if(!guard.Acquire(path,error))throw std::runtime_error(error);
@@ -272,7 +273,7 @@ Json::Value CompletedActivationCold(const Json::Value& request){
     if(!tip.ok()||!anchor.ok())throw std::runtime_error("cold actual persisted selection missing");
     result["tip"]=tip->hash.GetHex();result["height"]=tip->height;
     result["validated_height"]=anchor->height;result["validated_hash"]=anchor->hash.GetHex();
-    result["active_tip"]=chain->GetActiveTip()->hash.GetHex();result["profile"]=dinero::ConsensusChecksum(profile);
+    result["active_tip"]=chain->GetActiveTip()->hash.GetHex();result["profile"]=dinero::consensus::StoredDataChecksum(profile);
     if(request.get("origin_runtime",false).asBool()){
         const auto snapshot=chain->getUtreexoRpcSnapshot();
         if(!snapshot.ok()||!snapshot->compact||snapshot->block_hash!=tip->hash||snapshot->height!=unsigned(tip->height))

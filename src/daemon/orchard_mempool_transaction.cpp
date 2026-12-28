@@ -14,13 +14,7 @@ struct MempoolTransaction::OrchardBody final : MempoolTransaction::Body {
     explicit OrchardBody(const orchard::TransactionEnvelope& tx) : transaction(tx) {
         for (const auto& input : transaction.Inputs())
             inputs.emplace_back(TxId(WireHash(input.txid_wire)), input.output_index);
-        const auto& facts = transaction.UnverifiedFacts();
-        nullifiers.reserve(facts.action_count);
-        for (size_t i = 0; i < facts.action_count; ++i) {
-            std::array<uint8_t, 32> nullifier;
-            std::copy_n(facts.nullifiers[i], nullifier.size(), nullifier.begin());
-            nullifiers.push_back(nullifier);
-        }
+        nullifiers = transaction.Nullifiers();
     }
     const orchard::TransactionEnvelope* Orchard() const noexcept override { return &transaction; }
     TxId GetTxid() const override { return TxId(WireHash(transaction.Txid())); }

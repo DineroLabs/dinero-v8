@@ -4438,6 +4438,14 @@ Enter destination address:</source>
         <source>Refresh Wallet</source>
         <translation>የኪስ ቦርሳውን አድስ</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>በዚህ ቀሪ ሂሳብ ውስጥ ይፋዊ ሳንቲሞች ሊጎድሉ ይችላሉ።</translation>
+    </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>አንድ ክፍያ ከሳንቲሞችዎ የተወሰኑትን ብቻ መውሰድ ይችላል። ቀሪውን በሌላ ክፍያ ይላኩ።</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7298,6 +7306,130 @@ Please try again.</source>
         <source>wait for the current payment to finish</source>
         <translation>የአሁኑ ክፍያ እስኪያልቅ ይጠብቁ</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>የግል ቀሪ ሂሳብ</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>የግል ሳንቲሞቼን አዘምን</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>ከለውጡ በፊት የነበሩትን ሳንቲሞች እንዲያወጧቸው ያዛውራል። የእርስዎ እና የግል ሆነው ይቆያሉ።</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>ከዚህ ውስጥ %1 DIN ከማውጣትዎ በፊት አንድ ጊዜ መዘመን አለበት። ሳንቲሞቹ የእርስዎ እና የግል ሆነው ይቆያሉ።</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>ከዚህ ውስጥ %1 DIN እየተዘመነ ነው። ከሚቀጥለው ብሎክ በኋላ ሊያወጡት ይችላሉ።</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>ቦርሳው ይወስነዋል። ምንም ከመላኩ በፊት ያዩታል።</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>የግል ሳንቲሞችዎ እስኪዘምኑ ይጠብቁ</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>ተቀባዩን አዲስ የግል አድራሻ (%1…) ይጠይቁ። ይህ ከለውጡ በፊት የነበረ ነው</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>ለውጡን ይጠብቁ። ይህ አዲስ የግል አድራሻ ከዚያ ጀምሮ ይሠራል</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>የግል አድራሻ ያስገቡ (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>ጥቂት ብሎኮች ይጠብቁ። ከግል ቀሪ ሂሳብ ይፋዊ ክፍያ ገና አልተከፈተም</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>የኖዱ ምላሽ አልተረዳም። ምንም አልተላከም።</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>አሁን በአንድ ክፍያ ቢበዛ %1 DIN መላክ ይችላሉ።</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>በዚህ መለያ ውስጥ አሁን የሚወጣ ነገር የለም።</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>ቀሪውን ለመጠቀም የግል ሳንቲሞችዎን ያዘምኑ።</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>ከሚቀጥለው ብሎክ በኋላ ተጨማሪ ማውጣት ይቻላል።</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>ለመቀጠል ቦርሳውን ከፍተው ቁልፉን እንደገና ይጫኑ።</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>የኖዱ ምላሽ አልተረዳም።</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>የግል ሳንቲሞችዎ ተዘምነዋል። ከሚቀጥለው ብሎክ በኋላ ሊያወጧቸው ይችላሉ።</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>የሚዘመን ነገር የለም።</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>%1 DIN የግል ሳንቲሞች ይዘመኑ?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>በዚህ ቦርሳ ውስጥ እና የግል ሆነው ይቆያሉ። %1 DIN ይቀርልዎታል፣ %2 DIN የመረብ ክፍያ ይከፍላሉ። ይህ አንድ ደቂቃ ሊወስድ ይችላል።</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>አዘምን</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>የግል ሳንቲሞችዎ እየተዘመኑ ነው — ደረጃ %1 ከ%2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>የግል ሳንቲሞችዎ እየተዘመኑ ነው…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>አልተላከም</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>የDinero የራሱ የተጠበቀ ገንዳ፣ በክፍት ምንጭ የOrchard እና Halo 2 ቴክኖሎጂ ላይ የተገነባ።</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>የግል ሳንቲሞች በብሎክ %1 ላይ ይሻሻላሉ (ከ%2 ብሎኮች በኋላ፣ %3)። አሁን ምንም ማድረግ አያስፈልግዎትም። ከዚያ ብሎክ በኋላ “የግል ሳንቲሞቼን አዘምን” የሚለውን አንድ ጊዜ ይጫኑ እና አዲሱን የግል አድራሻዎን ይስጡ። ከዚያ ጥቂት ቀደም ብሎ የተላከ የግል ክፍያ ላይሳካ ይችላል። በዚያ ጊዜ ሳንቲሞቹ የእርስዎ ሆነው ይቆያሉ።</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>ለውጡ አምልጦታል — አልተላከም</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>ጊዜው አልፏል — ምንም አልተላከም</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>ከዚህ ውስጥ %1 DIN መጠቀም አይቻልም፦ እነዚህ ሳንቲሞች በጣም ትንሽ ስለሆኑ የመረብ ክፍያው ይበልጣል።</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7506,6 +7638,42 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>በዚያ ስም ቦርሳ አስቀድሞ አለ። ምንም አልተቀየረም። ለሚመለሰው ቦርሳ አዲስ ስም ይምረጡ።</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>ሙሉውን ሰንሰለት አንብብ</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero ሙሉውን ሰንሰለት የሚያነብ አዲስ የውሂብ አቃፊ አዘጋጅቶ አሁን ዳግም መነሳት ይችላል።</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>ከዚያ ከመጀመሪያው ጀምሮ እያንዳንዱን ብሎክ ያነባል። ይህ ብዙ ሰዓታት ይወስዳል፣ ወደ 32 GB የሚጠጋ ነጻ ቦታም ይፈልጋል። አሁን የሚጠቀሙበት አቃፊ እንዳለ ይቆያል።
+
+የመልሶ ማግኛ ቃላትዎን በቅርብ ያስቀምጡ፦ Dinero አያስቀምጣቸውም። ዳግም ከተነሳ በኋላ ወዲያውኑ እንደገና ይመልሷቸው። ብሎኮቹ ሲነበቡ ሳንቲሞችዎ ይታያሉ።</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>አዘጋጅና ዳግም አስነሳ</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>አሁን አይደለም</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>በዚህ ዲስክ ላይ በቂ ነጻ ቦታ የለም፦ ወደ 32 GB ያስፈልጋል። ምንም አልተቀየረም።</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero አዲሱን የውሂብ አቃፊ ማዘጋጀት አልቻለም። ምንም አልተቀየረም።
+
+ኮድ፦ %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7678,6 +7846,10 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ መመለሱ ሁሉንም አልመለሰም%1። ቦርሳው ከተቆለፈ ይክፈቱትና ቦርሳ ዳግም ቃኝን ይጫኑ።</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>ምንም አልተቀየረም፣ ሳንቲሞችዎም ደህና ናቸው። ይህ Dinero በፍጥነት እንዲነሳ ከቅጽበታዊ ቅጂ ተዘጋጅቷል። የትኞቹ ሳንቲሞች የመልሶ ማግኛ ቃላትዎ እንደሆኑ የሚያሳዩት የቆዩ ብሎኮች የሉትም። ቃላቱ ሙሉውን ሰንሰለት ከመጀመሪያው ብሎክ ጀምሮ በሚያነብ የውሂብ አቃፊ ውስጥ መመለስ አለባቸው። ይህ ብዙ ሰዓታት ይወስዳል፣ ወደ 32 GB የሚጠጋ ነጻ ቦታም ይፈልጋል።</translation>
     </message>
 </context>
 <context>

@@ -2,6 +2,7 @@
 #include "daemon/runtime_block_outbox.h"
 #include "primitives/block.h"
 #include "consensus/merkle_root.h"
+#include "consensus/dinero_shielded_profile.h"
 #include <algorithm>
 #include <openssl/crypto.h>
 #include <openssl/sha.h>
@@ -72,11 +73,7 @@ public:
       if (tx.IsOrchard()) {
         for (const auto &in : tx.Orchard().Inputs())
           input(in.txid_wire, in.output_index);
-        const auto &facts = tx.Orchard().UnverifiedFacts();
-        for (uint32_t i = 0; i < facts.action_count; ++i) {
-          Hash nf;
-          std::copy(std::begin(facts.nullifiers[i]),
-                    std::end(facts.nullifiers[i]), nf.begin());
+        for (const auto& nf : tx.Orchard().Nullifiers()) {
           Check(nullifiers_.emplace(nf, Spender{ordinal, id}).second);
         }
       } else if (!tx.Historical().IsCoinbase()) {
@@ -182,6 +179,12 @@ OrchardAccountState::IssueReceiver(WalletScope scope) const {
   return {OrchardAccountState(std::move(next)), receiver};
 }
 
+uint32_t OrchardAccountState::NextReceiverIndex(WalletScope scope) const {
+  const auto &next = data_->next.at(static_cast<uint8_t>(scope));
+  Check(std::all_of(next.begin() + 4, next.end(), [](uint8_t byte) { return byte == 0; }));
+  return uint32_t(next[0]) | uint32_t(next[1]) << 8 | uint32_t(next[2]) << 16 | uint32_t(next[3]) << 24;
+}
+
 std::optional<WalletReceiver> OrchardAccountState::FirstIssuedExternalReceiver() const {
   const auto& next = data_->next[static_cast<uint8_t>(WalletScope::External)];
   if (!data_->exhausted[static_cast<uint8_t>(WalletScope::External)] &&
@@ -210,6 +213,25 @@ OrchardAccountState OrchardAccountState::AdvanceScan(
       continue;
     if (auto observation = observed.Find(entry, context.height))
       next->observations.emplace(id, *observation);
+  }
+  // An operation that lost a coin or a note to another transaction can never be
+  // mined, and its entry alone keeps the others set aside. Let go of it once no
+  // change of the chain that goes unnoticed can bring it back.
+  std::erase_if(next->observations, [&](const auto &item) {
+    const auto &[id, seen] = item;
+    return seen.outcome == Outcome::Conflicted &&
+           uint64_t(context.height) + 1 >= uint64_t(seen.height) + kLostDepth &&
+           next->operations.entries_.erase(id) == 1;
+  });
+  // An old-format payment still waiting at the switch can never be mined, and
+  // its entry alone keeps its coins and notes set aside. Let go of it here, so
+  // that they are free again without the owner having to do anything.
+  if (DineroOldFormatReleased(data_->domain.network_code, context.height)) {
+    const auto waiting = next->operations;
+    for (const auto &[id, entry] : waiting.Entries())
+      if (!next->observations.contains(id) &&
+          OrchardOperationQueue::IsOldFormat(entry))
+        next->operations = next->operations.ReleaseOldFormat(id);
   }
   return OrchardAccountState(std::move(next));
 }
@@ -243,6 +265,12 @@ OrchardAccountState OrchardAccountState::WithParentSnapshotRevision(uint64_t rev
   Check(!revision || (data_->delivery.sequence && data_->scan.Checkpoint().height >= data_->activation));
   auto next = std::make_shared<Data>(*data_);
   next->parent_snapshot_revision = revision;
+  return OrchardAccountState(std::move(next));
+}
+OrchardAccountState OrchardAccountState::WithDelivery(DeliveryCheckpoint later) const {
+  Check(later.sequence > data_->delivery.sequence && !later.digest.IsNull());
+  auto next = std::make_shared<Data>(*data_);
+  next->delivery = later;
   return OrchardAccountState(std::move(next));
 }
 void OrchardAccountState::CheckDelivery(
@@ -390,6 +418,12 @@ OrchardAccountState OrchardAccountState::CancelUnsentSpend(const Hash &id) const
   Check(!data_->observations.contains(id));
   auto next = std::make_shared<Data>(*data_);
   next->operations = data_->operations.CancelUnsentSpend(id);
+  return OrchardAccountState(std::move(next));
+}
+OrchardAccountState OrchardAccountState::ReleaseLostDeposit(const Hash &id) const {
+  Check(!data_->observations.contains(id));
+  auto next = std::make_shared<Data>(*data_);
+  next->operations = data_->operations.ReleaseLostDeposit(id);
   return OrchardAccountState(std::move(next));
 }
 const OrchardWalletScanState &OrchardAccountState::Scan() const noexcept {
@@ -548,20 +582,19 @@ OrchardAccountState OrchardAccountState::RestoreArchivedOperation(
   next->operations.CheckUniqueReservations();
   return OrchardAccountState(std::move(next));
 }
-OrchardAccountState OrchardAccountState::ObserveReactivatedOperation(
-    const Hash& id,uint32_t fork_height,const OrchardWalletRestoreLookups& lookups,
+std::optional<OrchardAccountState::OperationObservation> OrchardAccountState::FindOnBranch(
+    const OrchardOperationQueue::Entry& entry,uint32_t fork_height,uint32_t last_height,
+    const OrchardWalletRestoreLookups& lookups,
     const std::function<StatusOr<uint256>(uint32_t)>& selected_hash) const {
   const auto& checkpoint=data_->scan.Checkpoint();
-  Check(bool(selected_hash)&&fork_height<=checkpoint.height&&
-        data_->operations.Entries().contains(id)&&!data_->observations.contains(id));
+  Check(bool(selected_hash)&&fork_height<=last_height&&last_height<=checkpoint.height);
   const auto selected=[&](uint32_t height){
     const auto hash=selected_hash(height);
     if(!hash.ok())throw OrchardStateLookupError(hash.status());
     Check(!hash->IsNull());return *hash;
   };
-  auto previous=selected(fork_height);auto next=std::make_shared<Data>(*data_);
-  const auto& entry=next->operations.Entries().at(id);
-  for(uint64_t height=uint64_t(fork_height)+1;height<=checkpoint.height;++height){
+  auto previous=selected(fork_height);std::optional<OperationObservation> found;
+  for(uint64_t height=uint64_t(fork_height)+1;height<=last_height;++height){
     const auto hash=selected(uint32_t(height));
     const auto observed=[&]{
       if(height<data_->activation){
@@ -576,11 +609,20 @@ OrchardAccountState OrchardAccountState::ObserveReactivatedOperation(
             block->CheckSizeLimits(error)&&block->CheckIdentityCommitments(true,error));
       return BlockObservations(*block);
     }();
-    if(!next->observations.contains(id))
-      if(auto observation=observed.Find(entry,uint32_t(height)))next->observations.emplace(id,*observation);
+    if(!found)found=observed.Find(entry,uint32_t(height));
     previous=hash;
   }
-  Check(previous==checkpoint.block_hash);
+  Check(last_height<checkpoint.height||previous==checkpoint.block_hash);
+  return found;
+}
+OrchardAccountState OrchardAccountState::ObserveReactivatedOperation(
+    const Hash& id,uint32_t fork_height,const OrchardWalletRestoreLookups& lookups,
+    const std::function<StatusOr<uint256>(uint32_t)>& selected_hash) const {
+  Check(data_->operations.Entries().contains(id)&&!data_->observations.contains(id));
+  auto next=std::make_shared<Data>(*data_);
+  if(auto observation=FindOnBranch(next->operations.Entries().at(id),fork_height,data_->scan.Checkpoint().height,
+                                   lookups,selected_hash))
+    next->observations.emplace(id,*observation);
   return OrchardAccountState(std::move(next));
 }
 OrchardAccountState OrchardAccountState::RestoreForRescan(

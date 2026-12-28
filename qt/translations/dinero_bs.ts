@@ -7059,6 +7059,14 @@ Unesite odredišnu adresu:</translation>
         <source>Refresh Wallet</source>
         <translation>Osvježi novčanik</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>U ovom saldu možda nedostaju javni novčići.</translation>
+    </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Jedno plaćanje može uzeti samo dio vaših novčića. Ostatak pošaljite drugim plaćanjem.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -8289,6 +8297,42 @@ Provjerite jeste li unijeli ispravnu BIP-39 seed frazu od 12/15/18/21/24 riječi
     <message>
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Novčanik s tim imenom već postoji. Ništa nije promijenjeno. Odaberite novo ime za oporavljeni novčanik.</translation>
+    </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Pročitaj cijeli lanac</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero može pripremiti novi folder s podacima koji čita cijeli lanac i odmah se ponovo pokrenuti.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Zatim čita svaki blok od prvog. To traje mnogo sati i zahtijeva oko 32 GB slobodnog prostora. Folder koji sada koristite ostaje kakav jeste.
+
+Imajte svoje riječi za oporavak pri ruci: Dinero ih ne čuva. Vratite ih ponovo odmah nakon ponovnog pokretanja. Vaši novčići se pojavljuju kako se blokovi čitaju.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Pripremi i ponovo pokreni</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Ne sada</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Na ovom disku nema dovoljno slobodnog prostora: potrebno je oko 32 GB. Ništa nije promijenjeno.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero nije mogao pripremiti novi folder s podacima. Ništa nije promijenjeno.
+
+Kod: %1</translation>
     </message>
 </context>
 <context>
@@ -12436,6 +12480,130 @@ Kod: %1</translation>
         <source>wait for the current payment to finish</source>
         <translation>sačekajte završetak trenutnog plaćanja</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Privatno stanje</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Ažuriraj moje privatne kovanice</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Premješta kovanice od prije prelaska da biste ih mogli potrošiti. One ostaju vaše i ostaju privatne.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>%1 DIN od toga treba jedno ažuriranje prije trošenja. Kovanice ostaju vaše i ostaju privatne.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>%1 DIN od toga se upravo ažurira. Možete ih potrošiti nakon sljedećeg bloka.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Određuje je novčanik. Vidjet ćete je prije nego što se išta pošalje.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>sačekajte da se vaše privatne kovanice ažuriraju</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>zatražite od primaoca novu privatnu adresu (%1…) jer je ova od prije prelaska</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>sačekajte prelazak jer ova nova privatna adresa radi tek od tada</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>unesite privatnu adresu (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>sačekajte nekoliko blokova jer javna plaćanja iz privatnog stanja još nisu dostupna</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Odgovor čvora nije razumljiv. Ništa nije poslano.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Sada možete poslati najviše %1 DIN u jednom plaćanju.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Na ovom računu trenutno nema ničega za trošenje.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Ažurirajte svoje privatne kovanice da biste koristili ostatak.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Više možete potrošiti nakon sljedećeg bloka.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Otključajte novčanik i ponovo pritisnite dugme za nastavak.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Odgovor čvora nije razumljiv.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Vaše privatne kovanice su ažurirane. Možete ih potrošiti nakon sljedećeg bloka.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Nema ničega za ažuriranje.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Ažurirati %1 DIN privatnih kovanica?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Ostaju u ovom novčaniku i ostaju privatne. Zadržavate %1 DIN i plaćate mrežnu naknadu od %2 DIN. To može potrajati minutu.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Ažuriraj</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Ažuriranje privatnih kovanica — korak %1 od %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Ažuriranje privatnih kovanica…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Nije poslano</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Dinerov vlastiti zaštićeni fond, izgrađen na tehnologiji otvorenog koda Orchard i Halo 2.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Privatne kovanice dobijaju nadogradnju u bloku %1 (za %2 blokova, %3). Sada ne morate ništa raditi. Nakon tog bloka jednom pritisnite „Ažuriraj moje privatne kovanice“ i dijelite svoju novu privatnu adresu. Privatno plaćanje poslano neposredno prije toga možda neće proći. Kovanice tada ostaju vaše.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Nije stiglo prije prelaska — nije poslano</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Isteklo — ništa nije poslano</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN od toga ne može se koristiti: ovi novčići su toliko mali da bi mrežna naknada koštala više.</translation>
+    </message>
 </context>
 <context>
     <name>SwapWidget</name>
@@ -12529,6 +12697,10 @@ Taproot adrese su vraćene. Za oporavak P2MR sredstava otvorite Novčanik, otklj
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Oporavak je nepotpun%1. Ako je novčanik zaključan, otključajte ga i kliknite „Ponovo skeniraj novčanik“.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Ništa nije promijenjeno i vaši novčići su sigurni. Ovaj Dinero je postavljen iz snimka kako bi se mogao brzo pokrenuti. Nema starije blokove koji pokazuju koji novčići pripadaju vašim riječima za oporavak. Riječi se moraju vratiti u folderu s podacima koji čita cijeli lanac od prvog bloka. To traje mnogo sati i zahtijeva oko 32 GB slobodnog prostora.</translation>
     </message>
 </context>
 <context>

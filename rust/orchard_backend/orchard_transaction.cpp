@@ -17,6 +17,9 @@ constexpr std::array<std::uint8_t, 15> kPrefix{
     static_cast<std::uint8_t>(kTransactionVersion>>8),
     static_cast<std::uint8_t>(kTransactionVersion>>16),
     static_cast<std::uint8_t>(kTransactionVersion>>24), 0,0, 'D','N','O','R','C','H','T','X', kOuterEnvelopeProfile};
+// A Dinero funding has the same fields in another order, so also the same size.
+constexpr std::uint8_t kDineroProfile = 3, kFundingKind = 4;
+constexpr std::string_view kDineroBundle = "DNORCH02";
 constexpr std::size_t kHeaderSize = kPrefix.size() + 4;
 constexpr std::size_t kMaxInputs = 4096, kMaxOutputs = 4096;
 constexpr std::size_t kMaxScript = 10000, kMaxWitnessItems = 4096;
@@ -70,9 +73,12 @@ std::size_t Check(const std::vector<EnvelopeInput>& inputs,
 }
 Bytes Encode(std::uint32_t lock_time, const std::vector<EnvelopeInput>& inputs,
              const std::vector<TransparentOutput>& outputs, std::uint64_t fee,
-             std::span<const std::uint8_t> bundle, bool witness) {
+             std::span<const std::uint8_t> bundle, bool witness, bool native) {
     const auto bound=Check(inputs,outputs,fee,bundle.size());
-    Bytes b; b.reserve(bound); b.insert(b.end(),kPrefix.begin(),kPrefix.end()); U32(b,0);
+    Bytes b; b.reserve(bound); b.insert(b.end(),kPrefix.begin(),kPrefix.end());
+    if (native) b.back()=kDineroProfile;
+    U32(b,0);
+    if (native) { b.push_back(kFundingKind); U64(b,fee); }
     U32(b,static_cast<std::uint32_t>(inputs.size()));
     for (const auto& in:inputs) {
         b.insert(b.end(),in.txid_wire.begin(),in.txid_wire.end()); U32(b,in.output_index);
@@ -82,7 +88,8 @@ Bytes Encode(std::uint32_t lock_time, const std::vector<EnvelopeInput>& inputs,
     }
     U32(b,static_cast<std::uint32_t>(outputs.size()));
     for (const auto& out:outputs) { U64(b,out.amount_una); Blob(b,out.script_pub_key); }
-    b.push_back(1); U64(b,fee); Blob(b,bundle); U32(b,lock_time);
+    if (native) { U32(b,lock_time); Blob(b,bundle); }
+    else { b.push_back(1); U64(b,fee); Blob(b,bundle); U32(b,lock_time); }
     const auto payload=static_cast<std::uint32_t>(b.size()-kHeaderSize);
     for (unsigned i=0;i<4;++i) b[kPrefix.size()+i]=static_cast<std::uint8_t>(payload>>(8*i));
     return b;
@@ -141,18 +148,52 @@ TransactionEnvelope TransactionEnvelope::Create(std::uint32_t lock_time,
     const std::vector<EnvelopeInput>& inputs, const std::vector<TransparentOutput>& outputs,
     std::uint64_t fee, std::span<const std::uint8_t> bundle) {
     (void)Check(inputs,outputs,fee,bundle.size());
+    if (bundle.size()>=kDineroBundle.size() && std::equal(kDineroBundle.begin(),kDineroBundle.end(),bundle.begin())) {
+#ifdef DINERO_SHIELDED_POOL
+        auto bytes=Encode(lock_time,inputs,outputs,fee,bundle,true,true);
+        auto facts=std::make_shared<dinero_shielded_v2_funding_facts>();
+        const auto status=dinero_shielded_v2_funding_effect(bytes.data(),bytes.size(),facts.get());
+        if (status) throw BackendError(status);
+        return TransactionEnvelope(std::move(facts),lock_time,inputs,outputs,{bundle.begin(),bundle.end()},std::move(bytes));
+#else
+        Invalid();
+#endif
+    }
     auto parsed=ParsedBundle::Decode(bundle);
-    auto bytes=Encode(lock_time,inputs,outputs,fee,bundle,true);
+    auto bytes=Encode(lock_time,inputs,outputs,fee,bundle,true,false);
     return TransactionEnvelope(lock_time,inputs,outputs,fee,{bundle.begin(),bundle.end()},
                                std::move(parsed),std::move(bytes));
 }
 std::pair<TransactionEnvelope,std::size_t> TransactionEnvelope::DecodePrefix(std::span<const std::uint8_t> bytes) {
     Reader frame(bytes);
     auto prefix=frame.Take(kPrefix.size());
-    if (!std::equal(prefix.begin(),prefix.end(),kPrefix.begin())) Invalid();
+    const bool native = prefix.back() == kDineroProfile;
+    if (!std::equal(prefix.begin(),prefix.end()-1,kPrefix.begin()) ||
+        (!native && prefix.back()!=kOuterEnvelopeProfile)) Invalid();
     const auto payload=frame.U32();
     if (payload>kMaxTransactionBytes-kHeaderSize) Invalid();
-    auto body=frame.Take(payload); Reader r(body);
+    auto body=frame.Take(payload);
+    const bool funding = native && !body.empty() && body[0]==kFundingKind;
+    if (native && !funding) {
+#ifdef DINERO_SHIELDED_POOL
+        auto effects=std::make_shared<dinero_shielded_v2_effects>();
+        const auto wire=bytes.first(kHeaderSize+payload);
+        dinero_shielded_v2_payout payout{};
+        const auto status = dinero_shielded_v2_effect_with_payout(wire.data(),wire.size(),effects.get(),&payout);
+        if (status) throw BackendError(status);
+        std::vector<TransparentOutput> outputs;
+        if (payout.len) {
+            if (payout.len > sizeof(payout.script)) Invalid();
+            outputs.push_back({payout.amount,{payout.script,payout.script+payout.len}});
+        }
+        return {TransactionEnvelope(effects,std::move(outputs),wire),wire.size()};
+#else
+        Invalid();
+#endif
+    }
+    Reader r(body);
+    std::uint64_t fee=0; std::uint32_t lock_time=0; Bytes bundle;
+    if (funding) { (void)r.Take(1); fee=r.U64(); }
     const auto ni=r.U32();
     if (ni>kMaxInputs || ni>r.Remaining()/48) Invalid();
     std::vector<EnvelopeInput> inputs; inputs.reserve(ni);
@@ -171,8 +212,11 @@ std::pair<TransactionEnvelope,std::size_t> TransactionEnvelope::DecodePrefix(std
     if (no>kMaxOutputs || no>r.Remaining()/12) Invalid();
     std::vector<TransparentOutput> outputs; outputs.reserve(no);
     for (std::uint32_t i=0;i<no;++i) { auto amount=r.U64(); outputs.push_back({amount,r.Blob(kMaxScript)}); }
-    if (r.Take(1)[0]!=1) Invalid();
-    const auto fee=r.U64(); const auto bundle=r.Blob(kMaxBundle); const auto lock_time=r.U32();
+    if (funding) { lock_time=r.U32(); bundle=r.Blob(kMaxBundle); }
+    else {
+        if (r.Take(1)[0]!=1) Invalid();
+        fee=r.U64(); bundle=r.Blob(kMaxBundle); lock_time=r.U32();
+    }
     if (r.Remaining()!=0) Invalid();
     auto result=Create(lock_time,inputs,outputs,fee,bundle);
     const auto consumed=kHeaderSize+payload;
@@ -203,16 +247,19 @@ SigningContext TransactionEnvelope::Context(SigningDomain domain, std::span<cons
     return SigningContext::Create(domain,lock_time_,inputs,outputs_,fee_);
 }
 Hash TransactionEnvelope::SigningDigest(SigningDomain domain, std::span<const PreviousOutput> coins) const {
+    if (IsDinero()) return NativeDigest(domain,coins,false);
     return bundle_.SigningDigest(Context(domain,coins));
 }
 VerifiedEnvelopeAuthorization TransactionEnvelope::VerifyAuthorization(SigningDomain domain,
     std::span<const PreviousOutput> coins) const {
-    auto authorization=bundle_.VerifyAuthorization(Context(domain,coins));
+    auto authorization=IsDinero() ? VerifiedAuthorization(nullptr,bundle_.UnverifiedFacts(),NativeDigest(domain,coins,true))
+                                  : bundle_.VerifyAuthorization(Context(domain,coins));
     return VerifiedEnvelopeAuthorization(std::move(authorization),Txid(),Wtxid(),bytes_);
 }
 Hash TransactionEnvelope::Txid() const { return Hash256(TxidPreimage()); }
 Hash TransactionEnvelope::Wtxid() const { return Hash256(bytes_); }
 std::vector<std::uint8_t> TransactionEnvelope::TxidPreimage() const {
-    return Encode(lock_time_,inputs_,outputs_,fee_,bundle_bytes_,false);
+    if (IsDinero() && !IsDineroFunding()) return bytes_;
+    return Encode(lock_time_,inputs_,outputs_,fee_,bundle_bytes_,false,IsDinero());
 }
 } // namespace dinero::orchard

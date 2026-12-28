@@ -64,6 +64,14 @@ TEST(OrchardCompactStart, ActualStartAndReopenKeepCompactAuthority) {
     f.Open();f.Closed();ASSERT_TRUE(f.service->Start());
     EXPECT_EQ(f.storage->Rows(),rows);EXPECT_EQ(f.storage->ArchiveBytes(),archives);
 }
+// A check prepared for another block than the current one has to be prepared
+// again. It says nothing about the saved data, so the node keeps running.
+TEST(OrchardCompactStart, CheckPreparedForAnotherBlockIsOnlyRefused) {
+    CompactServiceStartFixture f;ASSERT_TRUE(f.service->Start());const auto rows=f.storage->Rows();
+    EXPECT_FALSE(OrchardCompactTransitionTestAccess::AcceptsUnprovedTip(*f.service));
+    EXPECT_FALSE(f.service->IsInSafeMode());EXPECT_TRUE(f.service->IsHealthy());
+    EXPECT_EQ(f.storage->Rows(),rows);
+}
 TEST(OrchardCompactStart, CompetingHeaderDoesNotDisplaceSelectedTipAcrossServiceReopen) {
     CompactServiceStartFixture f(false,true);
     const auto sibling_hash=f.competing_header->GetHash();

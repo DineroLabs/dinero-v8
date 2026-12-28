@@ -32,6 +32,11 @@ def assemble(stage, license_file, output, version):
             raise ValueError('expected one required NVRTC runtime: ' + pattern)
         entries['bin/' + matches[0].name] = ordinary(matches[0])
     entries['LICENSE'] = ordinary(license_file)
+    notices = license_file.with_name('THIRD_PARTY_NOTICES.txt')
+    if notices.is_file():
+        entries[notices.name] = ordinary(notices)
+    else:
+        print('::warning::third-party notices are missing from this download')
     entries['README.txt'] = (
         'Dinero ' + version + ' signed Windows operator archive.\n'
         'Keep every file in bin together.\n'

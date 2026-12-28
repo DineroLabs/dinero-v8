@@ -167,6 +167,9 @@ if (Test-Path $LicensePath) {
     Write-Host '  WARNING: LICENSE not found at repo root.' -ForegroundColor Yellow
 }
 
+Copy-Item (Join-Path $ProjectRoot 'THIRD_PARTY_NOTICES.txt') $StageDir -ErrorAction SilentlyContinue
+if (-not $?) { Write-Warning 'third-party notices are missing from this download' }
+
 $builtOn = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
 $readmeLines = @(
     "Dinero v$Version -- windows-x86_64-msvc operator archive",

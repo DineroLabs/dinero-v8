@@ -446,8 +446,28 @@ TEST(WalletRestoreRescan, RestoreFindsFunds_W11) {
 
     std::cout << "\nStep 9: Verifying restored balance..." << std::endl;
 
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    // Orchard is active at this height in this build, as on mainnet. The wiped
+    // wallet still owns the folder's one v2 index receipt, so blocks would no
+    // longer reach the restored wallet. It must be refused with the update
+    // instruction, and be right after the offline update.
+    const json refused = rpcCall(NODE_RPC_PORT, "wallet.getbalance");
+    ASSERT_TRUE(refused.contains("error") &&
+                refused["error"].dump().find("Wallet index upgrade required") != std::string::npos)
+        << "A wallet the v2 index cannot serve was not refused: " << refused.dump();
+    stopNode(node);
+    const std::string upgrade = DINEROD_PATH + " --upgrade-wallet-index-v3 --regtest --datadir=" + NODE_DATADIR;
+    ASSERT_EQ(std::system(upgrade.c_str()), 0) << "Offline wallet index update failed";
+    node = launchNode();
+    ASSERT_GT(node, 0) << "Failed to restart node after the index update";
+    ASSERT_TRUE(waitForNode(NODE_RPC_PORT)) << "Node did not restart after the index update";
+    for (int i = 0; i < 60 && !rpcCall(NODE_RPC_PORT, "wallet.getbalance").contains("result"); ++i)
+        std::this_thread::sleep_for(std::chrono::seconds(1));
+#endif
+
     json restored_balance_response = rpcCall(NODE_RPC_PORT, "wallet.getbalance");
-    ASSERT_TRUE(restored_balance_response.contains("result")) << "Failed to get restored balance";
+    ASSERT_TRUE(restored_balance_response.contains("result"))
+        << "Failed to get restored balance: " << restored_balance_response.dump();
 
     double restored_balance = 0.0;
     if (restored_balance_response["result"].is_number()) {

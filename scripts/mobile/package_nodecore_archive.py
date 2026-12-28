@@ -42,7 +42,7 @@ def archives(tokens, build):
         raise ValueError('v6 snapshot store is absent from NodeCore link closure')
     if not any(path.name == 'libdinero_orchard_snapshot.a' for path in result):
         raise ValueError('v6 snapshot codec is absent from NodeCore link closure')
-    if not any(path.name == 'libdinero_orchard_backend.a' and 'cargo' in path.parts for path in result):
+    if not any(path.name in ('libdinero_orchard_backend.a','libdinero_shielded_fork.a') and 'cargo' in path.parts for path in result):
         raise ValueError('real Orchard Rust archive is absent from NodeCore link closure')
     return result
 

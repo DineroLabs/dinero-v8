@@ -4438,6 +4438,14 @@ Anna kohdeosoite:</translation>
         <source>Refresh Wallet</source>
         <translation>Päivitä lompakko</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Tästä saldosta saattaa puuttua julkisia kolikoita.</translation>
+    </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Yhteen maksuun mahtuu vain osa kolikoistasi. Lähetä loput toisella maksulla.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7298,6 +7306,130 @@ Yritä uudelleen.</translation>
         <source>wait for the current payment to finish</source>
         <translation>odota nykyisen maksun valmistumista</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Yksityinen saldo</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Päivitä yksityiset kolikkoni</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Siirtää ennen vaihtoa saadut kolikot, jotta voit käyttää ne. Ne pysyvät sinun ja yksityisinä.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>%1 DIN saldosta on päivitettävä kerran, ennen kuin voit käyttää sen. Kolikot pysyvät sinun ja yksityisinä.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>%1 DIN saldosta päivitetään parhaillaan. Voit käyttää sen seuraavan lohkon jälkeen.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Lompakko määrittää sen. Näet sen ennen kuin mitään lähetetään.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>odota, että yksityiset kolikkosi on päivitetty</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>pyydä vastaanottajalta uusi yksityinen osoite (%1…), sillä tämä on ajalta ennen vaihtoa</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>odota vaihtoa, sillä tämä uusi yksityinen osoite toimii vasta sen jälkeen</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>anna yksityinen osoite (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>odota muutama lohko, sillä julkiset maksut yksityisestä saldosta eivät ole vielä käytössä</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Solmun vastausta ei ymmärretty. Mitään ei lähetetty.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Voit lähettää nyt enintään %1 DIN yhdessä maksussa.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Tällä tilillä ei ole nyt mitään käytettävää.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Päivitä yksityiset kolikkosi, jotta voit käyttää loput.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Voit käyttää enemmän seuraavan lohkon jälkeen.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Avaa lompakon lukitus ja jatka painamalla painiketta uudelleen.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Solmun vastausta ei ymmärretty.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Yksityiset kolikkosi on päivitetty. Voit käyttää ne seuraavan lohkon jälkeen.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Päivitettävää ei ole.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Päivitetäänkö %1 DIN yksityisiä kolikoita?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Ne pysyvät tässä lompakossa ja yksityisinä. Sinulle jää %1 DIN, ja maksat verkkokulua %2 DIN. Tämä voi kestää minuutin.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Päivitä</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Yksityisiä kolikoitasi päivitetään — vaihe %1/%2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Yksityisiä kolikoitasi päivitetään…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Ei lähetetty</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Dineron oma suojattu varanto, joka perustuu Orchardin ja Halo 2:n avoimen lähdekoodin tekniikkaan.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Yksityiset kolikot päivittyvät uuteen muotoon lohkossa %1 (%2 lohkon päästä, %3). Nyt ei tarvitse tehdä mitään. Paina kyseisen lohkon jälkeen kerran ”Päivitä yksityiset kolikkoni” ja anna uusi yksityinen osoitteesi. Juuri ennen sitä lähetetty yksityinen maksu ei ehkä mene läpi. Silloin kolikot pysyvät sinun.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Myöhästyi vaihdosta — ei lähetetty</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Vanhentunut — mitään ei lähetetty</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN siitä ei ole käytettävissä: nämä kolikot ovat niin pieniä, että verkkokulu olisi suurempi.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7506,6 +7638,42 @@ Tarkista, että annoit kelvollisen 12/15/18/21/24 sanan BIP-39-palautuslauseen.<
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Tämänniminen lompakko on jo olemassa. Mitään ei muutettu. Valitse palautettavalle lompakolle uusi nimi.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Lue koko ketju</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero voi luoda uuden datakansion, joka lukee koko ketjun, ja käynnistyä nyt uudelleen.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Sen jälkeen se lukee kaikki lohkot ensimmäisestä alkaen. Siihen kuluu monta tuntia ja tarvitaan noin 32 Gt vapaata tilaa. Nyt käyttämäsi kansio pysyy ennallaan.
+
+Pidä palautussanasi saatavilla: Dinero ei tallenna niitä. Palauta ne uudelleen heti uudelleenkäynnistyksen jälkeen. Kolikkosi ilmestyvät sitä mukaa kuin lohkoja luetaan.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Luo ja käynnistä uudelleen</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Ei nyt</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Tällä levyllä ei ole tarpeeksi vapaata tilaa: tarvitaan noin 32 Gt. Mitään ei muutettu.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero ei voinut luoda uutta datakansiota. Mitään ei muutettu.
+
+Koodi: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7678,6 +7846,10 @@ Taproot-osoitteesi on palautettu. Palauta P2MR-varat avaamalla Lompakko, avaamal
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Kaikkea ei saatu palautettua%1. Avaa tarvittaessa lompakon lukitus ja napsauta Skannaa lompakko uudelleen.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Mitään ei muutettu, ja kolikkosi ovat turvassa. Tämä Dinero otettiin käyttöön tilannekuvasta, jotta se käynnistyisi nopeasti. Siltä puuttuvat vanhemmat lohkot, jotka osoittavat, mitkä kolikot kuuluvat palautussanoihisi. Sanat on palautettava datakansiossa, joka lukee koko ketjun ensimmäisestä lohkosta alkaen. Siihen kuluu monta tuntia ja tarvitaan noin 32 Gt vapaata tilaa.</translation>
     </message>
 </context>
 <context>

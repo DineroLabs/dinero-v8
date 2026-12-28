@@ -1,0 +1,13 @@
+{
+  "network": "regtest",
+  "parent": "47319eba90ad768717a3fd119e9817014a269faf486ee8ac09d589ce88c91980",
+  "overclaim_block": "5afa90f65f04660faef658867df97560a15c66e658637538ba68fbf2f5afe562",
+  "overclaim_una": 1,
+  "rejection": {
+    "code": -32603,
+    "message": "Orchard block coin rules refused"
+  },
+  "reserve_after_rejection_una": 50000,
+  "balanced_control": "335c49ca543839c3f904fdea6ab1eed5f7e3dedc0a6620cfc5021d4284b60635",
+  "reserve_after_control_una": 31748
+}

@@ -38,8 +38,14 @@ template<class F> void LookupFailure(F run) {
     try { run(); } catch (const OrchardHeaderLookupError&) { rejected = true; }
     CHECK(rejected);
 }
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+constexpr uint32_t kRegtestActivation = 102;
+#else
+constexpr uint32_t kRegtestActivation = UINT32_MAX;
+#endif
 int main() {
-    // Mainnet schedules the joint release; testnet and regtest stay dormant.
+    // Mainnet schedules the joint release; testnet and regtest stay dormant,
+    // except that the Option B build schedules regtest.
     // The remaining cases use isolated local copies of each profile.
     for (auto network : {Chain::MAINNET, Chain::TESTNET, Chain::REGTEST}) {
         SelectParams(network);
@@ -49,6 +55,11 @@ int main() {
             CHECK(Params().orchard_branch_id == 0x04b4ca97u);
             CHECK(!OrchardActiveForHeight(Params(), 149999));
             CHECK(OrchardActiveForHeight(Params(), 150000));
+        } else if (network == Chain::REGTEST && kRegtestActivation != UINT32_MAX) {
+            CHECK(Params().orchard_activation_height == kRegtestActivation);
+            CHECK(Params().orchard_branch_id == 1);
+            CHECK(!OrchardActiveForHeight(Params(), kRegtestActivation - 1));
+            CHECK(OrchardActiveForHeight(Params(), kRegtestActivation));
         } else {
             CHECK(Params().orchard_activation_height == UINT32_MAX);
             CHECK(Params().orchard_branch_id == 0);
@@ -71,6 +82,7 @@ int main() {
             scheduled.orchard_catalog_commitment_activation_height = UINT32_MAX;
             ConfigureOrchardRelease(scheduled, UINT32_MAX, 0);
         }
+        if (network == Chain::REGTEST) ConfigureOrchardRelease(scheduled, UINT32_MAX, 0);
         // Synthetic prerequisites isolate the copied fixture from mainnet.
         scheduled.shielded_activation_height = 1;
         scheduled.shielded_input_binding_activation_height = 2;
@@ -102,7 +114,8 @@ int main() {
         ConfigureOrchardRelease(scheduled, UINT32_MAX, 0);
         CHECK(!OrchardActiveForHeight(scheduled, UINT32_MAX));
         CHECK(Params().orchard_activation_height ==
-              (network == Chain::MAINNET ? 150000u : UINT32_MAX));
+              (network == Chain::MAINNET ? 150000u :
+               network == Chain::REGTEST ? kRegtestActivation : UINT32_MAX));
     }
     SelectParams(Chain::REGTEST);
     MutableParams().orchard_activation_height = 1;

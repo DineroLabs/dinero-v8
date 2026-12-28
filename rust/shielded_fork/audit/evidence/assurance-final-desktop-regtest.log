@@ -1,0 +1,9 @@
+Isolated regtest /private/var/folders/3l/gsbkhztx1cxf3ghrft786ttc0000gn/T/dinero-orchard-wallet-cycle-7xscomah
+Qt reviewed the private amount and fee and submitted account 3
+Confirmed both private migrations at height 120 [18252, 18252] bytes; public fee 18252
+Independent node verified all 120 blocks from genesis and decoded both transactions without the owners' keys
+Spent migrated funds at height 121 and recovered the recipient payment and sender change
+Restart, rollback and resubmission passed
+PASS one-unit overclaim: 60001 rejected for balance mismatch, original 60000 accepted
+PASS recipient independently signed and spent withdrawal d89710ab2f8da7f6be74e1a9aa9c7c4c79c48a9d52324664d57b092c488b5625:0 (60000 una) in block 123
+PASS rollback: restored shielded balance 302685 una, removed payout and descendant; fee 9232 una

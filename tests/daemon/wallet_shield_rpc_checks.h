@@ -47,6 +47,34 @@ TEST(WalletShieldRpc, RegistryAndBackendPolicyRemainExplicit){
 #endif
     }
 }
+#if defined(DINERO_TEST_ORCHARD_ORIGIN) && defined(DINERO_SHIELDED_POOL)
+// The public networks are checked here because node tests run on regtest only.
+TEST(WalletShieldRpc, WithdrawalTakesThePublicAddressOfTheSelectedNetwork){
+    struct Restore{~Restore(){SelectParams(Chain::REGTEST);}} restore;
+    RegisterOrchardAccountRpc();ExecutionContext context;
+    const std::string accepted="The Dinero shielded pool has no start height on this network"; // The next check, without services.
+    const auto base58=[](uint8_t version){std::vector<uint8_t> payload(21,0x31);payload[0]=version;return Address::encodeBase58Check(payload);};
+    struct Network{Chain chain;std::string hrp;uint8_t legacy;};
+    const std::vector<Network> networks{{Chain::MAINNET,"din",AddressVersion::DINERO_P2PKH},
+        {Chain::TESTNET,"tdin",AddressVersion::DINERO_TESTNET_P2PKH},{Chain::REGTEST,"rdin",AddressVersion::DINERO_TESTNET_P2PKH}};
+    for(const auto& selected:networks){
+        SelectParams(selected.chain);
+        for(const std::string method:{"wallet.orchard.withdrawalinfo","wallet.orchard.withdraw"}){
+            const auto* handler=g_rpcRegistry.lookup(method);ASSERT_NE(handler,nullptr);
+            const auto answer=[&](const std::string& address){
+                din::Json request;request["account"]=Json::UInt64(3);request["address"]=address;request["amount_una"]=Json::UInt64(100);
+                if(method=="wallet.orchard.withdraw")request["quote"]=std::string(64,'1');
+                return (*handler)(context,OrchardBoundParamsForTest(context,request))["error"].asString();
+            };
+            for(const auto& other:networks){
+                const auto taproot=bech32::Encode(other.hrp,1,std::vector<uint8_t>(32,1),bech32::Encoding::BECH32M);
+                EXPECT_EQ(answer(taproot)==accepted,selected.hrp==other.hrp)<<method<<' '<<selected.hrp<<' '<<answer(taproot);
+                EXPECT_EQ(answer(base58(other.legacy))==accepted,selected.legacy==other.legacy)<<method<<' '<<selected.hrp;
+            }
+        }
+    }
+}
+#endif
 #ifdef DINERO_TEST_ORCHARD_ORIGIN
 namespace {
 struct ShieldRpcFixture:ShieldReservationFixture {
@@ -177,6 +205,38 @@ TEST(WalletShieldRpc, LowFeeRefusalRetainsExactReadyAcrossReopenAndRetry){
     EXPECT_EQ(retry["submission_message"],finished["submission_message"]);EXPECT_EQ(retry["txid"],finished["txid"]);
     EXPECT_EQ(f.Account(3).account.Operations().Entries().at(orchard::Hash{81}).transaction,entry.transaction);
     EXPECT_EQ(f.Snapshot(),ready);EXPECT_EQ(f.broadcasts,0u);EXPECT_EQ(f.f.ingress->mempool().size(),0u);
+}
+// A deposit of a coin that is gone for good gives back its other coins, signed
+// and sent or not. One that a block has is left alone.
+TEST(WalletShieldRpc, ADepositOfALostCoinIsReleasedUnlessABlockHasIt){
+    enum class Stage{Reserved,Sent,Mined};
+    for(const auto stage:{Stage::Reserved,Stage::Sent,Stage::Mined}){
+        SCOPED_TRACE(int(stage));ShieldRpcFixture f;const auto request=f.Request();std::string txid;
+        ASSERT_FALSE(f.QueueRpc(request).isMember("error"));f.Complete();
+        if(stage!=Stage::Reserved){
+            const auto sent=f.FinishRpc(request);ASSERT_TRUE(sent["admitted"].asBool())<<sent.toStyledString();txid=sent["txid"].asString();
+        }
+        if(stage==Stage::Mined){
+            ASSERT_TRUE(f.Mine(MempoolTransaction::FromOrchard(orchard::TransactionEnvelope::DecodeExact(f.broadcast_body))));
+            ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::AppliedPrefix);
+        }
+        const auto release=[&](const std::set<std::string>& lost){
+            auto use=WalletService::AcquireWalletUse(f.wallet);auto index=ChainstateService::AcquireWalletIndexUse(f.f.service);
+            return f.f.service->releaseLostDeposits(use->Wallet(),f.Selected().session,lost);
+        };
+        const auto held=[&]{auto use=WalletService::AcquireWalletUse(f.wallet);return wallet::CoinsHeldByDeposits(use->Wallet());};
+        const auto coin=f.funding.txid.GetHex();const auto before=f.Snapshot();const auto coins=held();ASSERT_EQ(coins.size(),1u);
+        EXPECT_TRUE(release({}).empty());EXPECT_TRUE(release({std::string(64,'1')}).empty());
+        EXPECT_EQ(f.Snapshot(),before);EXPECT_EQ(held(),coins);
+        const auto released=release({coin});
+        if(stage==Stage::Mined){EXPECT_TRUE(released.empty());EXPECT_EQ(f.Snapshot(),before);EXPECT_EQ(held(),coins);continue;}
+        EXPECT_EQ(released,txid.empty()?std::vector<uint256>{}:std::vector<uint256>{uint256::FromHexUnsafe(txid)});
+        EXPECT_TRUE(f.Account(3).account.Operations().Entries().empty());EXPECT_TRUE(held().empty());
+        const auto rows=[&]{auto use=WalletService::AcquireWalletUse(f.wallet);
+            return wallet::OrchardAccountDelivery::ReadExpired(use->Wallet(),f.Selected().session,3);};
+        ASSERT_EQ(rows().size(),1u);EXPECT_EQ(rows()[0].id,orchard::Hash{81});EXPECT_EQ(rows()[0].txid,txid);
+        const auto after=f.Snapshot();EXPECT_TRUE(release({coin}).empty());EXPECT_EQ(f.Snapshot(),after);EXPECT_EQ(rows().size(),1u);
+    }
 }
 // Whether a signed operation's transaction may have left this node. Unknown
 // never reads as safe: only an operation signed under this record, never

@@ -188,10 +188,8 @@ echo "[Step 1] Starting node on RPC port $RPC_PORT_A..."
 
 # Wait for node to start
 echo "[Step 1] Waiting for node to start..."
-wait_for_node_state running 30 || true
-
 # Verify node is running
-if ! is_node_running; then
+if ! wait_for_node_state running 30; then
     echo -e "${RED}[FAIL] Node failed to start${NC}"
     exit 1
 fi
@@ -418,10 +416,8 @@ echo "[Step 7] Starting node again (should load mempool.dat)..."
     2>&1 | grep -v "^$" &
 
 echo "[Step 7] Waiting for node to start..."
-wait_for_node_state running 30 || true
-
 # Verify node is running
-if ! is_node_running; then
+if ! wait_for_node_state running 30; then
     echo -e "${RED}[FAIL] Node failed to restart${NC}"
     exit 1
 fi
@@ -572,10 +568,8 @@ echo "[Step 11] Starting node for final verification..."
     2>&1 | grep -v "^$" &
 
 echo "[Step 11] Waiting for node to start..."
-wait_for_node_state running 30 || true
-
 # Verify node is running
-if ! is_node_running; then
+if ! wait_for_node_state running 30; then
     echo -e "${RED}[FAIL] Node failed to restart${NC}"
     exit 1
 fi

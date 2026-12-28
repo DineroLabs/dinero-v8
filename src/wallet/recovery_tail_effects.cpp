@@ -19,6 +19,47 @@ constexpr size_t kMaxTailMaterial = size_t(256) * 1024 * 1024;
 }
 }  // namespace
 
+RecoveryTailBlock ReadTailBlockEffects(uint32_t height, const OrchardBlockCandidate& body) {
+    const auto& header = body.Header();
+    RecoveryTailBlock block;
+    block.hash = header.GetHash();
+    block.parent = header.prev_block_hash;
+    block.height = height;
+    block.timestamp = header.timestamp;
+    const auto& transactions = body.Transactions();
+    if (transactions.empty()) FailTail("block body empty");
+    const auto output = [](RecoveryTailTransaction& effect, uint64_t value, const std::vector<uint8_t>& script,
+                           bool confidential) {
+        if (script.size() > kMaxTailScriptBytes) FailTail("output inventory over capacity");
+        effect.outputs.push_back({value, script, confidential});
+    };
+    for (size_t index = 0; index < transactions.size(); ++index) {
+        const auto& tx = transactions[index];
+        RecoveryTailTransaction effect;
+        effect.txid = tx.GetTxid();
+        if (tx.IsOrchard()) {
+            if (index == 0) FailTail("coinbase must be historical");
+            for (const auto& input : tx.Orchard().Inputs()) {
+                uint256 hash;
+                std::copy(input.txid_wire.begin(), input.txid_wire.end(), hash.begin());
+                effect.spends.emplace_back(TxId(hash), input.output_index);
+            }
+            for (const auto& coin : tx.Orchard().Outputs())
+                output(effect, coin.amount_una, coin.script_pub_key, false);
+        } else {
+            const auto& historical = tx.Historical();
+            if ((index == 0) != historical.IsCoinbase()) FailTail("coinbase position invalid");
+            if (!historical.IsCoinbase())
+                for (const auto& input : historical.vin)
+                    effect.spends.emplace_back(input.prevout.txid, input.prevout.vout);
+            for (const auto& coin : historical.vout)
+                output(effect, coin.value.GetUna(), coin.scriptPubKey, coin.is_confidential);
+        }
+        block.transactions.push_back(std::move(effect));
+    }
+    return block;
+}
+
 RecoveryTailEffects ReadRecoveryTailEffects(const RuntimeAccountReplay& replay) {
     const auto facts = replay.Profile();
     const auto origin = replay.ActivationOrigin().checkpoint;
@@ -34,46 +75,11 @@ RecoveryTailEffects ReadRecoveryTailEffects(const RuntimeAccountReplay& replay) 
         if (result.blocks.size() >= kMaxTailBlocks) FailTail("window over capacity");
         if (body.WireBytes().size() > kMaxTailMaterial - material) FailTail("material over capacity");
         material += body.WireBytes().size();
-        const auto& header = body.Header();
-        RecoveryTailBlock block;
-        block.hash = header.GetHash();
-        block.parent = header.prev_block_hash;
-        block.height = height;
-        block.timestamp = header.timestamp;
-        const auto& transactions = body.Transactions();
-        if (transactions.empty()) FailTail("block body empty");
-        for (size_t index = 0; index < transactions.size(); ++index) {
-            const auto& tx = transactions[index];
-            RecoveryTailTransaction effect;
-            effect.txid = tx.GetTxid();
-            if (tx.IsOrchard()) {
-                if (index == 0) FailTail("coinbase must be historical");
-                for (const auto& input : tx.Orchard().Inputs()) {
-                    if (++spends > kMaxTailSpends) FailTail("spend inventory over capacity");
-                    uint256 hash;
-                    std::copy(input.txid_wire.begin(), input.txid_wire.end(), hash.begin());
-                    effect.spends.emplace_back(TxId(hash), input.output_index);
-                }
-                for (const auto& coin : tx.Orchard().Outputs()) {
-                    if (++outputs > kMaxTailOutputs || coin.script_pub_key.size() > kMaxTailScriptBytes)
-                        FailTail("output inventory over capacity");
-                    effect.outputs.push_back({coin.amount_una, coin.script_pub_key, false});
-                }
-            } else {
-                const auto& historical = tx.Historical();
-                if ((index == 0) != historical.IsCoinbase()) FailTail("coinbase position invalid");
-                if (!historical.IsCoinbase())
-                    for (const auto& input : historical.vin) {
-                        if (++spends > kMaxTailSpends) FailTail("spend inventory over capacity");
-                        effect.spends.emplace_back(input.prevout.txid, input.prevout.vout);
-                    }
-                for (const auto& coin : historical.vout) {
-                    if (++outputs > kMaxTailOutputs || coin.scriptPubKey.size() > kMaxTailScriptBytes)
-                        FailTail("output inventory over capacity");
-                    effect.outputs.push_back({coin.value.GetUna(), coin.scriptPubKey, coin.is_confidential});
-                }
-            }
-            block.transactions.push_back(std::move(effect));
+        auto block = ReadTailBlockEffects(height, body);
+        for (const auto& tx : block.transactions) {
+            if (tx.spends.size() > kMaxTailSpends - spends) FailTail("spend inventory over capacity");
+            if (tx.outputs.size() > kMaxTailOutputs - outputs) FailTail("output inventory over capacity");
+            spends += tx.spends.size(); outputs += tx.outputs.size();
         }
         result.blocks.push_back(std::move(block));
     };

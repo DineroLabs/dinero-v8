@@ -8,6 +8,7 @@
 #include "primitives/hash_domains.h"  // Phase M.4.3-B: TxId type
 #include "consensus/chainparams.h"    // Kill-switch and activation height
 #include "mempool/tx_orphan_pool.h"   // Transaction orphan pool
+#include <algorithm>
 #include <cstring>
 #include <thread>
 #include <type_traits>
@@ -52,7 +53,7 @@ void TxRelayManager::AnnounceTx(const uint256& txid) {
     MarkTxAsSeen(txid);
 
     // Serialize inv message
-    auto inv_payload = SerializeInv(txid);
+    auto inv_payload = SerializeInv({&txid, 1});
 
     // Broadcast to all peers (empty peer_address = broadcast)
     send("", "inv", inv_payload);
@@ -60,6 +61,33 @@ void TxRelayManager::AnnounceTx(const uint256& txid) {
     if (logger_) {
         logger_->info("[TxRelayManager] Announced tx: " + txid.GetHex().substr(0, 16) + "...");
     }
+}
+
+size_t TxRelayManager::OfferWaitingTxs(const std::string& peer_address) {
+    SendMessageCallback send;
+    WaitingTxsCallback waiting;
+    { std::lock_guard<std::mutex> lock(callback_mutex_); send = send_message_callback_; waiting = waiting_txs_callback_; }
+    if (!send || !waiting) return 0;
+
+    auto txids = waiting();
+    if (txids.empty()) return 0;
+    std::sort(txids.begin(), txids.end());
+    const size_t count = std::min(txids.size(), MAX_OFFERED_TXS);
+    const size_t first = next_offer_.load() % txids.size();
+    if (peer_address.empty()) next_offer_.store((first + count) % txids.size());
+    std::rotate(txids.begin(), txids.begin() + first, txids.end());
+    txids.resize(count);
+
+    // What came from the disk was never announced: do not ask peers for it.
+    for (const auto& txid : txids) MarkTxAsSeen(txid);
+    for (size_t i = 0; i < count; i += OFFERED_PER_INV)
+        send(peer_address, "inv", SerializeInv(std::span<const uint256>(txids).subspan(i, std::min(OFFERED_PER_INV, count - i))));
+
+    if (logger_) {
+        logger_->info("[TxRelayManager] Offered " + std::to_string(count) + " waiting tx to " +
+                      (peer_address.empty() ? "all peers" : peer_address));
+    }
+    return count;
 }
 
 // ============================================================================
@@ -439,20 +467,23 @@ void TxRelayManager::MarkTxAsSeen(const uint256& txid) {
     seen_txs_.insert(txid);
 }
 
-std::vector<uint8_t> TxRelayManager::SerializeInv(const uint256& txid) const {
+std::vector<uint8_t> TxRelayManager::SerializeInv(std::span<const uint256> txids) const {
     std::vector<uint8_t> payload;
 
-    // Count (1 inventory item)
-    payload.push_back(1);
+    // Count, one byte
+    if (txids.size() > 255) throw std::length_error("too many transactions for one inv");
+    payload.push_back(static_cast<uint8_t>(txids.size()));
 
     // Type: MSG_UTREEXO_TX in CSN mode, MSG_TX otherwise
     uint32_t type = csn_mode_.load() ? 0x50000001 : MSG_TX;
-    for (int i = 0; i < 4; i++) {
-        payload.push_back((type >> (i * 8)) & 0xFF);
-    }
+    for (const auto& txid : txids) {
+        for (int i = 0; i < 4; i++) {
+            payload.push_back((type >> (i * 8)) & 0xFF);
+        }
 
-    // Transaction ID (32 bytes)
-    payload.insert(payload.end(), txid.begin(), txid.end());
+        // Transaction ID (32 bytes)
+        payload.insert(payload.end(), txid.begin(), txid.end());
+    }
 
     return payload;
 }

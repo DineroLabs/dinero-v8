@@ -47,7 +47,8 @@ struct RuntimeDeliveryWorkerCreationTestAccess {
         RuntimeDeliveryWorker::Report report;
         std::optional<uint64_t> blocked;
         uint64_t attempts = 0;
-        worker.RecoverWallet(report, blocked, attempts);
+        RuntimeDeliveryWorker::OtherRecordCheck other_record;
+        worker.RecoverWallet(report, blocked, attempts, other_record);
     }
 };
 }

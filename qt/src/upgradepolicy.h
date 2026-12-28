@@ -33,7 +33,8 @@ Result evaluate(const QString& appVersion, const QString& latestTag /* empty = u
                 bool compareLatestTag = true);
 QString stateName(State s);
 
-// getconsensusinfo.release_activation_height; nullopt when absent, malformed,
-// zero or the node's "unset" sentinel (4294967295).
+// The height of the newest upgrade in getconsensusinfo: the Dinero shielded
+// pool's when it has one, else release_activation_height. nullopt when absent,
+// malformed, zero or the node's "unset" sentinel (4294967295).
 std::optional<quint32> parseReleaseActivationHeight(const QJsonObject& consensusInfo);
 }  // namespace UpgradePolicy

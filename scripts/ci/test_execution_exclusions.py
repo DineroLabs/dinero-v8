@@ -158,7 +158,7 @@ class ExecutionExclusions(unittest.TestCase):
                          {"tests": [{"name": "Safe"}, {"name": name}]})
         operation_status = {"name": "OrchardOperationStatus", "properties": [
             {"name": "RUN_SERIAL", "value": True},
-            {"name": "TIMEOUT", "value": 180}]}
+            {"name": "TIMEOUT", "value": 360}]}
         records = [{"name": "Safe"}, operation_status]
         with patch("subprocess.Popen", side_effect=AssertionError(
                 "No subprocess allowed")):
@@ -167,7 +167,7 @@ class ExecutionExclusions(unittest.TestCase):
 
     def test_actual_generated_selector_requires_serial_status_and_original_deadline(self):
         guard = self.actual_generated_selector_guard()
-        for serial, timeout in [(None, 180), (False, 180), (True, 181)]:
+        for serial, timeout in [(None, 360), (False, 360), (True, 361)]:
             properties = [{"name": "TIMEOUT", "value": timeout}]
             if serial is not None:
                 properties.append({"name": "RUN_SERIAL", "value": serial})

@@ -1,6 +1,7 @@
 #include "consensus/chainparams.h"
 #include "consensus/covenant_activation.h"
 #include "consensus/covenants.h"
+#include "consensus/dinero_shielded_release.h"
 #include "consensus/interfaces/iutxo_provider.h"
 #include "consensus/script_interpreter.h"
 #include "consensus/transaction_validator.h"
@@ -218,7 +219,8 @@ TEST(CovenantActivation, ConsensusChecksumCommitsToEveryActivationHeight) {
     // Pin Auth/private covenants at 110000; DNRS and contextual locks at 111000.
     EXPECT_EQ(Params().contextual_locks_activation_height, 111000U);
     EXPECT_EQ(Params().sixty_second_activation_height, 150000U);
-    // The dormant predecessor retains its exact historical fingerprint.
+    // The dormant predecessor retains its exact historical fingerprint, from
+    // before the Dinero pool: StoredDataChecksum leaves the pool out.
     auto dormant = Params();
     dormant.shielded_compact_activation_height = UINT32_MAX;
     dormant.sixty_second_activation_height = UINT32_MAX;
@@ -228,7 +230,7 @@ TEST(CovenantActivation, ConsensusChecksumCommitsToEveryActivationHeight) {
     dormant.orchard_catalog_commitment_activation_height = UINT32_MAX;
     dormant.coinbase_structure_activation_height = UINT32_MAX;
     EXPECT_EQ(
-        ConsensusChecksum(dormant),
+        dinero::consensus::StoredDataChecksum(dormant),
         "3f288229f948021a52652574e9c1a0f173de0ff2782ab1b6139ebafe2c3e3de4");
 
     const auto selected = ConsensusChecksum(Params());

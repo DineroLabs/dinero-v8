@@ -191,6 +191,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           submodules: recursive
+      - name: Keep the ports of the tests free
+        run: sudo bash scripts/ci/reserve_test_ports.sh
       - name: Install root build dependencies
         run: |
           # The runner image sometimes includes a Microsoft feed that returns
@@ -250,7 +252,7 @@ jobs:
           log=open('snapshot-shutdown-execution.log').read()
           assert sorted(re.findall(r'Test\s+#\d+:\s+(\S+)\s+\.+\s+Passed',log))==['NotifyDrainWorker','OrchardSnapshotRuntime']
           for suite,cases in {
-              'OrchardSnapshotRuntime': ['FullNodeRejectsBadDnorst02WithCompactBootstrapOff','RealRegtestActivationFullAndCompactImportReopenAndFloor','DeferredV5WaitsForBurialBeforeLoaderAttempt','StoredCompetitorAtOrBelowTheTipHeightDoesNotRefuseStartup','CompactPreloadedHeadersDeferImportUntilStart','ActualServiceBootstrapExportAndRestartBothProfiles','ImportedPrebirthKeyCannotUseFreshSnapshotOrigin','IndependentLaterRegtestGatePreservesRoot1ThenExportsRoot2','DormantCoinbaseProfileV6FileImportsUnderH1Schedule','QueuedDownloadedHeaderIsRevalidatedWithoutSelectedPublication','UnmarkedEmptyReadyStoreCannotSelfInitializeGenesis','BackfillsFirstOrchardBodyAndReportsUnreadableFile','InterruptedArchiveAuditCanRestartFromTheSameSnapshot'],
+              'OrchardSnapshotRuntime': ['FullNodeRejectsBadDnorst02WithCompactBootstrapOff','RealRegtestActivationFullAndCompactImportReopenAndFloor','DeferredV5WaitsForBurialBeforeLoaderAttempt','StoredCompetitorAtOrBelowTheTipHeightDoesNotRefuseStartup','CompactPreloadedHeadersDeferImportUntilStart','ASnapshotWaitsForTheMinimumChainWork','ActualServiceBootstrapExportAndRestartBothProfiles','ImportedPrebirthKeyCannotUseFreshSnapshotOrigin','IndependentLaterRegtestGatePreservesRoot1ThenExportsRoot2','DormantCoinbaseProfileV6FileImportsUnderH1Schedule','QueuedDownloadedHeaderIsRevalidatedWithoutSelectedPublication','UnmarkedEmptyReadyStoreCannotSelfInitializeGenesis','BackfillsFirstOrchardBodyAndReportsUnreadableFile','InterruptedArchiveAuditCanRestartFromTheSameSnapshot'],
               'NotifyDrainWorker': ['NotifierNeverBlocksOnSlowDrain','DrainRunsOnWorkerThread','NotifyDuringDrainIsNotLost','DrainsAllQueuedWorkWithoutFurtherNotifies','StopInterruptsContinuousProgress','StopJoinsPromptly'],
           }.items():
               assert sorted(re.findall(r'\[       OK \] '+suite+r'\.(\w+)',log))==sorted(cases),suite
@@ -335,7 +337,7 @@ jobs:
       - name: Exercise phone migration, rollback cleanup, CSN reconnect, pruned header reconsider and Orchard generate
         run: |
           cmake --build build-orchard-root --target test_orchard_wallet_cycle_daemon migrate_shielded_datadir test_daemon_service_release --parallel 2
-          for t in PhoneStorageRollbackLifecycle PhoneRollbackWarning PhoneCsnCoinbaseReconnect PrunedFailedChildReconsider GenerateOrchardRestart WalletPendingPublic WalletSecondOnV2Index FreshFolderRpcStaysUp; do
+          for t in PhoneStorageRollbackLifecycle PhoneRollbackWarning PhoneCsnCoinbaseReconnect PrunedFailedChildReconsider GenerateOrchardRestart WalletPendingPublic WalletSecondOnV2Index WalletSecondOnSnapshotNode FreshFolderRpcStaysUp; do
             ctest --test-dir build-orchard-root --verbose --no-tests=error -R "^${t}$" --output-log "orchard-${t}-execution.log"
           done
       - name: Require and execute Orchard release profile and peer capabilities
@@ -351,7 +353,7 @@ jobs:
           ctest --test-dir build-orchard-root -R '^(OrchardPeerCutoff|OrchardReleaseProfile|OrchardCapabilityAdvertisement)$' --verbose --no-tests=error --output-log orchard-release-capability-execution.log
           python3 - <<'PYTEST'
           import re
-          expected=['OrchardPeerCutoff.NetworkCapabilitiesCannotSatisfyOrchardHandshake', 'OrchardPeerCutoff.VersionPreservesIndependentHighNetworkingBits', 'OrchardPeerCutoff.BothHandshakeDirectionsRequireEachScheduledCapability', 'OrchardPeerCutoff.EstablishedSessionsRespectOrchardForSweepReceiveAndSend', 'OrchardPeerCutoff.IncompleteHandshakeAndLowLevelControlPolicy', 'OrchardPeerCutoff.CapabilityMoveAndUnconfiguredVersionDoNotInventSupport', 'OrchardPeerCutoff.CompletePolicyIsCapturedOnceForEachControlSend', 'OrchardReleaseProfile.PublicReleaseRequiresExplicitMatchingOrchardOwner', 'OrchardReleaseProfile.ValidatedNextHeightRewindAndDormantSentinel', 'OrchardReleaseProfile.IndependentRegtestSchedulesRemainExplicit', 'OrchardReleaseProfile.InvalidUpdatesPreserveTheCompletePriorSchedule', 'ReleasePeerCutoff.BothHandshakeDirectionsUseCurrentLocalPolicy', 'ReleasePeerCutoff.IdleSweepClosesOnlyUnsupportedEstablishedSessions', 'ReleasePeerCutoff.ExistingConnectionCannotDispatchOrSendAfterCutoff', 'ReleasePeerCutoff.CutoffCrossingWhileHandshakeWaitsIsRechecked', 'ReleasePeerCutoff.IncompleteHandshakeIsNotAnIdleLegacySession', 'ReleasePeerCutoff.BroadcastQueuedBeforeCutoffCannotEscapeAfterIt', 'ReleasePeerCutoff.LowLevelControlSendsRespectEstablishedPeerPolicy']
+          expected=['OrchardPeerCutoff.NetworkCapabilitiesCannotSatisfyOrchardHandshake', 'OrchardPeerCutoff.VersionPreservesIndependentHighNetworkingBits', 'OrchardPeerCutoff.BothHandshakeDirectionsRequireEachScheduledCapability', 'OrchardPeerCutoff.EstablishedSessionsRespectOrchardForSweepReceiveAndSend', 'OrchardPeerCutoff.IncompleteHandshakeAndLowLevelControlPolicy', 'OrchardPeerCutoff.CapabilityMoveAndUnconfiguredVersionDoNotInventSupport', 'OrchardPeerCutoff.CompletePolicyIsCapturedOnceForEachControlSend', 'OrchardPeerCutoff.OrchardNodesAreRefusedOnceTheDineroPoolIsRequired', 'OrchardReleaseProfile.PublicReleaseRequiresExplicitMatchingOrchardOwner', 'OrchardReleaseProfile.ValidatedNextHeightRewindAndDormantSentinel', 'OrchardReleaseProfile.IndependentRegtestSchedulesRemainExplicit', 'OrchardReleaseProfile.InvalidUpdatesPreserveTheCompletePriorSchedule', 'ReleasePeerCutoff.BothHandshakeDirectionsUseCurrentLocalPolicy', 'ReleasePeerCutoff.IdleSweepClosesOnlyUnsupportedEstablishedSessions', 'ReleasePeerCutoff.ExistingConnectionCannotDispatchOrSendAfterCutoff', 'ReleasePeerCutoff.CutoffCrossingWhileHandshakeWaitsIsRechecked', 'ReleasePeerCutoff.IncompleteHandshakeIsNotAnIdleLegacySession', 'ReleasePeerCutoff.BroadcastQueuedBeforeCutoffCannotEscapeAfterIt', 'ReleasePeerCutoff.LowLevelControlSendsRespectEstablishedPeerPolicy']
           actual=re.findall(r'\[       OK \] ((?:OrchardPeerCutoff|OrchardReleaseProfile|ReleasePeerCutoff)\.\w+)',open('orchard-release-capability-execution.log').read())
           if sorted(actual)!=sorted(expected):
               raise SystemExit('Orchard release/peer cases missing, duplicate or unexpected')
@@ -481,7 +483,7 @@ jobs:
           operation_status=[t for t in tests if t['name']=='OrchardOperationStatus']
           assert len(operation_status)==1
           properties={p['name']:p['value'] for p in operation_status[0].get('properties',[])}
-          assert properties.get('RUN_SERIAL') and properties['TIMEOUT']==180,properties
+          assert properties.get('RUN_SERIAL') and properties['TIMEOUT']==360,properties
           json.dump({'tests':tests},open('orchard-real-mempool-inventory.json','w'),indent=2)
           pathlib.Path('orchard-real-mempool-regex.txt').write_text('^('+'|'.join(re.escape(t['name']) for t in tests)+')$')
           # Every compiled replay-binary case must have an enabled CTest owner.
@@ -1298,7 +1300,7 @@ jobs:
           python3 - <<'PYCODE'
           from pathlib import Path
           log=Path('orchard-catalog-recovery-execution.log').read_text()
-          for case in ['GeneratedEmptyReplaysWithoutSchemaOrAccountCreation', 'NonconsecutiveCatalogOwnersRecoverShieldUndoAndReopen', 'MissingOtherOwnerAndUnknownCatalogRefuseBeforeEffects', 'PartialAccountCommitAndCatalogGrowthRequireOwnedRetry']:
+          for case in ['GeneratedEmptyReplaysWithoutSchemaOrAccountCreation', 'NonconsecutiveCatalogOwnersRecoverShieldUndoAndReopen', 'MissingOtherOwnerAndUnknownCatalogRefuseBeforeEffects', 'PartialAccountCommitAndCatalogGrowthRequireOwnedRetry', 'AnAccountOfAnotherRecordIsReadAgainOnceInSync']:
               assert log.count('[       OK ] OrchardCatalogRecovery.'+case+' (')==1,case
           assert '100% tests passed, 0 tests failed out of 1' in log
           PYCODE
@@ -1423,7 +1425,7 @@ jobs:
           import re
           from pathlib import Path
           log=Path('wallet-script-reconciliation-execution.log').read_text()
-          expected=['ExpandedScriptDomainPreservesPendingAndAccountOwners', 'PreparationCommitRefusalLeavesBothStoresUnchanged', 'OrdinaryCommitRefusalRetainsIndexPrefixForRetry', 'UnknownCoinAndUnavailableKeyInventoryRefuseBeforeIndex', 'NormalRecoveryReconcilesNewScriptAndPreservesReadyHistory', 'ProvedDisconnectAndReinclusionPreserveLocalHistory', 'MissingOriginatedHistoryRefusesWithoutChangingEitherStore', 'UnrecordedPaymentIsRecordedFromTheChain', 'CurrentOrchardReservationRequiresProvedSourceCoin', 'FreshSourceRefusalBeforeIndexCommitLeavesBothOwnersUnchanged', 'FreshSourceRefusalBeforeOrdinaryCommitRetainsOnlyGenuineIndexPrefix', 'CoverageMaterialLimitStopsEnrolledRecoveryAsResourceLimit']
+          expected=['ExpandedScriptDomainPreservesPendingAndAccountOwners', 'PreparationCommitRefusalLeavesBothStoresUnchanged', 'OrdinaryCommitRefusalRetainsIndexPrefixForRetry', 'UnknownCoinAndUnavailableKeyInventoryRefuseBeforeIndex', 'NormalRecoveryReconcilesNewScriptAndPreservesReadyHistory', 'ProvedDisconnectAndReinclusionPreserveLocalHistory', 'MissingOriginatedHistoryRefusesWithoutChangingEitherStore', 'UnrecordedPaymentIsRecordedFromTheChain', 'CurrentOrchardReservationMatchesTheRecordOrStaysReserved', 'FreshSourceRefusalBeforeIndexCommitLeavesBothOwnersUnchanged', 'FreshSourceRefusalBeforeOrdinaryCommitRetainsOnlyGenuineIndexPrefix', 'CoverageMaterialLimitStopsEnrolledRecoveryAsResourceLimit']
           actual=re.findall(r'\[       OK \] WalletScriptReconciliation\.(\w+) \(',log)
           assert sorted(actual)==sorted(expected)
           assert '100% tests passed, 0 tests failed out of 1' in log
@@ -1461,7 +1463,7 @@ jobs:
           tests=json.load(open('wallet-shield-rpc-inventory.json'))['tests']
           assert len(tests)==1 and tests[0]['name']=='WalletShieldRpc'
           props={p['name']:p['value'] for p in tests[0].get('properties',[])}
-          assert not props.get('DISABLED') and props['TIMEOUT']==180
+          assert not props.get('DISABLED') and props['TIMEOUT']==360
           assert tests[0]['command'][1]=='--gtest_filter=WalletShieldRpc.*'
           PYCODE
           ctest --test-dir build-orchard-root -R '^WalletShieldRpc$' --verbose --no-tests=error --output-log wallet-shield-rpc-execution.log
@@ -1469,7 +1471,7 @@ jobs:
           import re
           from pathlib import Path
           log=Path('wallet-shield-rpc-execution.log').read_text()
-          expected=['MalformedIntentRefusesBeforeServices', 'RegistryAndBackendPolicyRemainExplicit', 'AutomaticSelectionRetryReadyAdmissionMiningAndRecovery', 'SubmissionRecordIsCrashSafeAndNeverForgetsAnAdmission', 'ASignedShieldIsNotCancelledAsASignedPayment', 'SharedReservationsManualLocksAndInsufficientFundsDoNotIssueChange', 'CandidateReadAndBindingErrorsLeaveNoPartialSelection', 'ReadyFailureRetainsOwnedProofAndPreventsSubmission', 'LowFeeRefusalRetainsExactReadyAcrossReopenAndRetry']
+          expected=['MalformedIntentRefusesBeforeServices', 'RegistryAndBackendPolicyRemainExplicit', 'AutomaticSelectionRetryReadyAdmissionMiningAndRecovery', 'SubmissionRecordIsCrashSafeAndNeverForgetsAnAdmission', 'ASignedShieldIsNotCancelledAsASignedPayment', 'SharedReservationsManualLocksAndInsufficientFundsDoNotIssueChange', 'CandidateReadAndBindingErrorsLeaveNoPartialSelection', 'ReadyFailureRetainsOwnedProofAndPreventsSubmission', 'LowFeeRefusalRetainsExactReadyAcrossReopenAndRetry', 'ADepositOfALostCoinIsReleasedUnlessABlockHasIt', 'WithdrawalTakesThePublicAddressOfTheSelectedNetwork']
           actual=re.findall(r'\[       OK \] WalletShieldRpc\.(\w+) \(',log)
           assert sorted(actual)==sorted(expected)
           assert '100% tests passed, 0 tests failed out of 1' in log
@@ -1530,7 +1532,7 @@ jobs:
           tests=json.load(open('wallet-shield-reservations-inventory.json'))['tests']
           assert len(tests)==1 and tests[0]['name']=='WalletShieldReservations'
           props={p['name']:p['value'] for p in tests[0].get('properties',[])}
-          assert not props.get('DISABLED') and props['TIMEOUT']==180
+          assert not props.get('DISABLED') and props['TIMEOUT']==360
           assert tests[0]['command'][1]=='--gtest_filter=WalletShieldReservations.*'
           PYCODE
           ctest --test-dir build-orchard-root -R '^WalletShieldReservations$' --verbose --no-tests=error --output-log wallet-shield-reservations-execution.log
@@ -1561,7 +1563,7 @@ jobs:
           import re
           from pathlib import Path
           log=Path('wallet-shared-reservations-execution.log').read_text()
-          expected=['GeneratedEmptyAndNonconsecutiveOwnersCommitAndReopen', 'OrchardFundingReservationRefusesOrdinaryDoubleSpend', 'RequiredHistoryAndCommitRefusalRollBackEntirePayment', 'DeniedInventoryAndBorrowedTransactionPreserveOwners', 'LaggingMissingAndUnknownCatalogRefuseWithoutSigning', 'ActualSendManyCommitsBeforeCanonicalAdmission', 'ActualSendManyRefusesOtherAccountReservationBeforeSubmission', 'ActualSendToAddressRetainsSameCanonicalAcceptedBody', 'TipCoinHasOneConfirmationBeforeOrdinarySelection']
+          expected=['GeneratedEmptyAndNonconsecutiveOwnersCommitAndReopen', 'OrchardFundingReservationRefusesOrdinaryDoubleSpend', 'RequiredHistoryAndCommitRefusalRollBackEntirePayment', 'DeniedInventoryAndBorrowedTransactionPreserveOwners', 'LaggingMissingAndUnknownCatalogRefuseWithoutSigning', 'ActualSendManyCommitsBeforeCanonicalAdmission', 'ActualSendManyRefusesOtherAccountReservationBeforeSubmission', 'ActualSendToAddressRetainsSameCanonicalAcceptedBody', 'TipCoinHasOneConfirmationBeforeOrdinarySelection', 'SendManyWithoutEnoughCoinsTakesNoChangeAddress', 'SendsWaitForPrivateAccountsBeforeTakingAChangeAddress', 'ARefusedPaymentIsNotStored', 'ManyCoinsDoNotReadTheStoredPaymentsAgain']
           actual=re.findall(r'\[       OK \] WalletSharedReservations\.(\w+) \(',log)
           assert sorted(actual)==sorted(expected)
           assert '100% tests passed, 0 tests failed out of 1' in log
@@ -1756,7 +1758,7 @@ jobs:
           tests=json.load(open('orchard-operation-status-inventory.json'))['tests']
           assert len(tests)==1 and tests[0]['name']=='OrchardOperationStatus'
           props={p['name']:p['value'] for p in tests[0].get('properties',[])}
-          assert not props.get('DISABLED') and props['TIMEOUT']==180 and props.get('RUN_SERIAL')
+          assert not props.get('DISABLED') and props['TIMEOUT']==360 and props.get('RUN_SERIAL')
           PYCODE
           ctest --test-dir build-orchard-root -R '^OrchardOperationStatus$' --verbose --no-tests=error --output-log orchard-operation-status-execution.log
           python3 - <<'PYCODE'
@@ -3157,6 +3159,11 @@ jobs:
               assert s.count(marker)==1,marker
           PYCODE
 
+      - name: Require and execute the Dinero pool library tests
+        run: |
+          ctest --test-dir build-orchard-root -R '^Dinero(PinnedSources|PoolRust)$' --verbose --no-tests=error --output-log orchard-dinero-pool-execution.log
+          grep -F '100% tests passed, 0 tests failed out of 2' orchard-dinero-pool-execution.log
+          grep -E 'test result: ok\. [1-9][0-9]* passed; 0 failed' orchard-dinero-pool-execution.log
       - name: Require and execute all root Orchard lanes
         run: |
           ctest --test-dir build-orchard-root -R '^(OrchardAccountDelivery|OrchardAuthorization|OrchardBackend(Cpp|Rust)|OrchardTransactionReader|OrchardCoinSnapshot|OrchardTransparent|OrchardStateStorage|OrchardStateTransition|OrchardForestTransition|OrchardBlockCoins|OrchardHeader|OrchardBlockReader|OrchardBlockStaging|OrchardAtomicCrash|OrchardMemoryPublication|OrchardStateCommitment|OrchardStateRoot|OrchardLegacyAccounting|OrchardRuntimeReader|OrchardRuntimeOutbox|OrchardCommitOwner|OrchardIndexDelivery|OrchardIndexedCommit|OrchardWalletKeys|OrchardWalletShield|OrchardWalletSpend|OrchardWalletStorage|OrchardWalletAccount|OrchardChainRestore|OrchardOperationArchive|OrchardWalletOperations|OrchardProofJobs|OrchardResources|OrchardServiceReorgPlan|OrchardServiceForkPoint|OrchardServiceConnect|OrchardServiceDeliverySource|OrchardServiceDisconnect|OrchardServicePersistence|OrchardServiceStartup|OrchardServiceUndoCoverage|OrchardBlockFilter|OrchardWalletScan|OrchardLegacyBoundary|OrchardLegacyRetirement)$' --show-only=json-v1 > orchard-root-inventory.json

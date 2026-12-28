@@ -116,7 +116,8 @@ struct OrchardUndoCoverageStep {
 [[nodiscard]] PreparedOrchardState StageOrchardBlockUnderChainstateLock(
     ChainDB&, const ChainWriteToken&, const OrchardBlockContext&,
     const OrchardBlockCandidate&, bool require_witness_commitment,
-    std::span<const VerifiedOrchardAuthorizations>, rocksdb::WriteBatch&);
+    std::span<const VerifiedOrchardAuthorizations>, rocksdb::WriteBatch&,
+    ShieldedFormatRule = ShieldedFormatRule::Block);
 
 struct StagedOrchardBlock {
     PreparedOrchardBlockCoins coins;
@@ -193,7 +194,8 @@ struct StagedOrchardCompactChainstate {
     bool require_witness_commitment, bool checkpoint, rocksdb::WriteBatch&,
     const std::optional<storage::LegacyRetirementRecord>& authenticated_boundary = std::nullopt,
     const ValidatedOrchardBlock* detached = nullptr,
-    const storage::catalog::State* authenticated_parent_catalog = nullptr);
+    const storage::catalog::State* authenticated_parent_catalog = nullptr,
+    ShieldedFormatRule = ShieldedFormatRule::Block);  // Recorded only for a replay of this node's own history.
 
 struct StagedOrchardCompactDisconnect {
     PreparedOrchardBlockCoins forward_coins;

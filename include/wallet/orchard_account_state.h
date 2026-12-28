@@ -47,6 +47,9 @@ public:
       const storage::OrchardStoredState &checkpoint);
   [[nodiscard]] std::pair<OrchardAccountState, orchard::WalletReceiver>
       IssueReceiver(orchard::WalletScope) const;
+  // The number that the next receiver of this scope gets. A Dinero address with
+  // the same number belongs to the same account.
+  [[nodiscard]] uint32_t NextReceiverIndex(orchard::WalletScope) const;
   // The first receiver was issued when the account was created. Reconstruct
   // it from authenticated account state without issuing another address.
   [[nodiscard]] std::optional<orchard::WalletReceiver> FirstIssuedExternalReceiver() const;
@@ -67,6 +70,11 @@ public:
   [[nodiscard]] OrchardAccountState CancelReserved(const orchard::Hash &) const;
   // A signed spend the chain has not observed. See the queue's method.
   [[nodiscard]] OrchardAccountState CancelUnsentSpend(const orchard::Hash &) const;
+  // A deposit the chain has not observed. See the queue's method.
+  [[nodiscard]] OrchardAccountState ReleaseLostDeposit(const orchard::Hash &) const;
+  // An operation that lost a coin or a note to another transaction this many
+  // blocks ago is dropped with the next block. The rest it holds is free then.
+  static constexpr uint32_t kLostDepth = 100;
   const OrchardWalletScanState &Scan() const noexcept;
   const OrchardOperationQueue &Operations() const noexcept;
   // Derived selected-chain observations, not permission to delete signed
@@ -90,6 +98,11 @@ public:
                    const orchard::FullViewingKeyBytes &, uint32_t activation,
                    const uint256 &authenticated_activation_parent);
 
+  // The first block after the fork, up to the last height, that took this
+  // operation or a rival of it.
+  [[nodiscard]] std::optional<OperationObservation> FindOnBranch(
+      const OrchardOperationQueue::Entry&,uint32_t fork_height,uint32_t last_height,const OrchardWalletRestoreLookups&,
+      const std::function<StatusOr<uint256>(uint32_t)>& selected_hash) const;
 private:
   friend class OrchardOperationArchive;
   friend class OrchardAccountDelivery;
@@ -110,6 +123,8 @@ private:
   static std::pair<uint32_t,uint256> ReadScanLocator(const orchard::WalletStateBytes&,
       orchard::SigningDomain,const orchard::FullViewingKeyBytes&,uint32_t);
   [[nodiscard]] OrchardAccountState WithParentSnapshotRevision(uint64_t) const;
+  // The same state at a later place of the record that has the same tip.
+  [[nodiscard]] OrchardAccountState WithDelivery(DeliveryCheckpoint) const;
   void CheckDelivery(const RuntimeOutboxEvent &, const OrchardBlockCandidate &,
                      bool connecting) const;
   [[nodiscard]] OrchardAccountState

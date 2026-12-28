@@ -1,4 +1,5 @@
 #include "consensus/orchard_profile.h"
+#include "consensus/dinero_shielded_release.h"
 #include "consensus/release_profile.h"
 // Canonical ChainParams implementation
 // This is the ONLY file that defines g_chainParams and implements Params()
@@ -200,11 +201,12 @@ static ChainParams g_mainnet = {
     //
     // ENFORCEMENT: See src/daemon/block_acceptor.cpp:1048-1061
     // ───────────────────────────────────────────────────────────────────────────
-    // 4d-1: set to the cumulative chainwork at height 13000 (== assumeValidHeight),
-    // well behind the live tip (h~32600+), so the real chain far exceeds it while
-    // an adversarial low-work chain cannot reach it. Gated on the best HEADER
+    // Set to the cumulative chainwork at height 210111, block
+    // 0000001509aec43c7d13a2db60c9089fac31c2f3ce34c3e944083068b89691da (the base
+    // of the published snapshot), well behind the live tip. Gated on the best HEADER
     // chain's total work (header-sync download/activation trigger), NOT per-block,
-    // so the real chain's early sub-threshold blocks still connect. Also satisfies
+    // so the real chain's early sub-threshold blocks still connect. A snapshot is
+    // loaded only once that chain reaches it. Also satisfies
     // the AssumeValid safety precondition (assumeValidHeight=13000).
     //
     // FORMAT: bare 64-char hex, NO "0x" prefix. CompareChainwork() requires exactly
@@ -212,7 +214,7 @@ static ChainParams g_mainnet = {
     // "0x"-prefixed value is 66 chars and makes CompareChainwork return 0 (invalid),
     // silently disabling the gate. (This was the prior latent bug — the value was
     // both zero AND 0x-prefixed.)
-    .nMinimumChainWork = "000000000000000000000000000000000000000000000000000001198ed06efa",  // chainwork@13000 (bare 64-hex)
+    .nMinimumChainWork = "0000000000000000000000000000000000000000000000000001c687584dfd0e",  // chainwork@210111 (bare 64-hex)
 
     // ───────────────────────────────────────────────────────────────────────────
     // F.10.9: AssumeValid Optimization (IBD Performance)
@@ -481,7 +483,11 @@ static ChainParams g_regtest = {
     // PROVISIONAL test value — small enough for integration tests to mine past.
     .state_commitment_burial_depth = 8,
 
-    .genesis = CreateRegtestGenesis()
+    .genesis = CreateRegtestGenesis(),
+#ifdef DINERO_SHIELDED_REGTEST_FORK
+    .orchard_activation_height = 102,
+    .orchard_branch_id = 1,
+#endif
 };
 
 // ============================================================================
@@ -497,7 +503,7 @@ static ChainParams g_regtest = {
 // Compute a deterministic hash of critical consensus parameters
 // ============================================================================
 
-std::string ConsensusChecksum(const ChainParams& params) {
+static std::string Checksum(const ChainParams& params, bool with_dinero_pool) {
     std::ostringstream ss;
     // Field names and separators prevent ambiguous concatenation. This checksum
     // is an operator drift detector, so newly-authoritative activation heights
@@ -564,6 +570,11 @@ std::string ConsensusChecksum(const ChainParams& params) {
     // Orchard's signing domain is consensus-authoritative at a scheduled
     // boundary. Include both values in fleet drift detection while retaining
     // the exact historical checksum of dormant profiles.
+    if (const auto network = consensus::ShieldedNetworkCode(params);
+        with_dinero_pool && consensus::DineroShieldedHeight(network) != consensus::kDineroUnscheduled)
+        ss << "dinero_shielded_private_height=" << consensus::DineroShieldedHeight(network) << '\n'
+           << "dinero_shielded_withdrawal_height=" << consensus::DineroWithdrawalHeight(network) << '\n'
+           << "dinero_shielded_private_upgrade=" << consensus::kDineroShieldedUpgrade << '\n';
     if (params.orchard_activation_height != UINT32_MAX) {
         ss << "orchard_profile=v1\n"
            << "orchard_activation_height=" << params.orchard_activation_height << '\n'
@@ -597,6 +608,9 @@ std::string ConsensusChecksum(const ChainParams& params) {
     }
     return hexStream.str();
 }
+
+std::string ConsensusChecksum(const ChainParams& params) { return Checksum(params, true); }
+std::string consensus::StoredDataChecksum(const ChainParams& params) { return Checksum(params, false); }
 
 // ============================================================================
 // ACTIVE CHAIN STATE

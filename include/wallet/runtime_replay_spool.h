@@ -147,7 +147,7 @@ public:
               after[0]==space&&after.size()<=MaximumKeyBytes);
         Query stmt(db_.get(),batch_statement_,
             "SELECT k,v,tag FROM records WHERE k>?1 AND k<?2 ORDER BY k LIMIT 256",cache_statements_,statements_prepared_);
-        stmt.Blob(1,after);const Bytes upper{uint8_t(space+1)};stmt.Blob(2,upper);
+        stmt.Blob(1,after);const Bytes upper{uint8_t(space+1)};stmt.Blob(2,upper);++pages_read_;
         std::vector<std::pair<Bytes,Bytes>> rows;rows.reserve(256);size_t bytes=0;
         for(;;) {
             const int rc=sqlite3_step(stmt.get());if(rc==SQLITE_DONE)break;
@@ -174,6 +174,8 @@ public:
     // SQL statements this spool has prepared so far. A cached spool prepares
     // each of its three statements once; an uncached one prepares per call.
     uint64_t StatementsPrepared() const {std::lock_guard guard(mutex_);return statements_prepared_;}
+    // Ordered scans: work that grows with what the spool holds.
+    uint64_t PagesRead() const {std::lock_guard guard(mutex_);return pages_read_;}
     struct Usage {int pager_bytes=0,schema_bytes=0,statement_bytes=0;};
     Usage UsageNow() const {
         std::lock_guard guard(mutex_);Usage result;int high=0;
@@ -276,7 +278,7 @@ private:
         std::unique_ptr<Statement> owned_;Statement* statement_=nullptr;
     };
     mutable std::unique_ptr<Statement> insert_statement_,read_statement_,next_statement_,batch_statement_;
-    mutable uint64_t statements_prepared_=0;
+    mutable uint64_t statements_prepared_=0;mutable uint64_t pages_read_=0;
     void Exec(const char* sql){Check(sqlite3_exec(db_.get(),sql,nullptr,nullptr,nullptr)==SQLITE_OK);}
 };
 } // namespace dinero::wallet::detail

@@ -4438,6 +4438,14 @@ Enter destination address:</source>
         <source>Refresh Wallet</source>
         <translation>والٹ تازہ کریں</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>ممکن ہے کہ اس بیلنس میں کچھ عوامی کوائن شامل نہ ہوں۔</translation>
+    </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>ایک ادائیگی میں آپ کے کوائن کا صرف ایک حصہ آ سکتا ہے۔ باقی دوسری ادائیگی سے بھیجیں۔</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7298,6 +7306,130 @@ Please try again.</source>
         <source>wait for the current payment to finish</source>
         <translation>موجودہ ادائیگی مکمل ہونے کا انتظار کریں</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>نجی بیلنس</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>میرے نجی سکے اپ ڈیٹ کریں</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>تبدیلی سے پہلے کے سکے منتقل کرتا ہے تاکہ آپ انہیں خرچ کر سکیں۔ وہ آپ کے اور نجی ہی رہتے ہیں۔</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>اس میں سے %1 DIN کو خرچ کرنے سے پہلے ایک بار اپ ڈیٹ کرنا ضروری ہے۔ سکے آپ کے اور نجی ہی رہتے ہیں۔</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>اس میں سے %1 DIN اپ ڈیٹ ہو رہے ہیں۔ آپ انہیں اگلے بلاک کے بعد خرچ کر سکتے ہیں۔</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>یہ والیٹ طے کرتا ہے۔ کچھ بھی بھیجنے سے پہلے آپ اسے دیکھ لیں گے۔</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>اپنے نجی سکے اپ ڈیٹ ہونے کا انتظار کریں</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>وصول کنندہ سے نیا نجی پتہ (%1…) مانگیں، کیونکہ یہ پتہ تبدیلی سے پہلے کا ہے</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>تبدیلی کا انتظار کریں، کیونکہ یہ نیا نجی پتہ اسی وقت سے کام کرے گا</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>نجی پتہ درج کریں (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>چند بلاک انتظار کریں، کیونکہ نجی بیلنس سے عوامی ادائیگیاں ابھی شروع نہیں ہوئیں</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>نوڈ کا جواب سمجھ نہیں آیا۔ کچھ نہیں بھیجا گیا۔</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>ابھی آپ ایک ادائیگی میں زیادہ سے زیادہ %1 DIN بھیج سکتے ہیں۔</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>اس اکاؤنٹ میں ابھی خرچ کرنے کے لیے کچھ نہیں ہے۔</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>باقی استعمال کرنے کے لیے اپنے نجی سکے اپ ڈیٹ کریں۔</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>اگلے بلاک کے بعد مزید خرچ کیا جا سکتا ہے۔</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>جاری رکھنے کے لیے والیٹ ان لاک کریں اور بٹن دوبارہ دبائیں۔</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>نوڈ کا جواب سمجھ نہیں آیا۔</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>آپ کے نجی سکے اپ ڈیٹ ہو گئے ہیں۔ آپ انہیں اگلے بلاک کے بعد خرچ کر سکتے ہیں۔</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>اپ ڈیٹ کرنے کے لیے کچھ نہیں ہے۔</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>%1 DIN کے نجی سکے اپ ڈیٹ کریں؟</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>وہ اسی والیٹ میں اور نجی ہی رہتے ہیں۔ آپ کے پاس %1 DIN رہیں گے اور آپ %2 DIN نیٹ ورک فیس دیں گے۔ اس میں ایک منٹ لگ سکتا ہے۔</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>اپ ڈیٹ کریں</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>آپ کے نجی سکے اپ ڈیٹ ہو رہے ہیں — مرحلہ %1 از %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>آپ کے نجی سکے اپ ڈیٹ ہو رہے ہیں…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>نہیں بھیجا گیا</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Dinero کا اپنا محفوظ پول، جو Orchard اور Halo 2 کی اوپن سورس ٹیکنالوجی پر بنایا گیا ہے۔</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>نجی سکے بلاک %1 پر اپ گریڈ ہوں گے (%2 بلاک بعد، %3)۔ ابھی کچھ کرنے کی ضرورت نہیں۔ اس بلاک کے بعد ایک بار ’میرے نجی سکے اپ ڈیٹ کریں‘ دبائیں اور اپنا نیا نجی پتہ دیں۔ اس سے عین پہلے بھیجی گئی نجی ادائیگی شاید مکمل نہ ہو۔ ایسی صورت میں سکے آپ کے ہی رہتے ہیں۔</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>تبدیلی سے رہ گئی — نہیں بھیجی گئی</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>میعاد ختم — کچھ نہیں بھیجا گیا</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>اس میں سے ⁦%1 DIN⁩ استعمال نہیں ہو سکتے: یہ کوائن اتنے چھوٹے ہیں کہ نیٹ ورک فیس ان سے زیادہ ہوگی۔</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7506,6 +7638,42 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>اس نام کا والیٹ پہلے سے موجود ہے۔ کچھ نہیں بدلا۔ بحال شدہ والیٹ کے لیے نیا نام منتخب کریں۔</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>پوری چین پڑھیں</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero ایک نیا ڈیٹا فولڈر تیار کر سکتا ہے جو پوری چین پڑھتا ہے، اور ابھی دوبارہ شروع ہو سکتا ہے۔</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>پھر یہ پہلے بلاک سے ہر بلاک پڑھتا ہے۔ اس میں کئی گھنٹے لگتے ہیں اور تقریباً ⁦32 GB⁩ خالی جگہ درکار ہوتی ہے۔ جو فولڈر آپ ابھی استعمال کر رہے ہیں وہ ویسا ہی رہتا ہے۔
+
+اپنے بحالی کے الفاظ پاس رکھیں: Dinero انہیں محفوظ نہیں کرتا۔ دوبارہ شروع ہونے کے فوراً بعد انہیں پھر سے بحال کریں۔ بلاک پڑھے جانے کے ساتھ آپ کے کوائن ظاہر ہوتے ہیں۔</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>تیار کریں اور دوبارہ شروع کریں</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>ابھی نہیں</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>اس ڈسک پر کافی خالی جگہ نہیں ہے: تقریباً ⁦32 GB⁩ درکار ہے۔ کچھ بھی تبدیل نہیں کیا گیا۔</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero نیا ڈیٹا فولڈر تیار نہیں کر سکا۔ کچھ بھی تبدیل نہیں کیا گیا۔
+
+کوڈ: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7678,6 +7846,10 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ بحالی میں سب کچھ واپس نہیں آیا%1۔ والیٹ لاک ہو تو ان لاک کریں، پھر ’والیٹ دوبارہ اسکین کریں‘ پر کلک کریں۔</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>کچھ بھی تبدیل نہیں کیا گیا، اور آپ کے کوائن محفوظ ہیں۔ یہ Dinero ایک اسنیپ شاٹ سے تیار کیا گیا تھا تاکہ جلدی شروع ہو سکے۔ اس کے پاس وہ پرانے بلاک نہیں ہیں جو بتاتے ہیں کہ کون سے کوائن آپ کے بحالی کے الفاظ کے ہیں۔ الفاظ کو ایسے ڈیٹا فولڈر میں بحال کرنا ہوگا جو پہلے بلاک سے پوری چین پڑھتا ہے۔ اس میں کئی گھنٹے لگتے ہیں اور تقریباً ⁦32 GB⁩ خالی جگہ درکار ہوتی ہے۔</translation>
     </message>
 </context>
 <context>

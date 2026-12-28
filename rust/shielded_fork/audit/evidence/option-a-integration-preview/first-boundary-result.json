@@ -1,0 +1,40 @@
+{
+  "network": "regtest",
+  "requested_rounds": 3,
+  "rounds": [
+    {
+      "round": 1,
+      "parent_height": 101,
+      "parent": "701ed3f716b0901af8475d0ee0713ac9ab33796ea4d5273fd2ba96c57aba258a",
+      "parallel_jobs": 8,
+      "accepted_height": 102,
+      "accepted_block": "7aa99e364a2d99f3b6cc163e983b4627c7e143274a82f2b2d95b9333251a047d",
+      "unavailable_errors": 0,
+      "accepted_log_entries": 1,
+      "daemon_log": "boundary-1.log.gz"
+    },
+    {
+      "round": 2,
+      "parent_height": 101,
+      "parent": "5198032ce66cacd0bc692f32c951536b6bda9124e8b1ffda9b52d5642785b2ca",
+      "parallel_jobs": 8,
+      "accepted_height": 102,
+      "accepted_block": "3cbf1da57240e871c3549ba94edc4ecc1fdf556c1045b2662e82804fcaeca934",
+      "unavailable_errors": 0,
+      "accepted_log_entries": 1,
+      "daemon_log": "boundary-2.log.gz"
+    },
+    {
+      "round": 3,
+      "parent_height": 101,
+      "parent": "007bad850304ae8291a7366ba24dcc1d21d10cd93201970f3edeb83a8e1c2516",
+      "parallel_jobs": 8,
+      "accepted_height": 102,
+      "accepted_block": "744b9aeb5ebda006acfcc4338559afe115ea6906fe67fe9fb26340420b937b3c",
+      "unavailable_errors": 0,
+      "accepted_log_entries": 1,
+      "daemon_log": "boundary-3.log.gz"
+    }
+  ],
+  "failures": []
+}

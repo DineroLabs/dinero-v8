@@ -4438,6 +4438,14 @@ Add meg a célcímet:</translation>
         <source>Refresh Wallet</source>
         <translation>Tárca frissítése</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Ebből az egyenlegből hiányozhatnak nyilvános érmék.</translation>
+    </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Egy fizetésbe az érméidnek csak egy része fér bele. A többit küldd el egy másik fizetéssel.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7298,6 +7306,130 @@ Próbáld újra.</translation>
         <source>wait for the current payment to finish</source>
         <translation>várd meg az aktuális fizetés befejezését</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Privát egyenleg</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Privát érméim frissítése</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Átmozgatja a váltás előtti érméket, hogy elkölthesd őket. A tieid maradnak, és privátok maradnak.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>Ebből %1 DIN egyszeri frissítést igényel, mielőtt elköltheted. Az érmék a tieid maradnak, és privátok maradnak.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>Ebből %1 DIN frissítése folyamatban van. A következő blokk után költheted el.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>A tárca állapítja meg. Látni fogod, mielőtt bármit elküldenél.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>várd meg, amíg a privát érméid frissülnek</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>kérj a címzettől új privát címet (%1…), mert ez még a váltás előtti</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>várd meg a váltást, mert ez az új privát cím csak onnantól működik</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>adj meg privát címet (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>várj néhány blokkot, mert a privát egyenlegből még nem indítható nyilvános fizetés</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>A csomópont válasza nem értelmezhető. Semmi sem lett elküldve.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Most legfeljebb %1 DIN küldhető egy fizetésben.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Ezen a fiókon most nincs elkölthető összeg.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>A maradék használatához frissítsd a privát érméidet.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>A következő blokk után többet költhetsz.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Oldd fel a tárcát, és a folytatáshoz nyomd meg újra a gombot.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>A csomópont válasza nem értelmezhető.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>A privát érméid frissültek. A következő blokk után költheted el őket.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Nincs mit frissíteni.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Frissíted a privát érméidet (%1 DIN)?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Ebben a tárcában maradnak, és privátok maradnak. %1 DIN marad nálad, a hálózati díj %2 DIN. Ez eltarthat egy percig.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Frissítés</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Privát érmék frissítése — %1. lépés, összesen %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Privát érmék frissítése…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Nem lett elküldve</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>A Dinero saját védett készlete, amely az Orchard és a Halo 2 nyílt forráskódú technológiájára épül.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>A privát érmék a(z) %1. blokknál új változatra váltanak (%2 blokk múlva, %3). Most nincs teendőd. A blokk után nyomd meg egyszer a „Privát érméim frissítése” gombot, és az új privát címedet add meg másoknak. Előfordulhat, hogy egy közvetlenül előtte küldött privát fizetés nem teljesül. Az érmék ilyenkor a tieid maradnak.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Lekéste a váltást — nem lett elküldve</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Lejárt — semmi sem lett elküldve</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>Ebből %1 DIN nem használható: ezek az érmék olyan kicsik, hogy a hálózati díj többe kerülne.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7506,6 +7638,42 @@ Ellenőrizd, hogy érvényes, 12/15/18/21/24 szavas BIP-39 helyreállító kifej
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Már van ilyen nevű tárca. Semmi sem változott. Válassz új nevet a visszaállított tárcának.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>A teljes lánc beolvasása</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>A Dinero létre tud hozni egy új adatmappát, amely a teljes láncot beolvassa, és most újraindul.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Ezután az elsőtől kezdve minden blokkot beolvas. Ez sok órát vesz igénybe, és körülbelül 32 GB szabad helyet igényel. A most használt mappa változatlan marad.
+
+Tartsd kéznél a helyreállító szavaidat: a Dinero nem tárolja őket. Az újraindítás után azonnal állítsd vissza őket újra. Az érméid a blokkok beolvasása közben jelennek meg.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Létrehozás és újraindítás</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Most nem</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Nincs elég szabad hely ezen a lemezen: körülbelül 32 GB szükséges. Semmi sem változott.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>A Dinero nem tudta létrehozni az új adatmappát. Semmi sem változott.
+
+Kód: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7678,6 +7846,10 @@ A Taproot-címeid visszaálltak. A P2MR-összegek helyreállításához nyisd me
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ A visszaállítás nem volt teljes%1. Ha a tárca zárolva van, oldd fel, majd kattints a Tárca újraellenőrzése gombra.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Semmi sem változott, és az érméid biztonságban vannak. Ez a Dinero egy pillanatképből lett beállítva, hogy gyorsan elindulhasson. Nincsenek meg benne azok a régebbi blokkok, amelyek megmutatják, mely érmék tartoznak a helyreállító szavaidhoz. A szavakat olyan adatmappában kell visszaállítani, amely a teljes láncot az első blokktól beolvassa. Ez sok órát vesz igénybe, és körülbelül 32 GB szabad helyet igényel.</translation>
     </message>
 </context>
 <context>

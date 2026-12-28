@@ -4438,6 +4438,14 @@ Introduza o endereço de destino:</translation>
         <source>Refresh Wallet</source>
         <translation>Atualizar carteira</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Podem faltar moedas públicas neste saldo.</translation>
+    </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Um único pagamento só pode incluir parte das suas moedas. Envie o restante noutro pagamento.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7298,6 +7306,130 @@ Tente novamente.</translation>
         <source>wait for the current payment to finish</source>
         <translation>aguarde o término do pagamento atual</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Saldo privado</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Atualizar as minhas moedas privadas</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Move as moedas anteriores à mudança para que as possa gastar. Continuam a ser suas e privadas.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>%1 DIN precisam de uma atualização antes de os poder gastar. As moedas continuam a ser suas e privadas.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>%1 DIN estão a ser atualizados. Poderá gastá-los após o próximo bloco.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>A carteira define a taxa. Pode vê-la antes de qualquer envio.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>aguarde a atualização das suas moedas privadas</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>peça ao destinatário um novo endereço privado (%1…), pois este é anterior à mudança</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>aguarde a mudança, pois este novo endereço privado só funciona a partir dessa altura</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>indique um endereço privado (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>aguarde alguns blocos, pois os pagamentos públicos a partir do saldo privado ainda não estão disponíveis</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Não foi possível compreender a resposta do nó. Nada foi enviado.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>De momento, pode enviar no máximo %1 DIN num pagamento.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>De momento, não há nada para gastar nesta conta.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Atualize as suas moedas privadas para usar o restante.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Poderá gastar mais após o próximo bloco.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Desbloqueie a carteira e prima novamente o botão para continuar.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Não foi possível compreender a resposta do nó.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>As suas moedas privadas estão atualizadas. Poderá gastá-las após o próximo bloco.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Não há nada para atualizar.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Atualizar %1 DIN em moedas privadas?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Ficam nesta carteira e continuam privadas. Fica com %1 DIN e paga uma taxa de rede de %2 DIN. Isto pode demorar um minuto.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Atualizar</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>A atualizar as suas moedas privadas — passo %1 de %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>A atualizar as suas moedas privadas…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Não enviado</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>O pool blindado do próprio Dinero, criado com a tecnologia de código aberto Orchard e Halo 2.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>As moedas privadas serão atualizadas no bloco %1 (dentro de %2 blocos, %3). Agora não precisa de fazer nada. Depois desse bloco, prima “Atualizar as minhas moedas privadas” uma vez e passe a indicar o seu novo endereço privado. Um pagamento privado enviado pouco antes pode não se concretizar. Nesse caso, as moedas continuam a ser suas.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Perdeu a mudança — não enviado</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Expirado — nada foi enviado</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN deste saldo não podem ser usados: estas moedas são tão pequenas que a taxa de rede custaria mais.</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7506,6 +7638,42 @@ Confirme que introduziu uma frase BIP-39 válida com 12/15/18/21/24 palavras.</t
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Já existe uma carteira com esse nome. Nada foi alterado. Escolha outro nome para a carteira restaurada.</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Ler toda a cadeia</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>O Dinero pode preparar uma nova pasta de dados que lê toda a cadeia e reiniciar agora.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Depois lê todos os blocos desde o primeiro. Isso demora muitas horas e precisa de cerca de 32 GB de espaço livre. A pasta que usa agora fica como está.
+
+Tenha as suas palavras de recuperação à mão: o Dinero não as guarda. Restaure-as novamente logo após o reinício. As suas moedas aparecem à medida que os blocos são lidos.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Preparar e reiniciar</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Agora não</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Não há espaço livre suficiente neste disco: são necessários cerca de 32 GB. Nada foi alterado.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>O Dinero não conseguiu preparar a nova pasta de dados. Nada foi alterado.
+
+Código: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7678,6 +7846,10 @@ Os endereços Taproot foram restaurados. Para recuperar fundos P2MR, abra Cartei
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ O restauro não recuperou tudo%1. Se estiver bloqueada, desbloqueie a carteira e clique em Reanalisar a carteira.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Nada foi alterado e as suas moedas estão seguras. Este Dinero foi configurado a partir de um instantâneo para poder arrancar rapidamente. Não tem os blocos mais antigos que mostram que moedas pertencem às suas palavras de recuperação. As palavras têm de ser restauradas numa pasta de dados que lê toda a cadeia desde o primeiro bloco. Isso demora muitas horas e precisa de cerca de 32 GB de espaço livre.</translation>
     </message>
 </context>
 <context>

@@ -7059,6 +7059,14 @@ Ange destinationsadress:</translation>
         <source>Refresh Wallet</source>
         <translation>Uppdatera plånbok</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>Offentliga mynt kan saknas i det här saldot.</translation>
+    </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>En betalning kan bara ta en del av dina mynt. Skicka resten med en annan betalning.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -8289,6 +8297,42 @@ Kontrollera att du har angett en giltig BIP-39-fröfras med 12/15/18/21/24 ord.<
     <message>
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>En plånbok med det namnet finns redan. Inget har ändrats. Välj ett annat namn för den återställda plånboken.</translation>
+    </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Läs hela kedjan</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero kan skapa en ny datamapp som läser hela kedjan och starta om nu.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Därefter läses varje block från det första. Det tar många timmar och kräver ungefär 32 GB ledigt utrymme. Mappen du använder nu förblir som den är.
+
+Ha dina återställningsord till hands: Dinero sparar dem inte. Återställ dem igen direkt efter omstarten. Dina mynt visas allteftersom blocken läses.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Skapa och starta om</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Inte nu</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Det finns inte tillräckligt med ledigt utrymme på den här disken: ungefär 32 GB krävs. Ingenting ändrades.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero kunde inte skapa den nya datamappen. Ingenting ändrades.
+
+Kod: %1</translation>
     </message>
 </context>
 <context>
@@ -12427,6 +12471,130 @@ Kod: %1</translation>
         <source>wait for the current payment to finish</source>
         <translation>vänta tills den pågående betalningen är klar</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Privat saldo</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Uppdatera mina privata mynt</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Flyttar mynten från tiden före bytet så att du kan använda dem. De är fortfarande dina och förblir privata.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>%1 DIN av saldot behöver uppdateras en gång innan du kan använda dem. Mynten är fortfarande dina och förblir privata.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>%1 DIN av saldot uppdateras. Du kan använda dem efter nästa block.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Plånboken bestämmer den. Du ser den innan något skickas.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>vänta tills dina privata mynt har uppdaterats</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>be mottagaren om en ny privat adress (%1…) eftersom den här är från tiden före bytet</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>vänta på bytet eftersom den här nya privata adressen fungerar först därefter</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>ange en privat adress (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>vänta några block eftersom offentliga betalningar från det privata saldot inte är öppna än</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Nodens svar kunde inte tolkas. Inget skickades.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Du kan skicka högst %1 DIN i en betalning just nu.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>Det finns inget att använda på det här kontot just nu.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Uppdatera dina privata mynt för att använda resten.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Du kan använda mer efter nästa block.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Lås upp plånboken och klicka på knappen igen för att fortsätta.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Nodens svar kunde inte tolkas.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Dina privata mynt är uppdaterade. Du kan använda dem efter nästa block.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Det finns inget att uppdatera.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Uppdatera %1 DIN i privata mynt?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>De stannar i den här plånboken och förblir privata. Du behåller %1 DIN och betalar %2 DIN i nätverksavgift. Det kan ta en minut.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Uppdatera</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Uppdaterar dina privata mynt — steg %1 av %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Uppdaterar dina privata mynt…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Inte skickad</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Dineros egen skyddade pool, byggd på öppen källkodsteknik från Orchard och Halo 2.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Privata mynt uppgraderas vid block %1 (om %2 block, %3). Du behöver inte göra något nu. Klicka en gång på ”Uppdatera mina privata mynt” efter det blocket och dela din nya privata adress. En privat betalning som skickas precis innan kanske inte går igenom. Då är mynten fortfarande dina.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Missade bytet — inte skickad</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Utgången — inget skickades</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN av det kan inte användas: de här mynten är så små att nätverksavgiften skulle kosta mer.</translation>
+    </message>
 </context>
 <context>
     <name>SwapWidget</name>
@@ -12520,6 +12688,10 @@ Taproot-adresserna är återställda. För P2MR-medel öppnar du Plånbok, låse
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Allt kunde inte återställas%1. Lås upp plånboken om den är låst och klicka på Skanna om plånboken.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Ingenting ändrades och dina mynt är säkra. Den här Dinero sattes upp från en ögonblicksbild för att kunna starta snabbt. Den saknar de äldre blocken som visar vilka mynt som hör till dina återställningsord. Orden måste återställas i en datamapp som läser hela kedjan från det första blocket. Det tar många timmar och kräver ungefär 32 GB ledigt utrymme.</translation>
     </message>
 </context>
 <context>

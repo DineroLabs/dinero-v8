@@ -34,6 +34,21 @@ TEST(OrchardParentIngress, UnpreparedRecursiveAndStoppedOwnersRefuseBeforePersis
     EXPECT_FALSE(f.Submit(built->WireBytes()).accepted());
     EXPECT_EQ(f.notices->published,1u);
 }
+TEST(OrchardParentIngress, FirstBlockWaitsForBusyBoundaryPreparation) {
+    CanonicalPoolFixture f;const auto built=f.Build();ASSERT_TRUE(built);
+    // Another caller has the sole preparation slot for longer than the
+    // acceptor's whole retry budget. The block must wait, not be dropped.
+    auto held=ShieldedStateStartupTestAccess::LockBoundaryPreparation(*f.f.service);
+    auto work=std::async(std::launch::async,[&]{return f.Submit(built->WireBytes());});
+    const auto status=work.wait_for(std::chrono::seconds(2));
+    const auto published=f.notices->published;
+    held.unlock();
+    const auto result=work.get();
+    EXPECT_EQ(status,std::future_status::timeout);EXPECT_EQ(published,0u);
+    ASSERT_TRUE(result.accepted())<<result.reason;
+    EXPECT_TRUE(result.connected);EXPECT_EQ(result.height,102u);EXPECT_EQ(f.notices->published,1u);
+    EXPECT_TRUE(ShieldedStateStartupTestAccess::AuditBoundary(*f.f.service));
+}
 TEST(OrchardParentIngress, DirectTypedHandlerPreparesAndCommitsExactBody) {
     CanonicalPoolFixture f;const auto built=f.Build();ASSERT_TRUE(built);
     const auto result=f.f.service->TryAcceptOrchardBlockFromRPC(util::hex(built->WireBytes()));

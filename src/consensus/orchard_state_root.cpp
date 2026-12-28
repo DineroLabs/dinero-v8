@@ -37,6 +37,13 @@ std::vector<uint8_t> BuildOrchardStateRootPreimage(const OrchardStateRootContext
     hash(s.anchor);number(s.tree_size,8);number(s.pool_balance,8);
     hash(sets.nullifiers);number(sets.nullifier_count,8);hash(sets.anchors);
     number(sets.anchor_count,8);number(sets.anchor_references,8);
+    if (frontier.IsNative()) {
+        // Authenticate both tree encodings and their leaf counts. The reserve is shared.
+        constexpr std::string_view domain="DIN/shielded/fork-state/v1";
+        b.insert(b.end(),domain.begin(),domain.end());
+        number(s.frontier.size(),4);
+        b.insert(b.end(),s.frontier.begin(),s.frontier.end());
+    }
     return b;
 }
 uint256 ComputeOrchardStateRoot(const OrchardStateRootContext& c,

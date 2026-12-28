@@ -32,6 +32,34 @@ public:
     OrchardSavedPlanRetired() : std::runtime_error(
         "This saved request was made by an older version and can no longer be finished. It has been cancelled; nothing was sent. Make the payment again.") {}
 };
+// A payment that the switch to the Dinero pool does not allow at this height:
+// the old kind of private address stops working when the pool starts, the new
+// kind starts then, and old private coins must be moved before they are spent.
+class OrchardSwitchRefusal final : public std::runtime_error {
+public:
+    enum class Kind { OldAddress, NewAddress, OldCoins };
+    OrchardSwitchRefusal(Kind kind,unsigned network,uint32_t start)
+        : std::runtime_error(Text(kind,network,start)), kind_(kind) {}
+    Kind Reason() const noexcept { return kind_; }
+private:
+    static std::string Text(Kind kind,unsigned network,uint32_t start) {
+        const std::string prefix=network==0?"":network==1?"t":"r";
+        const auto before=prefix+"dinorch1",after=prefix+"dinsh1";
+        if(kind==Kind::OldCoins)return "This request spends old private coins, which have to be updated first (wallet.orchard.migrate). Updated private coins are sent with wallet.orchard.senddinero.";
+        return kind==Kind::OldAddress
+            ?"This is an old private address (it starts with "+before+"). It can no longer receive DIN. Ask for the new private address, which starts with "+after+"."
+            :start==UINT32_MAX?"Private addresses that start with "+after+" are not in use on this network yet. Use the one that starts with "+before+"."
+            :"New private addresses (they start with "+after+") work from block "+std::to_string(start)+". Until then, use the private address that starts with "+before+".";
+    }
+    Kind kind_;
+};
+// The list of payments that still wait for a block, or for blocks on top of
+// theirs, is full. Nothing was reserved.
+class OrchardTooManyPending final : public std::runtime_error {
+public:
+    OrchardTooManyPending() : std::runtime_error(
+        "Too many payments of this account are still waiting to be confirmed. Try again after the next blocks.") {}
+};
 // A request that names an Orchard account this wallet does not have.
 class OrchardAccountNotFound final : public std::runtime_error {
 public:
@@ -210,7 +238,7 @@ public:
     // account restoration against its immutable branch view must then succeed.
     // No metadata-only spendable account or unauthenticated cursor is exposed.
     static Applied ReadForReplay(WalletManager&,uint64_t session,const Profile&,const RuntimeAccountReplay&);
-    struct IssuedReceiver { uint64_t revision; std::string address; };
+    struct IssuedReceiver { uint64_t revision; std::string address; uint32_t index; };
     // Existing authenticated account only. Capture replay material before
     // wallet ownership. The FULL transaction retains the previous envelope
     // and advances just its issuance counter before returning the address.
@@ -253,6 +281,11 @@ public:
     static void RecordSubmissionAttempt(WalletManager&,uint64_t session,const orchard::Hash& operation);
     static void RecordSubmissionOutcome(WalletManager&,uint64_t session,const orchard::Hash& operation,bool may_have_left);
     [[nodiscard]] static bool SubmissionMayHaveLeft(WalletManager&,uint64_t session,const orchard::Hash& operation);
+    // Operations that no block can take any more: from before the switch to the
+    // Dinero pool, or because another transaction took a coin or a note.
+    // They no longer hold coins or notes; this list is all that is left of them.
+    struct ExpiredOperation { orchard::Hash id{}; bool shield=false; std::string txid; };
+    [[nodiscard]] static std::vector<ExpiredOperation> ReadExpired(WalletManager&,uint64_t session,uint32_t account);
 
     // Remove one SIGNED spend whose transaction is known not to have left
     // this node, and release its notes. Refuses with
@@ -269,10 +302,20 @@ public:
     static uint64_t CancelSignedSpendForReplay(WalletManager&,uint64_t session,
         const Profile&,const RuntimeAccountReplay&,const orchard::Hash& operation_id,
         const std::function<bool(const std::vector<uint8_t>& transaction)>& in_mempool);
+    // The waiting deposits (account, operation) that spend a coin of one of
+    // these transactions (IDs as text). None while the wallet is locked.
+    [[nodiscard]] static std::vector<std::pair<uint32_t,orchard::Hash>> ReadDepositsSpending(
+        WalletManager&,uint64_t session,const std::set<std::string>& lost);
+    // Remove one of them, whatever its phase, and release its other coins. The
+    // caller knows that no block can take those transactions any more, so none
+    // can take the deposit, wherever it was sent. It is listed as expired.
+    static uint64_t ReleaseLostDepositForReplay(WalletManager&,uint64_t session,
+        const Profile&,const RuntimeAccountReplay&,const orchard::Hash& operation_id,const std::set<std::string>& lost);
 private:
     static uint64_t CancelOperationForReplay(WalletManager&,uint64_t session,
         const Profile&,const RuntimeAccountReplay&,const orchard::Hash& operation_id,OrchardProofJobs*,
-        const std::function<bool(const std::vector<uint8_t>&)>* signed_in_mempool);
+        const std::function<bool(const std::vector<uint8_t>&)>* signed_in_mempool,
+        const std::set<std::string>* lost=nullptr);
 public:
 
     // Text form of an existing account's full viewing key, for an auditor.
@@ -439,11 +482,19 @@ public:
         const Profile&,const RuntimeAccountReplay&,const orchard::Hash&,
         const consensus::VerifiedOrchardAuthorizations&,OrchardProofJobs&);
 
+    // A confirmed payment that ArchiveFinished took off the list of waiting ones.
+    struct FinishedOperation {
+        orchard::Hash id;
+        OrchardAccountState::OperationObservation observation;
+        bool shield_request,spend_request;
+        std::optional<unsigned> saved_plan_version;
+    };
     struct Enrolled {
         uint32_t number; Applied state;
         // Reached, authenticated archive identities/revisions in head order.
         // Recovery compares these again before effects and final completion.
         std::vector<std::pair<orchard::Hash,uint64_t>> archive_revisions;
+        std::vector<FinishedOperation> finished; // The same records, in the same order.
     };
     // Discover current rows, then authenticate and fully restore every account
     // in one SQLite snapshot under key ownership. Row locators are not an
@@ -522,6 +573,8 @@ public:
     static uint64_t CatalogRecoveryGeneration();
     // Complete catalog captures taken by any path, since start.
     static uint64_t CatalogCaptures() noexcept;
+    // Old states of accounts restored in full by catalog readings, since start.
+    static uint64_t OldStatesRestored() noexcept;
     // Tests: on every reuse, also restore and require an identical catalog.
     static void VerifyCatalogRecoveryReuseForTest(bool);
     // Same complete catalog/current/reached/retained validation inside the
@@ -547,7 +600,8 @@ public:
     // oldest kept parent link to zero (the shape recovery adoption already
     // installs). Its own transaction; call only after every account of a
     // delivery step has committed, never inside a catalog plan. Returns rows
-    // deleted. A later rewind past the window refuses (kRewindBeyondWindow).
+    // deleted. A later rewind past the window scans the account again up to
+    // the end of that rewind.
     // Retained rows share OrchardOwnershipInventory::kMaxRows (65,536) across
     // ALL accounts. kRetainedBudget (75%) is split evenly over the catalog's
     // accounts: each gets share=budget/accounts rows = window + slack, with
@@ -557,8 +611,7 @@ public:
     // New accounts stop at kMaxRetainedAccounts (128) so every wallet created
     // by this release keeps the full documented 256-parent rewind window:
     // 128*(256+64) = 40,960 <= 49,152. Only pre-cap catalogs (129-1,024
-    // accounts) get a smaller window, and a deeper rewind refuses with
-    // kRewindBeyondWindow. Archive identities never retain rows
+    // accounts) get a smaller window. Archive identities never retain rows
     // (OrchardOperationArchive uses non-retaining StageReplace only).
     static constexpr size_t kRetainedWindow=256,kRetainedSlack=64;
     static constexpr size_t kRetainedBudget=49152,kMaxRetainedAccounts=128;
@@ -575,10 +628,30 @@ public:
     }
     static constexpr const char* kRewindBeyondWindow=
         "Orchard rewind is deeper than the retained history window";
+    // Whether every account of the wallet has read the node's record up to this
+    // point. Reads the accounts' stored positions only and restores nothing.
+    static bool AccountsHaveRead(WalletManager&,const Profile&,const uint256& origin,const RuntimeOutboxCursor&);
+    // A wallet file can come to a node whose record of the chain is another one:
+    // the chain was downloaded again, or the file was copied to another folder.
+    // Nothing above can read such an account. RescanOtherRecordAccounts scans it
+    // from the first private block of this record up to its head and stores it
+    // once, at that place: on the way, payments of long ago would hold their
+    // coins again. Signed payments, the archive and issued addresses stay.
+    // Only for a record that ends at the tip of a synced node. A shorter one may
+    // still grow to the account's place.
+    static bool HasOtherRecordAccounts(WalletManager&,uint64_t session,const RuntimeAccountReplay&);
+    static size_t RescanOtherRecordAccounts(WalletManager&,uint64_t session,const RuntimeAccountReplay&);
     // window_for_test!=0 (tests only) prunes every account to that window
     // with no slack, so a test can drive the prune transaction directly.
     static size_t BoundRetainedHistory(WalletManager&,uint64_t session,const RuntimeAccountReplay&,
         size_t window_for_test=0);
+    // Moves payments that are buried deep from the list of waiting ones, which is
+    // small and part of every state of the account, to the encrypted archive. If
+    // such a block is replaced after all, reconciling brings its payments back.
+    // Only for a catalog that is at the head of this view. True if any moved: the
+    // catalog must be read again then. `fence` runs before the commit.
+    static bool ArchiveFinished(WalletManager&,uint64_t session,const RuntimeAccountReplay&,
+        const CatalogEnrolled&,const std::function<void()>& fence={});
     static Applied ReconcileForReplay(WalletManager&,uint64_t session,const Profile&,
         uint64_t expected_revision,const RuntimeAccountReplay&);
     static Applied Connect(WalletManager&, uint64_t session, const Profile&,

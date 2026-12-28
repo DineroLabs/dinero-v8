@@ -1,0 +1,6 @@
+Bridge ready /private/var/folders/3l/gsbkhztx1cxf3ghrft786ttc0000gn/T/dinero-orchard-wallet-cycle-476ssrs3 63132
+Mobile evidence /private/var/folders/3l/gsbkhztx1cxf3ghrft786ttc0000gn/T/dinero-light-wallets-fnjfpg4x
+PASS private migration {'old': [430123, 731789], 'fees': [18252, 18252], 'bytes': [18252, 18252], 'txids': ['501b65d8893a4d57fc80511d6b3e2923c70dd3043f164ca7bf6a5b505a98924b', '7a4ea01e6977a4591a7f9b65c5bdb2ad873e554b27e7fda187a08ef99cc54747']}
+PASS shielded payment {'amounts': [90000, 140000], 'balances': [452685, 654351], 'txids': ['2cd9a1b33eb801e8f600f3997e5adf2d6127419cf8901d614d173164ad25c592', '4af080ec5cdc26ea014e0229a08afa1794e51b4063caee43c70b386fe5423474']}
+PASS transparent withdrawal {'payouts': [60000, 75000], 'fees': [9232, 9232], 'balances': [383453, 570119], 'txids': ['6ccecfc0ccda32b1524e2dbb9bd4b8a0cedd13fce33c331e577609e9e436223e', '59f0fb5631fc493018356720a5b7c31dcc64b4e621bcbf61c5e7fd2323421416']}
+PASS bridge and both light wallets recovered after restart

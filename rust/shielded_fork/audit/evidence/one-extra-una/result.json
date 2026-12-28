@@ -1,0 +1,31 @@
+{
+  "network": "regtest",
+  "parent_height": 119,
+  "parent": "47319eba90ad768717a3fd119e9817014a269faf486ee8ac09d589ce88c91980",
+  "funding_txid": "f291e80eb955eb4ad21e4eb1f6a3baf2f74f4da7ff5388239be5eb167fbeada8",
+  "pow_profile": "c2000d630971feb3fab1bd549a1768ae0718b794ffd1c43044e9a4141cf5892f",
+  "debit_una": 50000,
+  "public_fee_una": 18252,
+  "attempted_credit_una": 31749,
+  "balanced_credit_una": 31748,
+  "excess_una": 1,
+  "rejected_txid": "8541b1e4668eeab06868a42d0d4f411a1ecdb964f00b738e96a05baea1b165b5",
+  "rejected_frame_bytes": 18252,
+  "rejected_frame_sha256": "2d23f324ad5d253e2a9ee0848cbb5821d7c7a9e018c1b6109de07a7f909f7ce3",
+  "exit_proof_and_spend_signatures": "passed",
+  "credit_proof_and_spend_signatures": "passed",
+  "joint_binding_verification": "BindingSignature (8)",
+  "daemon_rejection": {
+    "rpc_code": -25,
+    "message": "txn-validation-failed: Orchard authorization refused"
+  },
+  "mempool_size_after_rejection": 0,
+  "reserve_before_una": 50000,
+  "reserve_after_rejection_una": 50000,
+  "same_historical_nullifier_and_anchor": true,
+  "balanced_txid": "a5581969e1eaec24a45f13a2dcc65ca7b6150026b6af68abc55a91c4cbc6036b",
+  "balanced_block": "335c49ca543839c3f904fdea6ab1eed5f7e3dedc0a6620cfc5021d4284b60635",
+  "balanced_height": 120,
+  "balanced_reserve_una": 31748,
+  "confirming_nodes": 2
+}

@@ -1,9 +1,19 @@
 #pragma once
 #include "wallet/orchard_account_delivery.h"
 #include "daemon/runtime_block_outbox.h"
+#include "consensus/orchard_state_error.h"
 
 namespace dinero {
 namespace consensus {class ValidatedOrchardBlock;}
+// A wallet file stands at a place that this node's record does not have.
+class OtherRecordError final : public consensus::OrchardStateLookupError {
+public:
+    OtherRecordError() : OrchardStateLookupError(Status::Corruption) {}
+    const char* what() const noexcept override {
+        return "The private history of this wallet comes from another copy of the block chain. "
+               "It is read again once this node is in sync and the wallet is unlocked";
+    }
+};
 // Immutable branch views assembled by the selected service before wallet
 // ownership. Revalidates Orchard authorizations/state from retained canonical
 // replay material; does not independently certify historical consensus/baseline.
@@ -27,13 +37,27 @@ public:
     ProfileFacts Profile() const;
     EventHandle Event(uint64_t sequence) const;
     wallet::OrchardAccountDelivery::RestorePoint Point(RuntimeOutboxCursor) const;
+    // Whether this record has this place. A record keeps every change of the
+    // chain its node went through, so the one of a new download, or of another
+    // folder, differs even when the chain is the same. Point() refuses then.
+    bool Holds(RuntimeOutboxCursor) const;
     // Immutable branch identity at a covered height; missing ancestry refuses.
     std::function<StatusOr<uint256>(uint32_t)> SelectedHashes(RuntimeOutboxCursor) const;
     uint32_t ForkHeight(RuntimeOutboxCursor,const uint256& block,uint32_t height) const;
     bool IsAncestorOf(RuntimeOutboxCursor,const uint256& block,uint32_t height) const;
+    // The blocks above this one up to the tip at a place of the record, lowest
+    // first, each as the event that first connected it. Nothing if that tip is
+    // not above this block, or if a block between them is older than the pool.
+    std::optional<std::vector<uint64_t>> BranchAbove(RuntimeOutboxCursor,const uint256& block,uint32_t height) const;
     BlockHandle Block(uint64_t sequence) const;
     StateHandle State(uint64_t sequence) const;
     AuthorizationHandle Authorizations(uint64_t sequence) const;
+    // Every place in this record where a block with Dinero pool transactions was
+    // connected or disconnected, in order. Sequence 0 is the revalidated prefix,
+    // which holds one block per height. A wallet scan reads only these blocks.
+    struct DineroBlock {uint64_t sequence;uint32_t height;bool connect;};
+    std::span<const DineroBlock> DineroBlocks() const;
+    BlockHandle Block(const DineroBlock&) const;
     // A separately revalidated pre-outbox prefix never manufactures local
     // delivery events. These observations are for uncertified recovery scans;
     // only Event/AdvanceDelivery may advance a canonical receipt.
@@ -45,6 +69,7 @@ public:
     };
     uint32_t ActivationPrefixHeight() const;
     wallet::OrchardAccountDelivery::RestorePoint ActivationOrigin() const;
+    bool HoldsUnapplied(uint32_t height,const uint256&) const;
     wallet::OrchardAccountDelivery::RestorePoint UnappliedPrefixPoint(uint32_t,const uint256&) const;
     ActivationPrefixStep PrefixStep(uint32_t) const;
     // Factories. Restriction is by evidence, not caller identity: ReadSource

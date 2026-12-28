@@ -13,8 +13,10 @@
 #include "storage/chain_height_provider.h"
 #include "wallet/node_interfaces.h"
 
+#include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace dinero {
 class ChainDB;
@@ -26,13 +28,20 @@ namespace dinero::storage {
 class ChainDbWalletView final : public wallet::IWalletChainView,
                                 public ChainHeightProvider {
 public:
-    ChainDbWalletView(ChainDB& db, BlockStorage* block_storage /* nullable */)
-        : db_(db), block_storage_(block_storage) {}
+    // Reads a block from the Orchard activation on (ChainstateService::
+    // typedWalletBlockReader). Without it such a block is read as an older one,
+    // which fails for one that holds an Orchard transaction.
+    using TypedReader = std::function<bool(const uint256&, int32_t, RecoveryTailBlock&)>;
+
+    ChainDbWalletView(ChainDB& db, BlockStorage* block_storage /* nullable */, TypedReader typed = {})
+        : db_(db), block_storage_(block_storage), typed_(std::move(typed)) {}
 
     // wallet::IWalletChainView
     std::optional<wallet::WalletChainTip> GetTip() const override;
     std::optional<uint256> GetBlockHashAtHeight(int32_t height) const override;
     std::optional<Block> ReadBlock(const uint256& hash) const override;
+    bool IsTypedHeight(int32_t height) const override;
+    bool ReadTypedBlock(const uint256& hash, int32_t height, RecoveryTailBlock& block) const override;
 
     // ChainHeightProvider
     uint32_t GetBestHeight() const override;
@@ -44,6 +53,7 @@ public:
 private:
     ChainDB& db_;
     BlockStorage* block_storage_;  // nullable
+    TypedReader typed_;
 };
 
 } // namespace dinero::storage

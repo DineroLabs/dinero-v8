@@ -137,19 +137,27 @@ inline QJsonObject ViewingKeyParams(quint64 account) {
     return QJsonObject{{"account", QJsonValue(qint64(account))}, {"reveals_all_payments", true}};
 }
 // The key, only from a reply for THIS account that says it cannot spend and
-// carries a key of this network's viewing-key form (never an address).
+// carries a key of this network's viewing-key form (never an address). With a
+// second key for the payments after the switch, both, separated by a space.
 inline std::optional<QString> ParseViewingKey(const QJsonValue& v, quint64 account, const QString& chain) {
     if (!v.isObject()) return {};
     const auto o = v.toObject();
     if (o.contains("error")) return {};
     if (!o.value("account").isDouble() || o.value("account").toDouble() != double(account)) return {};
     if (!o.value("can_spend").isBool() || o.value("can_spend").toBool()) return {};
-    const auto key = o.value("viewing_key").toString();
     const QString c = chain.toLower();
-    const QString prefix = (c == "main" || c == "mainnet") ? "dinview1" : (c == "test" || c == "testnet") ? "tdinview1" : "rdinview1";
-    if (!key.startsWith(prefix) || key.size() > 192 || key.size() < prefix.size() + 100) return {};
-    for (const QChar ch : key) if (!((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9'))) return {};
-    return key;
+    const QString network = (c == "main" || c == "mainnet") ? "" : (c == "test" || c == "testnet") ? "t" : "r";
+    const auto valid = [](const QString& key, const QString& prefix) {
+        if (!key.startsWith(prefix) || key.size() > 192 || key.size() < prefix.size() + 100) return false;
+        for (const QChar ch : key) if (!((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9'))) return false;
+        return true;
+    };
+    const auto key = o.value("viewing_key").toString();
+    if (!valid(key, network + "dinview1")) return {};
+    if (!o.contains("dinero_viewing_key")) return key;
+    const auto dinero = o.value("dinero_viewing_key").toString();
+    if (!valid(dinero, network + "dinshview1")) return {};
+    return key + ' ' + dinero;
 }
 inline QJsonObject CancelParams(quint64 account, const QString& operationId) {
     return QJsonObject{{"account", QJsonValue(qint64(account))}, {"operation_id", operationId}};
@@ -218,8 +226,10 @@ inline std::optional<AccountsReply> ParseAccounts(const QJsonValue& v) {
         if(a.contains("first_receive_address")) {
             if(!a.value("first_receive_address").isString())return {};
             first=a.value("first_receive_address").toString();
-            if(!first.startsWith("dinorch1") && !first.startsWith("tdinorch1") &&
-               !first.startsWith("rdinorch1"))return {};
+            bool known=false;
+            for(const char* prefix:{"dinorch1","tdinorch1","rdinorch1","dinsh1","tdinsh1","rdinsh1"})
+                known=known || first.startsWith(QLatin1String(prefix));
+            if(!known)return {};
         }
         ids.insert(*id);result.accounts.push_back({*id,*revision,*checkpoint,*height,
             a.value("account_digest").toString(),a.value("checkpoint_hash").toString(),first});
@@ -403,7 +413,16 @@ struct Operation {
     QString completionMethod; // absent for old intents; never infer it
     // Only what the node said. Absent (an older node) is not "false".
     std::optional<bool> mayHaveLeft;
+    // Made before the switch to the Dinero pool and in no block: it cannot be sent any more.
+    bool missedSwitch = false;
 };
+// What the account itself did in the Dinero pool, except for deposits (they are operations).
+struct PrivateTransaction {
+    QString txid, kind;  // "update", "payment" or "withdrawal"
+    quint64 amount = 0, fee = 0, height = 0;  // height 0: waits for a block
+};
+// An old payment that missed the switch and was dropped. Nothing was sent.
+struct ExpiredOperation { QString operationId, kind, txid; };
 // Reserved, not signed, and nothing observed on chain for it.
 inline bool Cancellable(const Operation& op) {
     return op.durableState == "reserved" && op.outcome.isEmpty() && op.txid.isEmpty() && op.operationId.size() == 64;
@@ -421,6 +440,8 @@ inline QJsonObject CancelSignedParams(quint64 account, const QString& operationI
 struct OperationsReply {
     quint64 accountRevision = 0, accountSequence = 0, sourceSequence = 0;
     QVector<Operation> operations;
+    QVector<PrivateTransaction> transactions;
+    QVector<ExpiredOperation> expired;
     quint64 account = 0;
     bool syncing() const { return accountSequence < sourceSequence; }
 };
@@ -458,6 +479,10 @@ inline std::optional<OperationsReply> ParseOperations(const QJsonValue& v) {
             if(phase!="signed" || !op.value("may_have_left").isBool())return {};
             x.mayHaveLeft=op.value("may_have_left").toBool();
         }
+        if(op.contains("missed_switch")) {
+            if(!op.value("missed_switch").isBool())return {};
+            x.missedSwitch=op.value("missed_switch").toBool();
+        }
         seen.insert(x.operationId);
         const auto obs=op.value("chain_observation");
         if (!obs.isNull()) {
@@ -477,6 +502,28 @@ inline std::optional<OperationsReply> ParseOperations(const QJsonValue& v) {
         }
         r.operations.append(x);
     }
+    // Absent on a node without the Dinero pool.
+    for (const char* list:{"dinero_transactions","expired"})
+        if (o.contains(list) && !o.value(list).isArray()) return {};
+    seen.clear();
+    for (const auto& value:o.value("dinero_transactions").toArray()) {
+        const auto t=value.toObject();
+        const auto amount=ReadUna(t.value("amount_una")), fee=ReadUna(t.value("fee_una"));
+        const auto height=t.value("height").isNull()?std::optional<quint64>(0):ReadUna(t.value("height"));
+        PrivateTransaction x{t.value("txid").toString(),t.value("kind").toString()};
+        if (!ValidHash32(t.value("txid")) || seen.contains(x.txid) || !t.contains("height") || !amount || !fee ||
+            !height || *height>0xffffffffULL ||
+            (x.kind!="update" && x.kind!="payment" && x.kind!="withdrawal")) return {};
+        x.amount=*amount;x.fee=*fee;x.height=*height;seen.insert(x.txid);r.transactions.append(x);
+    }
+    seen.clear();
+    for (const auto& value:o.value("expired").toArray()) {
+        const auto e=value.toObject();
+        const ExpiredOperation x{e.value("operation_id").toString(),e.value("kind").toString(),e.value("txid").toString()};
+        if (!ValidBinding(x.operationId) || seen.contains(x.operationId) || (x.kind!="shield" && x.kind!="spend") ||
+            (!e.value("txid").isNull() && !ValidHash32(e.value("txid")))) return {};
+        seen.insert(x.operationId);r.expired.append(x);
+    }
     return r;
 }
 
@@ -485,6 +532,9 @@ struct BalanceReply {
     bool caughtUp=false;
     quint64 account=0, accountRevision=0, accountSequence=0, sourceSequence=0;
     quint64 height=0;  // the wallet checkpoint this balance was read at
+    // Parts of `confirmed` after the switch to the Dinero pool: what one press of the
+    // update button moves, what is on its way, and what costs more to move than it is worth.
+    quint64 needsUpdate=0, updating=0, tooSmall=0;
 };
 inline std::optional<BalanceReply> ParseBalance(const QJsonValue& v) {
     if (InBandError(v) || !v.isObject()) return {};
@@ -501,8 +551,67 @@ inline std::optional<BalanceReply> ParseBalance(const QJsonValue& v) {
         !confirmed || !reserved || !unreserved || *reserved>*confirmed ||
         *unreserved!=*confirmed-*reserved || !o.value("account_caught_up_to_captured_source").isBool() ||
         o.value("account_caught_up_to_captured_source").toBool()!=(*sequence==*source)) return {};
+    quint64 parts[2]={0,0};
+    for (int i=0;i<2;++i) {
+        const char* name=i?"updating_una":"needs_update_una";
+        if (!o.contains(name)) continue;  // a node without the Dinero pool
+        const auto part=ReadUna(o.value(name));
+        if (!part || *part>(i?*reserved:*unreserved)) return {};
+        parts[i]=*part;
+    }
+    const auto small=o.contains("too_small_una")?ReadUna(o.value("too_small_una")):std::optional<quint64>(0);
+    if (!small || *small>*confirmed) return {};
     return BalanceReply{*confirmed,*reserved,*unreserved,o.value("account_caught_up_to_captured_source").toBool(),
-        *account,*revision,*sequence,*source,*height};
+        *account,*revision,*sequence,*source,*height,parts[0],parts[1],*small};
+}
+
+// --- After the switch to the Dinero pool -----------------------------------
+// The wallet picks its notes and the fee, and names them in a quote. Sending the
+// reviewed quote again returns the same signed transaction.
+inline const QString kUpdateOffer = QStringLiteral("wallet.orchard.migrationinfo");
+inline const QString kUpdate = QStringLiteral("wallet.orchard.migrate");
+inline const QString kPaymentOffer = QStringLiteral("wallet.orchard.dineropaymentinfo");
+inline const QString kPay = QStringLiteral("wallet.orchard.senddinero");
+inline const QString kWithdrawalOffer = QStringLiteral("wallet.orchard.withdrawalinfo");
+inline const QString kWithdraw = QStringLiteral("wallet.orchard.withdraw");
+struct UpdateOffer {
+    QString quote;  // empty: nothing is left to move
+    quint64 fee=0, receiving=0;                         // the next transaction
+    quint64 count=0, totalFee=0, totalReceiving=0;      // all that are left, with it
+};
+inline std::optional<UpdateOffer> ParseUpdateOffer(const QJsonValue& v) {
+    if (InBandError(v) || !v.isObject()) return {};
+    const auto o=v.toObject();
+    const auto count=ReadUna(o.value("updates")), fees=ReadUna(o.value("total_fee_una")), all=ReadUna(o.value("total_receiving_una"));
+    if (!o.value("active").isBool() || !count || !fees || !all) return {};
+    if (!o.value("active").toBool() || !o.contains("quote")) return UpdateOffer{};
+    const auto fee=ReadUna(o.value("fee_una")), receiving=ReadUna(o.value("receiving_una"));
+    if (!ValidBinding(o.value("quote").toString()) || !fee || !receiving || !*count || *fee>*fees || *receiving>*all) return {};
+    return UpdateOffer{o.value("quote").toString(),*fee,*receiving,*count,*fees,*all};
+}
+struct PaymentOffer {
+    QString quote;  // empty: the free balance does not cover it
+    quint64 fee=0, largest=0;
+    quint64 waiting=0;  // free again with the next block, for example change
+};
+// Only an offer for exactly this address and amount.
+inline std::optional<PaymentOffer> ParsePaymentOffer(const QJsonValue& v, const QString& address, quint64 amount) {
+    if (InBandError(v) || !v.isObject()) return {};
+    const auto o=v.toObject();const auto largest=ReadUna(o.value("largest_payment_una"));
+    const auto waiting=o.contains("waiting_una")?ReadUna(o.value("waiting_una")):std::optional<quint64>(0);
+    if (!o.value("active").isBool() || !largest || !waiting) return {};
+    if (!o.value("active").toBool() || !o.contains("quote")) return PaymentOffer{{},0,*largest,*waiting};
+    const auto fee=ReadUna(o.value("fee_una"));
+    if (!ValidBinding(o.value("quote").toString()) || !fee || !ReadUna(o.value("change_una")) ||
+        o.value("receiver").toString()!=address || ReadUna(o.value("amount_una"))!=amount) return {};
+    return PaymentOffer{o.value("quote").toString(),*fee,*largest,*waiting};
+}
+// The transaction, only when the node says that it is in the mempool or in a block.
+inline std::optional<QString> ParseSent(const QJsonValue& v) {
+    if (InBandError(v) || !v.isObject()) return {};
+    const auto o=v.toObject();
+    if (!ValidHash32(o.value("txid")) || !(o.value("admitted").toBool() || o.value("confirmed").toBool())) return {};
+    return o.value("txid").toString();
 }
 
 }  // namespace OrchardContract

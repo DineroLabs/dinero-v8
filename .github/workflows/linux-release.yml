@@ -277,6 +277,7 @@ jobs:
           mkdir -p "$OUT"
           mkdir -p "$DEBUG_DIR"
           cp build-release/dinerod build-release/dinero-cli "$OUT/"
+          cp LICENSE THIRD_PARTY_NOTICES.txt "$OUT/" || echo "::warning::third-party notices are missing from this download"
           # Docker candidate and release-event qualification bind this archive
           # to the exact source checkout, not merely a matching version string.
           printf '%s\n' '${{ steps.ver.outputs.source_sha }}' > "$OUT/SOURCE_SHA"

@@ -4,6 +4,8 @@
 #ifdef DINERO_TEST_ORCHARD_ORIGIN
 din::Json rpc_context_wallet_sendmany(const ExecutionContext&,const din::Json&);
 din::Json rpc_context_wallet_sendtoaddress(const ExecutionContext&,const din::Json&);
+din::Json rpc_context_wallet_listunspent(const ExecutionContext&,const din::Json&);
+din::Json rpc_context_wallet_consolidate(const ExecutionContext&,const din::Json&);
 namespace dinero {
 namespace {
 // The funding transaction is genuinely signed, mined and observed by the
@@ -39,7 +41,9 @@ struct SharedPaymentFixture : CanonicalVaultWithdrawalFixture {
     void Create(uint32_t number,bool catch_up=true){
         const auto created=rpc_context_wallet_orchard_createaccount(execution,OrchardCreationRequest(number));
         if(created.isMember("error"))throw std::runtime_error(created["error"].asString());
-        if(!catch_up)return;
+        if(catch_up)CatchUp(number);
+    }
+    void CatchUp(uint32_t number){
         const auto view=View();auto current=Account(number);auto use=WalletService::AcquireWalletUse(wallet);
         for(uint64_t sequence=current.account.Delivery().sequence+1;sequence<=view->Head().sequence;++sequence)
             current=wallet::OrchardAccountDelivery::ApplyForReplay(use->Wallet(),Selected().session,
@@ -213,6 +217,90 @@ TEST(WalletSharedReservations, ActualSendToAddressRetainsSameCanonicalAcceptedBo
     EXPECT_EQ(pending[0].txid,result["txid"].asString());const auto txid=uint256::FromHexUnsafe(pending[0].txid);
     ASSERT_TRUE(f.f.ingress->HasTransaction(txid));const auto admitted=f.f.ingress->GetTransaction(txid);ASSERT_TRUE(admitted);
     EXPECT_EQ(admitted->Serialize(TxSerializationMode::WithWitness),pending[0].signed_body);
+}
+// A stored payment keeps its coins until it is mined. One that the node itself
+// refuses would keep them for nothing, and be offered again later.
+TEST(WalletSharedReservations, ARefusedPaymentIsNotStored){
+    SharedPaymentFixture f;f.Create(3);f.Create(17);f.PrepareRpc();auto& pool=f.f.ingress->mempool();
+    din::Json request;request["address"]=f.address;request["amount"]="0.00020000";request["fee_rate"]=2.0;request["broadcast"]=true;
+    const double usual=pool.getMinFeeRate();pool.setMinFeeRate(50);
+    const auto refused=::rpc_context_wallet_sendtoaddress(f.execution,request);
+    ASSERT_TRUE(refused.isMember("error"))<<refused.toStyledString();EXPECT_EQ(refused["error"].asString().rfind("Nothing was sent: ",0),0u)<<refused.toStyledString();
+    EXPECT_TRUE(refused.isMember("reject_code"));EXPECT_TRUE(refused.isMember("reject_reason"));
+    EXPECT_FALSE(refused.isMember("txid"));EXPECT_FALSE(refused.isMember("payment_retained"));
+    EXPECT_TRUE(f.wallet->get().getPendingPayments().empty());EXPECT_TRUE(f.wallet->get().getTransactionHistory().empty());
+    EXPECT_FALSE(f.wallet->get().isUTXOLocked(f.funding.GetTxIdHex(),f.funding.vout));EXPECT_EQ(pool.size(),0u);
+    pool.setMinFeeRate(usual);
+    const auto sent=::rpc_context_wallet_sendtoaddress(f.execution,request);
+    ASSERT_FALSE(sent.isMember("error"))<<sent.toStyledString();EXPECT_TRUE(sent["accepted"].asBool());EXPECT_EQ(f.wallet->get().getPendingPayments().size(),1u);
+}
+// The stored payments are unsealed and checked each time they are read. Once for
+// a request is enough, however many coins the wallet has.
+TEST(WalletSharedReservations, ManyCoinsDoNotReadTheStoredPaymentsAgain){
+    SharedPaymentFixture f;f.PrepareRpc();{const auto paid=f.Pay();ASSERT_TRUE(paid.success)<<paid.error;}
+    const auto more=[&](uint32_t from,uint32_t to){auto use=ChainstateService::AcquireWalletIndexUse(f.f.service);
+        for(uint32_t n=from;n<to;++n)EXPECT_TRUE(use->Index().AddUTXO(WalletUTXO(TxId(f.funding.txid),f.funding.vout+n,f.funding.value,f.funding.spk,f.funding.path,f.funding.height)));
+        const auto vout=std::to_string(f.funding.vout);
+        f.Sql(("WITH RECURSIVE n(i) AS (SELECT "+std::to_string(from)+" UNION ALL SELECT i+1 FROM n WHERE i+1<"+std::to_string(to)+") "
+            "INSERT INTO utxos(wallet_id,txid,vout,address,amount,script_pubkey,height,is_coinbase,is_mature,is_spent) "
+            "SELECT wallet_id,txid,vout+i,address,amount,script_pubkey,height,is_coinbase,is_mature,is_spent FROM utxos,n WHERE txid='"+f.funding.GetTxIdHex()+"' AND vout="+vout).c_str());};
+    din::Json one;one["address"]=f.address;one["amount"]="0.00020000";one["fee_rate"]=2.0;one["broadcast"]=true;
+    din::Json join;join["min_confirmations"]=1;size_t listed=0;
+    const auto reads=[&]{
+        std::vector<int> counts;auto* db=f.wallet->get().getCurrentDatabase();
+        const std::vector<std::function<din::Json()>> calls{
+            [&]{const auto r=::rpc_context_wallet_listunspent(f.execution,din::Json());listed=r.size();return r;},
+            [&]{return ::rpc_context_wallet_sendtoaddress(f.execution,one);},
+            [&]{return ::rpc_context_wallet_sendmany(f.execution,f.BatchRequest());},
+            [&]{return ::rpc_context_wallet_consolidate(f.execution,join);}};
+        for(const auto& call:calls){
+            int count=0;
+            sqlite3_trace_v2(db,SQLITE_TRACE_STMT,[](unsigned,void* n,void*,void* text){
+                if(std::string_view(static_cast<const char*>(text)).starts_with("SELECT pending_payment_owner"))++*static_cast<int*>(n);return 0;},&count);
+            (void)call();sqlite3_trace_v2(db,0,nullptr,nullptr);counts.push_back(count);
+        }
+        return counts;
+    };
+    more(1,3);const auto few=reads();EXPECT_EQ(listed,3u);for(const int n:few)EXPECT_GT(n,0);
+    more(3,43);const auto many=reads();EXPECT_EQ(listed,43u);
+    EXPECT_EQ(few,many);
+}
+// A payment that has to wait for the private accounts must not leave a new
+// change address behind: each one makes the wallet's whole history be checked
+// again, so repeated attempts would keep the accounts from ever catching up.
+TEST(WalletSharedReservations, SendsWaitForPrivateAccountsBeforeTakingAChangeAddress){
+    SharedPaymentFixture f;f.Create(3);f.Create(17,false);f.PrepareRpc();
+    const auto ready=[&]{auto use=WalletService::AcquireWalletUse(f.wallet);return f.f.service->PrivateAccountsHaveReadTip(use->Wallet());};
+    const auto payment=[&]{din::Json request;request["address"]=f.address;request["amount"]="0.00020000";request["fee_rate"]=2.0;request["broadcast"]=true;
+        return ::rpc_context_wallet_sendtoaddress(f.execution,request);};
+    EXPECT_FALSE(ready());const auto before=f.Snapshot();
+    // Two at a time, because each waits its full time for account 17.
+    din::Json one,many;
+    {std::thread other([&]{many=::rpc_context_wallet_sendmany(f.execution,f.BatchRequest());});one=payment();other.join();}
+    for(const auto& refused:{one,many}){
+        EXPECT_EQ(refused["error_code"].asString(),"wallet_balance_not_current")<<refused.toStyledString();
+        EXPECT_TRUE(refused["retryable"].asBool());
+        EXPECT_NE(refused["error"].asString().find("Nothing was sent"),std::string::npos);
+    }
+    EXPECT_EQ(f.Snapshot(),before);
+    // The account catches up while the payment waits.
+    const auto addresses=f.wallet->get().listAddresses(false).size();
+    din::Json sent;
+    {std::thread waiting([&]{sent=payment();});
+        std::this_thread::sleep_for(std::chrono::milliseconds(300));f.CatchUp(17);waiting.join();}
+    ASSERT_FALSE(sent.isMember("error"))<<sent.toStyledString();EXPECT_TRUE(ready());
+    EXPECT_EQ(f.wallet->get().getPendingPayments().size(),1u);
+    EXPECT_EQ(f.wallet->get().listAddresses(false).size(),addresses+1);
+    // A payment that cannot be made takes no change address either.
+    const auto after=f.Snapshot();const auto refused=::rpc_context_wallet_sendmany(f.execution,f.BatchRequest());
+    EXPECT_TRUE(refused.isMember("error"));EXPECT_EQ(f.Snapshot(),after)<<refused.toStyledString();
+}
+TEST(WalletSharedReservations, SendManyWithoutEnoughCoinsTakesNoChangeAddress){
+    SharedPaymentFixture f;f.Create(3);f.PrepareRpc();const auto before=f.Snapshot();
+    din::Json request(Json::arrayValue),recipients;recipients[f.address]="5.00000000";request.append(recipients);request.append(2.0);
+    const auto refused=::rpc_context_wallet_sendmany(f.execution,request);
+    EXPECT_NE(refused["error"].asString().find("Transaction build failed"),std::string::npos)<<refused.toStyledString();
+    EXPECT_EQ(f.Snapshot(),before);
 }
 } // namespace dinero
 #endif

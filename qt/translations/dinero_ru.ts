@@ -7059,6 +7059,14 @@ Enter destination address:</source>
         <source>Refresh Wallet</source>
         <translation>Обновить кошелёк</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>В этом балансе могут отсутствовать публичные монеты.</translation>
+    </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>В один платёж помещается только часть ваших монет. Отправьте остальное другим платежом.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -8289,6 +8297,42 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
     <message>
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Кошелёк с таким именем уже существует. Ничего не изменено. Выберите другое имя для восстанавливаемого кошелька.</translation>
+    </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Прочитать всю цепочку</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero может подготовить новую папку данных, которая прочитает всю цепочку, и перезапуститься сейчас.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>После этого он прочитает каждый блок, начиная с первого. Это займёт много часов и потребует около 32 ГБ свободного места. Папка, которую вы используете сейчас, останется без изменений.
+
+Держите слова восстановления под рукой: Dinero их не хранит. Восстановите их снова сразу после перезапуска. Ваши монеты будут появляться по мере чтения блоков.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Подготовить и перезапустить</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Не сейчас</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>На этом диске недостаточно свободного места: нужно около 32 ГБ. Ничего не изменено.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero не удалось подготовить новую папку данных. Ничего не изменено.
+
+Код: %1</translation>
     </message>
 </context>
 <context>
@@ -12427,6 +12471,130 @@ Code: %1</source>
         <source>wait for the current payment to finish</source>
         <translation>дождитесь завершения текущего платежа</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Приватный баланс</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Обновить мои приватные монеты</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Переносит монеты, полученные до перехода, чтобы их можно было потратить. Они остаются вашими и приватными.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>%1 DIN из этой суммы нужно один раз обновить, прежде чем тратить. Монеты остаются вашими и приватными.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>%1 DIN из этой суммы сейчас обновляются. Их можно будет потратить после следующего блока.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Её определяет кошелёк. Вы увидите её до отправки.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>дождитесь обновления приватных монет</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>попросите у получателя новый приватный адрес (%1…). Этот адрес создан до перехода</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>дождитесь перехода. Этот новый приватный адрес начнёт работать только после него</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>введите приватный адрес (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>подождите несколько блоков. Публичные платежи с приватного баланса пока недоступны</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Не удалось распознать ответ узла. Ничего не отправлено.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Сейчас одним платежом можно отправить не более %1 DIN.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>На этом счёте сейчас нечего тратить.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Обновите приватные монеты, чтобы использовать остальное.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>После следующего блока можно будет потратить больше.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Разблокируйте кошелёк и нажмите кнопку ещё раз, чтобы продолжить.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Не удалось распознать ответ узла.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Приватные монеты обновлены. Их можно будет потратить после следующего блока.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Обновлять нечего.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>Обновить приватные монеты на %1 DIN?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Они останутся в этом кошельке и останутся приватными. У вас остаётся %1 DIN, сетевая комиссия составит %2 DIN. Это может занять минуту.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Обновить</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Обновление приватных монет — шаг %1 из %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Обновление приватных монет…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Не отправлено</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Собственный защищённый пул Dinero на основе открытых технологий Orchard и Halo 2.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Приватные монеты перейдут на новую версию в блоке %1 (через %2 блоков, %3). Сейчас ничего делать не нужно. После этого блока один раз нажмите «Обновить мои приватные монеты» и сообщайте свой новый приватный адрес. Приватный платёж, отправленный прямо перед этим, может не пройти. Тогда монеты останутся вашими.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Не успел до перехода — не отправлено</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Срок истёк — ничего не отправлено</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN из этой суммы нельзя использовать: эти монеты так малы, что сетевая комиссия обошлась бы дороже.</translation>
+    </message>
 </context>
 <context>
     <name>SwapWidget</name>
@@ -12520,6 +12688,10 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Восстановлены не все данные%1. При необходимости разблокируйте кошелёк и нажмите «Пересканировать кошелёк».</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Ничего не изменено, ваши монеты в безопасности. Этот Dinero был настроен из снимка, чтобы быстро запуститься. В нём нет более старых блоков, которые показывают, какие монеты относятся к вашим словам восстановления. Слова нужно восстановить в папке данных, которая читает всю цепочку с первого блока. Это займёт много часов и потребует около 32 ГБ свободного места.</translation>
     </message>
 </context>
 <context>

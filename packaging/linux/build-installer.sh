@@ -178,6 +178,7 @@ pack_full_bundle() {
     fi
 
     [[ -f "$PROJECT_ROOT/LICENSE" ]] && cp "$PROJECT_ROOT/LICENSE" "$root/LICENSE"
+    cp "$PROJECT_ROOT/THIRD_PARTY_NOTICES.txt" "$root/" || echo "WARNING: third-party notices are missing from this download" >&2
     cat > "$root/VERSION" <<EOF
 Dinero ${VERSION}
 repo: dinero

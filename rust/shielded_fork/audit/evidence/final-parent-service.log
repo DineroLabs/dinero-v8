@@ -1,0 +1,37 @@
+Note: Google Test filter = OrchardParentService.*
+[==========] Running 12 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 12 tests from OrchardParentService
+[ RUN      ] OrchardParentService.OwnedCaptureAndFullComparisonLeaveStoresUnpublished
+[       OK ] OrchardParentService.OwnedCaptureAndFullComparisonLeaveStoresUnpublished (337 ms)
+[ RUN      ] OrchardParentService.RawAndRecursiveOwnersRefuseBeforeCapture
+[       OK ] OrchardParentService.RawAndRecursiveOwnersRefuseBeforeCapture (636 ms)
+[ RUN      ] OrchardParentService.LegacyStorageRefusesPreparationBeforeBuildingBoundaryCache
+[       OK ] OrchardParentService.LegacyStorageRefusesPreparationBeforeBuildingBoundaryCache (276 ms)
+[ RUN      ] OrchardParentService.CompletedBoundaryCacheSharesOnlyFrozenEvidenceAcrossThreads
+[       OK ] OrchardParentService.CompletedBoundaryCacheSharesOnlyFrozenEvidenceAcrossThreads (339 ms)
+[ RUN      ] OrchardParentService.ConcurrentFirstBoundaryPreparationWaitsForOneCacheBuild
+🪐 [Canonical Roots Fork] Activating at height 10 — rebuilding roots_ from nodes_
+🪐 [Canonical Roots Fork] Activating at height 10 — rebuilding roots_ from nodes_
+🪐 [Canonical Roots Fork] Activating at height 10 — rebuilding roots_ from nodes_
+🪐 [Canonical Roots Fork] Activating at height 10 — rebuilding roots_ from nodes_
+[       OK ] OrchardParentService.ConcurrentFirstBoundaryPreparationWaitsForOneCacheBuild (348 ms)
+[ RUN      ] OrchardParentService.CachedBoundaryStillRejectsChangedCoinsAndHistoricalBodies
+[       OK ] OrchardParentService.CachedBoundaryStillRejectsChangedCoinsAndHistoricalBodies (357 ms)
+[ RUN      ] OrchardParentService.CommittingAnEarlierStagedHistoricalEditInvalidatesNewerCache
+[       OK ] OrchardParentService.CommittingAnEarlierStagedHistoricalEditInvalidatesNewerCache (319 ms)
+[ RUN      ] OrchardParentService.CachedHistoricalAuditRejectsCanonicalAndWorkChangesOnTheSameOwner
+[       OK ] OrchardParentService.CachedHistoricalAuditRejectsCanonicalAndWorkChangesOnTheSameOwner (408 ms)
+[ RUN      ] OrchardParentService.NewUnselectedInputsAndIdenticalWritesDoNotDiscardCompletedPrefix
+[       OK ] OrchardParentService.NewUnselectedInputsAndIdenticalWritesDoNotDiscardCompletedPrefix (406 ms)
+[ RUN      ] OrchardParentService.StagedNewKeyThatBecomesAnOverwriteInvalidatesAtCommit
+[       OK ] OrchardParentService.StagedNewKeyThatBecomesAnOverwriteInvalidatesAtCommit (366 ms)
+[ RUN      ] OrchardParentService.CapturedBranchCannotOverrideChangedSelectedState
+[       OK ] OrchardParentService.CapturedBranchCannotOverrideChangedSelectedState (416 ms)
+[ RUN      ] OrchardParentService.CorruptBodyOrWorkNeverProducesPreparedResult
+[       OK ] OrchardParentService.CorruptBodyOrWorkNeverProducesPreparedResult (388 ms)
+[----------] 12 tests from OrchardParentService (4614 ms total)
+
+[----------] Global test environment tear-down
+[==========] 12 tests from 1 test suite ran. (4614 ms total)
+[  PASSED  ] 12 tests.

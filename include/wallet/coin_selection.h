@@ -48,6 +48,26 @@ public:
         size_t num_p2mr_inputs = 0
     );
 
+    // Bytes of the signed transaction, without the discount for signatures that
+    // EstimateTransactionSize() gives for the fee. The limit of a transaction
+    // (consensus::MAX_TX_SIZE) counts these.
+    static size_t EstimateSerializedSize(
+        size_t num_inputs,
+        size_t num_outputs,
+        size_t num_p2mr_inputs
+    );
+
+    // The size a payment is kept to, below the limit of 100,000 bytes.
+    static constexpr size_t MAX_PAYMENT_BYTES = 99000;
+
+    // The coins that fit into one payment and leave the most after their fee,
+    // the most useful first.
+    static std::vector<CanonicalWalletUTXO> MostThatFits(
+        const std::vector<CanonicalWalletUTXO>& coins,
+        uint64_t fee_rate,
+        size_t num_outputs
+    );
+
     // Calculate fee for a transaction
     static uint64_t CalculateFee(size_t tx_size, uint64_t fee_rate);
 
@@ -58,6 +78,14 @@ public:
     static constexpr size_t BNB_MAX_TRIES = 100000;
 
 private:
+    // SelectCoins() without the size limit.
+    static CoinSelectionResult SelectFrom(
+        const std::vector<CanonicalWalletUTXO>& available_utxos,
+        uint64_t target_amount,
+        uint64_t fee_rate,
+        size_t num_outputs
+    );
+
     // Milestone 12.3: Branch-and-Bound algorithm for exact match (no change output)
     // Finds combination where sum(selected) == target + fee exactly
     // Returns empty result if no exact match found

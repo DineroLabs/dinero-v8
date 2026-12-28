@@ -135,8 +135,9 @@ TEST(OrchardDetachedCatalog, ObservedCatalogIsRestoredOncePerWalletStateAndNotUn
     }
     EXPECT_EQ(f.Snapshot(),before);
 
-    // A block is delivered: the wallet's bytes change, so the next read
-    // restores once and reports the new state; the old result is not served.
+    // A block is delivered: the wallet's bytes change, so the next read reports
+    // the new state and never the old result. Delivery hands over the catalog it
+    // committed, so the read restores nothing either.
     f.MineEmpty();
     ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(),Recovery::AppliedPrefix);
     view=f.f.service->getRuntimeAccountReplay();ASSERT_TRUE(view.ok());
@@ -144,11 +145,11 @@ TEST(OrchardDetachedCatalog, ObservedCatalogIsRestoredOncePerWalletStateAndNotUn
         auto use=WalletService::AcquireWalletUse(f.wallet);auto& wallet=use->Wallet();
         const auto after=Delivery::ObserveCatalogForReplay(wallet,session,**view);
         ASSERT_TRUE(after);EXPECT_NE(after.get(),first.get());
-        EXPECT_EQ(Delivery::ObservedCatalogRestores(),restores+2);
+        EXPECT_EQ(Delivery::ObservedCatalogRestores(),restores+1);
         EXPECT_EQ(after->accounts[1].state.revision,f.Account(17).revision);
         EXPECT_GT(after->accounts[1].state.account.Delivery().sequence,first->accounts[1].state.account.Delivery().sequence);
         EXPECT_EQ(Delivery::ObserveCatalogForReplay(wallet,session,**view).get(),after.get());
-        EXPECT_EQ(Delivery::ObservedCatalogRestores(),restores+2);
+        EXPECT_EQ(Delivery::ObservedCatalogRestores(),restores+1);
     }
     Delivery::ForgetObservedCatalog();
 }

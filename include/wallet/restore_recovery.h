@@ -125,6 +125,11 @@ inline bool RescanCompletesRestore(const RestoreRecoveryRecord& record, bool res
 // unused (a moving gap limit).
 inline constexpr uint32_t kRestoreP2mrGap = 20;
 
+// The same for the ordinary Taproot addresses, receive and change each. A
+// restore itself shows 20 of them, and a payment that was not sent can skip
+// one, so holes of 20 are normal.
+inline constexpr uint32_t kRestoreTaprootGap = 100;
+
 // The index of a stored P2MR address that is one of those, if it is.
 inline std::optional<uint32_t> RestoreP2mrIndex(const std::string& derivation_path, uint32_t leaf_index) {
     static constexpr const char kPrefix[] = "m/88'/1448'/0'/0/";

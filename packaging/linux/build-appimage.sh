@@ -100,6 +100,8 @@ rm -rf "${APPDIR}"
 mkdir -p "${APPDIR}/usr/bin"
 mkdir -p "${APPDIR}/usr/share/applications"
 mkdir -p "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
+mkdir -p "${APPDIR}/usr/share/doc/dinero-qt"
+cp "${PROJECT_ROOT}/THIRD_PARTY_NOTICES.txt" "${APPDIR}/usr/share/doc/dinero-qt/" || echo "WARNING: third-party notices are missing from this download" >&2
 
 # Copy executables. dinero-qt starts the bundled dinerod, so it needs
 # to live in the same usr/bin/ next to the daemon binaries.

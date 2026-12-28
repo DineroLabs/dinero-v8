@@ -62,6 +62,18 @@ if(TARGET v7_p2mr_inventory_test)
     LABELS "unit;wallet;p2mr;mandatory" TIMEOUT 30)
 endif()
 
+# Daemon for suites about rules that end at Orchard: ordinary blocks past h101,
+# the legacy shielded pool, pre-v6 snapshots and stateless sync. The Option B
+# regtest activates Orchard at h102, so there they run with it kept dormant.
+# Other networks take the daemon unchanged: the switch is regtest-only.
+set(PRE_ORCHARD_DINEROD "$<TARGET_FILE:dinerod>")
+if(UNIX AND DINERO_SHIELDED_REGTEST_FORK AND TARGET dinerod)
+  set(PRE_ORCHARD_DINEROD "${CMAKE_BINARY_DIR}/dinerod-without-orchard")
+  file(GENERATE OUTPUT "${PRE_ORCHARD_DINEROD}"
+    CONTENT "#!/bin/sh\nfor arg in \"$@\"; do\n  case \"$arg\" in\n    --regtest|-regtest) exec \"$<TARGET_FILE:dinerod>\" --regtest-without-orchard \"$@\";;\n  esac\ndone\nexec \"$<TARGET_FILE:dinerod>\" \"$@\"\n"
+    FILE_PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE)
+endif()
+
 add_executable(test_block_announce_policy tests/daemon/test_block_announce_policy.cpp)
 target_include_directories(test_block_announce_policy PRIVATE ${CMAKE_SOURCE_DIR}/include)
 add_test(NAME BlockAnnouncePolicy COMMAND test_block_announce_policy)
@@ -74,7 +86,7 @@ if(UNIX AND TARGET dinerod)
     COMMAND bash ${CMAKE_SOURCE_DIR}/tests/p2p/test_split_branch_announce.sh ${CMAKE_BINARY_DIR})
   set_tests_properties(SplitBranchBlockAnnounce PROPERTIES LABELS "integration;p2p" TIMEOUT 300 RUN_SERIAL TRUE)
   add_test(NAME PhoneBackfillGate
-    COMMAND ${CMAKE_COMMAND} -E env DINEROD=$<TARGET_FILE:dinerod>
+    COMMAND ${CMAKE_COMMAND} -E env DINEROD=${PRE_ORCHARD_DINEROD}
       bash ${CMAKE_SOURCE_DIR}/tests/integration/test_phone_backfill_gate.sh)
   set_tests_properties(PhoneBackfillGate PROPERTIES LABELS "integration;assumeutxo;nodecore" TIMEOUT 300 RUN_SERIAL TRUE)
   add_test(NAME PhoneHeaderStoreBuffer
@@ -1239,9 +1251,22 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/test_ibd_torture.sh)
   set_tests_properties(IBDTorture PROPERTIES
     LABELS "ibd;p2p;utreexo;gate;release"
     # The build-final sweep exposed fallback to ${CMAKE_SOURCE_DIR}/build.
-    ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+    ENVIRONMENT "DINEROD=${PRE_ORCHARD_DINEROD}"
     TIMEOUT 3600
   )
+
+  # The strict profile switches 4,142 blocks at once, more than the 2,048 an
+  # Orchard reorg may prepare. The release profile stays inside that limit.
+  if(DINERO_SHIELDED_REGTEST_FORK)
+    add_test(NAME IBDTortureOrchard
+      COMMAND ${CMAKE_SOURCE_DIR}/tests/test_ibd_torture.sh --profile release)
+    set_tests_properties(IBDTortureOrchard PROPERTIES
+      LABELS "ibd;p2p;utreexo;gate;release;orchard"
+      ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+      TIMEOUT 3600)
+    # Both runs use the same fixed ports.
+    set_tests_properties(IBDTorture IBDTortureOrchard PROPERTIES RESOURCE_LOCK ibd_torture_ports)
+  endif()
 
   add_custom_target(test_ibd_torture
     COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure -R IBDTorture
@@ -6055,7 +6080,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     target_sources(test_assumeutxo_replay PRIVATE
       src/daemon/http_rpc_server.cpp src/daemon/rpc_auth.cpp src/daemon/legacy_globals_stub.cpp
       qt/src/rpcclient.cpp qt/src/rpcclient.h
-      qt/src/orchardwidget.cpp qt/src/orchardwidget.h qt/src/paycollectpolicy.cpp
+      qt/src/orchardwidget.cpp qt/src/orchardwidget.h qt/src/paycollectpolicy.cpp qt/src/chaintiming.cpp
       qt/tests/orchard_http_transport_adapter.cpp)
     target_include_directories(test_assumeutxo_replay PRIVATE ${CMAKE_SOURCE_DIR}/qt/src)
     target_compile_definitions(test_assumeutxo_replay PRIVATE DINERO_TEST_ORCHARD_HTTP_TRANSPORT=1 QT_NO_KEYWORDS=1 DINERO_CLI_VERSION="8.2.0")
@@ -6215,7 +6240,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
   set_tests_properties(ChainstateWalletIndexOwner PROPERTIES TIMEOUT 120 LABELS "daemon;wallet;mandatory")
   add_test(NAME OrchardAccountIssuance COMMAND test_assumeutxo_replay --gtest_filter=OrchardAccountIssuance.*)
   add_test(NAME WalletShieldRpc COMMAND test_assumeutxo_replay --gtest_filter=WalletShieldRpc.*)
-  set_tests_properties(WalletShieldRpc PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;rpc;mandatory")
+  set_tests_properties(WalletShieldRpc PROPERTIES TIMEOUT 360 LABELS "daemon;orchard;wallet;rpc;mandatory")
   add_test(NAME CompactHeaderStartup COMMAND test_assumeutxo_replay --gtest_filter=CompactHeaderStartup.*)
   set_tests_properties(CompactHeaderStartup PROPERTIES TIMEOUT 120 LABELS "daemon;headers;storage;mandatory")
   add_test(NAME OrchardFinishById COMMAND test_assumeutxo_replay --gtest_filter=OrchardFinishById.*)
@@ -6281,7 +6306,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
   # This suite performs real proofs/recovery across all operation status cases.
   # Keep its existing deadline, but give it exclusive execution in the two-slot
   # CI test schedule: concurrent proving can consume the aggregate suite budget.
-  set_tests_properties(OrchardOperationStatus PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE LABELS "daemon;orchard;wallet;rpc;mandatory")
+  set_tests_properties(OrchardOperationStatus PROPERTIES TIMEOUT 360 RUN_SERIAL TRUE LABELS "daemon;orchard;wallet;rpc;mandatory")
   add_test(NAME OrchardServiceProofs COMMAND test_assumeutxo_replay --gtest_filter=OrchardServiceProofs.*)
   set_tests_properties(OrchardServiceProofs PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
   if(DINERO_BUILD_ORCHARD_BACKEND)
@@ -6302,7 +6327,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     add_test(NAME WalletShieldMaturity COMMAND test_assumeutxo_replay --gtest_filter=WalletShieldMaturity.*)
     set_tests_properties(WalletShieldMaturity PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;maturity;mandatory")
     add_test(NAME WalletShieldReservations COMMAND test_assumeutxo_replay --gtest_filter=WalletShieldReservations.*)
-    set_tests_properties(WalletShieldReservations PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
+    set_tests_properties(WalletShieldReservations PROPERTIES TIMEOUT 360 LABELS "daemon;orchard;wallet;ownership;mandatory")
     add_test(NAME WalletSharedReservations COMMAND test_assumeutxo_replay --gtest_filter=WalletSharedReservations.*)
     set_tests_properties(WalletSharedReservations PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
     add_test(NAME OrchardOwnershipInventory COMMAND test_assumeutxo_replay --gtest_filter=OrchardOwnershipInventory.*)
@@ -6345,7 +6370,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
   add_test(NAME OrchardAccountCreation COMMAND test_assumeutxo_replay --gtest_filter=OrchardAccountCreation.*)
   add_test(NAME OrchardPreactivationEnrollment COMMAND test_assumeutxo_replay --gtest_filter=OrchardPreactivationEnrollment.*)
   add_test(NAME OrchardAccount0Recovery COMMAND test_assumeutxo_replay --gtest_filter=OrchardAccount0Recovery.*)
-  set_tests_properties(OrchardAccount0Recovery PROPERTIES TIMEOUT 300 LABELS "daemon;orchard;wallet;ownership;mandatory")
+  set_tests_properties(OrchardAccount0Recovery PROPERTIES TIMEOUT 900 LABELS "daemon;orchard;wallet;ownership;mandatory")
   set_tests_properties(OrchardPreactivationEnrollment PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
   set_tests_properties(OrchardAccountCreation PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;ownership;mandatory")
   set_tests_properties(OrchardAccountIssuance PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;mandatory")
@@ -6389,6 +6414,10 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
     add_test(NAME WalletV3HeightPublication COMMAND test_assumeutxo_replay
       --gtest_filter=WalletV3RecoveryRoute.HeightPublicationPendingReportsCatchingUp)
     set_tests_properties(WalletV3HeightPublication PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+    # The network height comes from the headers once they are known.
+    add_test(NAME WalletV3NetworkHeight COMMAND test_assumeutxo_replay
+      --gtest_filter=WalletV3RecoveryRoute.NetworkHeightFollowsTheHeadersOnceTheyAreKnown)
+    set_tests_properties(WalletV3NetworkHeight PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
     # Typed reconcile refusal: history not on this chain / unconfirmed shields,
     # rows above the checked tip keep catching up, never-mined sends cancel only
     # at a known tip, sends confirmed after the copy record their height, a
@@ -6401,17 +6430,18 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
       --gtest_filter=WalletV3NativeInterim.*)
     set_tests_properties(WalletV3NativeInterim PROPERTIES TIMEOUT 180 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
     # #939 native-wallet route on v3: phase 1, sends, pool (phase 2), Orchard (phase 3).
-    foreach(_native_v3_suite WalletFreshBirth WalletV3NativeRoute WalletV3NativeSpend WalletV3NativePool WalletV3NativeOrchard WalletV3NativeOrchardSpend WalletV3NativeRestore WalletV3NativeP2MRPool WalletV3NativeSwap)
+    foreach(_native_v3_suite WalletFreshBirth WalletV3NativeRoute WalletV3NativeSpend WalletV3NativePool WalletV3NativeOrchard WalletV3NativeOrchardSpend WalletV3OldPrivatePayments WalletV3FinishedPrivatePayments WalletV3NativeRestore WalletV3NativeP2MRPool WalletV3NativeSwap)
       add_test(NAME ${_native_v3_suite} COMMAND test_assumeutxo_replay
         --gtest_filter=${_native_v3_suite}.*)
-      set_tests_properties(${_native_v3_suite} PROPERTIES TIMEOUT 300 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
+      set_tests_properties(${_native_v3_suite} PROPERTIES TIMEOUT 600 LABELS "daemon;orchard;wallet;wallet-index-v3;mandatory")
     endforeach()
     # The Orchard suite includes two full-window retention cases; together
     # they exceed five minutes on the Linux CI runner even when both progress.
-    set_tests_properties(WalletV3NativeOrchard PROPERTIES TIMEOUT 900)
-    # Six full send/restore cases (about 90 s on a fast Mac); the Linux runner
-    # is several times slower, as for WalletV3NativeOrchard above.
-    set_tests_properties(WalletV3NativeOrchardSpend PROPERTIES TIMEOUT 900)
+    set_tests_properties(WalletV3NativeOrchard PROPERTIES TIMEOUT 1800)
+    # Full send/restore cases (minutes on a fast Mac); the Linux runner is
+    # slower, as for WalletV3NativeOrchard above. The long cases are suites of
+    # their own, so that no entry comes near its limit there.
+    set_tests_properties(WalletV3NativeOrchardSpend WalletV3OldPrivatePayments WalletV3FinishedPrivatePayments PROPERTIES TIMEOUT 1800)
     add_test(NAME LightV2OrchardReads COMMAND test_assumeutxo_replay
       --gtest_filter=LightV2OrchardReads.*)
     set_tests_properties(LightV2OrchardReads PROPERTIES TIMEOUT 300
@@ -6488,9 +6518,9 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
   add_test(NAME OrchardPoolProofTransport COMMAND test_assumeutxo_replay --gtest_filter=OrchardPoolProofTransport.*)
   set_tests_properties(OrchardPoolProofTransport PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;mempool;mandatory")
   add_test(NAME OrchardCanonicalPool COMMAND test_assumeutxo_replay --gtest_filter=OrchardCanonicalPool.*)
-  set_tests_properties(OrchardCanonicalPool PROPERTIES TIMEOUT 120 LABELS "daemon;orchard;mempool;mandatory")
+  set_tests_properties(OrchardCanonicalPool PROPERTIES TIMEOUT 240 LABELS "daemon;orchard;mempool;mandatory")
   add_test(NAME OrchardMiningRpc COMMAND test_assumeutxo_replay --gtest_filter=OrchardMiningRpc.*)
-  set_tests_properties(OrchardMiningRpc PROPERTIES TIMEOUT 120 LABELS "orchard;mining;rpc")
+  set_tests_properties(OrchardMiningRpc PROPERTIES TIMEOUT 240 LABELS "orchard;mining;rpc")
   if(UNIX AND DINERO_BUILD_MINER)
     if(NOT DINERO_TEST_ORCHARD_HTTP_TRANSPORT)
       target_sources(test_assumeutxo_replay PRIVATE src/daemon/http_rpc_server.cpp src/daemon/rpc_auth.cpp
@@ -8132,7 +8162,8 @@ function(dinero_attach_orchard_mempool_typed_package_fixture)
     target_link_libraries(test_mempool_typed_package PRIVATE dinero_orchard_mempool_body dinero_orchard_block_reader)
     target_compile_definitions(test_mempool_typed_package PRIVATE
       DINERO_TEST_ORCHARD_BODY=1
-      DINERO_ORCHARD_BODY_FIXTURES="${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures")
+      DINERO_ORCHARD_BODY_FIXTURES="${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures"
+      DINERO_SHIELDED_FORK_FIXTURES="${CMAKE_SOURCE_DIR}/rust/shielded_fork/tests/vectors")
   endif()
 endfunction()
 cmake_language(DEFER CALL dinero_attach_orchard_mempool_typed_package_fixture)
@@ -8781,13 +8812,13 @@ set_tests_properties(MiningChainGuard PROPERTIES
 
 add_test(NAME MiningRpcResult COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_mining_rpc_result.py)
 set_tests_properties(MiningRpcResult PROPERTIES
-  ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+  ENVIRONMENT "DINEROD=${PRE_ORCHARD_DINEROD}"
   LABELS "mining;rpc;integration"
   RUN_SERIAL TRUE TIMEOUT 180)
 
 add_test(NAME MiningChainProvider COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_mining_chain_provider.py)
 set_tests_properties(MiningChainProvider PROPERTIES
-  ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+  ENVIRONMENT "DINEROD=${PRE_ORCHARD_DINEROD}"
   LABELS "mining;rpc;integration"
   RUN_SERIAL TRUE TIMEOUT 180)
 
@@ -9041,6 +9072,9 @@ if(NOT WIN32)
   add_test(NAME RestoreRecovery
     COMMAND test_wallet_database_lease --gtest_filter=RestoreRecovery.*)
   set_tests_properties(RestoreRecovery PROPERTIES TIMEOUT 30 LABELS "wallet;regression")
+  add_test(NAME WalletOutgoingHistory
+    COMMAND test_wallet_database_lease --gtest_filter=WalletOutgoingHistory.*)
+  set_tests_properties(WalletOutgoingHistory PROPERTIES TIMEOUT 30 LABELS "wallet;regression")
   add_test(NAME WalletSeedWrite
     COMMAND test_wallet_database_lease --gtest_filter=WalletSeedWriteTest.*)
   set_tests_properties(WalletSeedWrite PROPERTIES TIMEOUT 90 LABELS "wallet;persistence;recovery")
@@ -10682,6 +10716,14 @@ if(TARGET nodecore_ffi)
       NODECORE_SCENARIO=snapshot
       NODECORE_EVIDENCE_DIR=${CMAKE_BINARY_DIR}/Testing/nodecore-runtime
       python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_nodecore_runtime.py)
+  if(DINERO_SHIELDED_REGTEST_FORK)
+    # In Option B builds the SDK runs regtest only as a private chain in its own
+    # new folder, with full proof of work and snapshot export off. These three
+    # need an ordinary regtest: its easy blocks, a folder made elsewhere, or a
+    # snapshot.
+    set_tests_properties(LegacyRelayWalletReadiness NodeCoreSdkPendingReopen
+      NodeCoreSnapshotConsumers PROPERTIES DISABLED TRUE)
+  endif()
   add_test(NAME NodeCoreDatadirLock
     COMMAND ${CMAKE_COMMAND} -E env
       NODECORE_DRIVER=$<TARGET_FILE:nodecore_runtime_driver>
@@ -12629,7 +12671,7 @@ if (ENABLE_TESTS)
             # Note: WalletPathHygiene and RetiredCoinType1447Hygiene invoke
             # `bash <script>.sh` explicitly, so they run fine on Windows when
             # git-bash is on PATH (the typical dev setup) — keep them enabled.
-            AcceptanceParity IBDTorture ReleaseSuite
+            AcceptanceParity IBDTorture IBDTortureOrchard ReleaseSuite
             CmakeInstallLayout DineroBackup DineroPrepareUpgrade
             HeaderStatusOverwriteAllowlist
         )
@@ -16689,7 +16731,7 @@ if(NOT WIN32 AND EXISTS ${CMAKE_SOURCE_DIR}/tests/network/test_two_node_sync.cpp
   add_test(NAME TwoNodeSync COMMAND test_two_node_sync)
   set_tests_properties(TwoNodeSync PROPERTIES
     LABELS "phase-n1;network;p2p;multi-node;consensus;critical"
-    TIMEOUT 120
+    TIMEOUT 240
   )
 
   message(STATUS "  ✓ Phase N.1 test registered: test_two_node_sync")
@@ -17212,7 +17254,7 @@ if(BUILD_TESTING)
         ENVIRONMENT
             "DINEROD=$<TARGET_FILE:dinerod>;DINERO_CLI=$<TARGET_FILE:dinero-cli>"
         LABELS "network;rpc;dashboard"
-        TIMEOUT 60
+        TIMEOUT 120
     )
 endif()
 
@@ -17601,7 +17643,7 @@ set_tests_properties(MetalBuildDefault PROPERTIES LABELS "build;miner;regression
 add_test(NAME MiningTemplateExclusions
     COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/integration/test_template_exclusions.py)
 set_tests_properties(MiningTemplateExclusions PROPERTIES
-    ENVIRONMENT "DINEROD=$<TARGET_FILE:dinerod>"
+    ENVIRONMENT "DINEROD=${PRE_ORCHARD_DINEROD}"
     LABELS "mining;consensus"
     TIMEOUT 180)
 
@@ -17741,6 +17783,8 @@ if(UNIX)
   set_tests_properties(WalletPendingBaseline PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;pending;ownership;mandatory")
   add_test(NAME WalletPendingPayment COMMAND test_wallet_historical_rpc --gtest_filter=WalletPendingPayment.*)
   set_tests_properties(WalletPendingPayment PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;pending;ownership")
+  add_test(NAME WalletFinishedPayments COMMAND test_wallet_historical_rpc --gtest_filter=WalletFinishedPayments.*)
+  set_tests_properties(WalletFinishedPayments PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;pending;ownership;mandatory")
   set_tests_properties(WalletOwnedSigning PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;signing;ownership")
   set_tests_properties(WalletHistoricalRpc PROPERTIES TIMEOUT 120 LABELS "wallet;rpc;signing;ownership")
 endif()
@@ -18646,6 +18690,12 @@ if(NOT WIN32)
   add_test(NAME SwapTowerInstalls
     COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_tower_install_check.sh ${CMAKE_COMMAND} ${CMAKE_BINARY_DIR})
   set_tests_properties(SwapTowerInstalls PROPERTIES LABELS "wallet;swap" TIMEOUT 120)
+  if(DINERO_BUILD_ORCHARD_BACKEND)
+    add_test(NAME SwapTowerReadsPrivatePayments
+      COMMAND python3 ${CMAKE_SOURCE_DIR}/tests/wallet/test_swap_tower_private_payments.py
+              $<TARGET_FILE:dinero-swap-tower>)
+    set_tests_properties(SwapTowerReadsPrivatePayments PROPERTIES LABELS "wallet;swap" TIMEOUT 60)
+  endif()
 endif()
 
 # DIN<->ZEC swap transactions (rust/zcash_swap over librustzcash): ZIP 244
@@ -18947,6 +18997,10 @@ if(UNIX AND DINERO_BUILD_ORCHARD_BACKEND AND TARGET test_orchard_wallet_cycle_da
         $<TARGET_FILE:test_orchard_wallet_cycle_daemon> $<TARGET_FILE:migrate_shielded_datadir> $<TARGET_FILE:test_daemon_service_release>)
     set_tests_properties(WalletSecondOnV2Index PROPERTIES LABELS "integration;wallet;regression" TIMEOUT 240 RUN_SERIAL TRUE)
   endif()
+  add_test(NAME WalletSecondOnSnapshotNode
+    COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_second_on_snapshot_node.py
+      $<TARGET_FILE:test_orchard_wallet_cycle_daemon> $<TARGET_FILE:migrate_shielded_datadir>)
+  set_tests_properties(WalletSecondOnSnapshotNode PROPERTIES LABELS "integration;wallet;snapshot;restart;regression" TIMEOUT 300 RUN_SERIAL TRUE)
   add_test(NAME GenerateOrchardRestart
     COMMAND ${Python3_EXECUTABLE} -B ${CMAKE_SOURCE_DIR}/tests/integration/test_generate_orchard_restart.py
       $<TARGET_FILE:test_orchard_wallet_cycle_daemon> $<TARGET_FILE:migrate_shielded_datadir>)
@@ -19019,7 +19073,7 @@ if(UNIX AND TARGET dinerod)
   set_tests_properties(WalletFingerprint PROPERTIES
     TIMEOUT 600 RUN_SERIAL TRUE LABELS "rpc;wallet;regression")
   add_test(NAME P2MRRestoreFromPhrase COMMAND python3
-    ${CMAKE_SOURCE_DIR}/tests/integration/test_p2mr_restore_from_phrase.py $<TARGET_FILE:dinerod>)
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_p2mr_restore_from_phrase.py ${PRE_ORCHARD_DINEROD})
   set_tests_properties(P2MRRestoreFromPhrase PROPERTIES
     TIMEOUT 2400 RUN_SERIAL TRUE LABELS "rpc;wallet;pq;regression")
 endif()

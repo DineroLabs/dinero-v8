@@ -45,6 +45,9 @@ int main(int argc, char** argv) try {
 #ifndef DINERO_TEST_COUPLED_ORCHARD_RELEASE
     params.sixty_second_activation_height = 1;
 #endif
+    // A full snapshot carries the private history catalog, as on mainnet.
+    if (const char* v = std::getenv("DINERO_TEST_ORCHARD_CATALOG"); v && std::string(v) == "1")
+        params.orchard_catalog_commitment_activation_height = params.orchard_activation_height;
     const auto profile = dinero::ConsensusChecksum(params);
     params.magic = static_cast<uint32_t>(std::stoul(profile.substr(0, 8), nullptr, 16));
     if (params.magic == 0 || params.magic == 0xFABFB5DAu ||

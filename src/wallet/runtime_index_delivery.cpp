@@ -936,11 +936,17 @@ uint256 RecordedScripts(const std::string& bytes,std::string_view magic,const st
     if(r.Take(6)!=magic||r.Take(r.Number(2))!=identity)Fail("Coverage receipt owner mismatch");
     return r.Hash(); // Decode below checks complete framing and checksum.
 }
+Receipt ReadCoverageReceipt(const std::string& bytes,std::string_view magic,const std::string& identity,
+        const RuntimeWalletCoverageProjection& source) {
+    auto stored=Decode(bytes,identity,RecordedScripts(bytes,magic,identity),magic);
+    if(stored.profile!=source.ProfileDigest())Fail("Coverage receipt source mismatch");
+    return stored;
+}
 void CheckCoverageReceipt(const std::string& bytes,std::string_view magic,const std::string& identity,
         const RuntimeWalletCoverageProjection& source) {
-    const auto stored=Decode(bytes,identity,RecordedScripts(bytes,magic,identity),magic);
+    const auto stored=ReadCoverageReceipt(bytes,magic,identity,source);
     const auto& progress=stored.progress;
-    if(stored.profile!=source.ProfileDigest()||progress.origin_hash!=source.Origin().OriginHash()||
+    if(progress.origin_hash!=source.Origin().OriginHash()||
        progress.origin_height!=source.Origin().OriginHeight()||progress.cursor.sequence>source.Head().sequence)
         Fail("Coverage receipt source mismatch");
     const auto point=source.PrefixTip(progress.cursor);
@@ -1034,7 +1040,7 @@ struct V3IndexConnection {
 };
 std::optional<Receipt> V3Receipt(sqlite3* db,const WalletIndexV3OwnerToken& owner,
         const WalletManager::DatabaseLease& lease,const std::string& identity,
-        const uint256& scripts,bool reconcile=false,std::string* raw_receipt=nullptr) {
+        const uint256& scripts,bool reconcile=false,std::string* raw_receipt=nullptr,bool* other_scripts=nullptr) {
     Statement q(db,"SELECT receipt,invalidated FROM wallet_index_receipts_v3 WHERE wallet_identity=?");
     owner.BindCurrentIdentity(q.value,1,lease);
     const int rc=sqlite3_step(q.value);
@@ -1051,7 +1057,9 @@ std::optional<Receipt> V3Receipt(sqlite3* db,const WalletIndexV3OwnerToken& owne
         const int size=sqlite3_column_bytes(q.value,0);
         if(!bytes||size<=0||size>2048)Fail("Coverage v3 receipt malformed");
         const std::string serialized(bytes,size);
-        result=Decode(serialized,identity,scripts,"DNUI03");
+        const auto recorded=other_scripts?RecordedScripts(serialized,"DNUI03",identity):scripts;
+        if(other_scripts)*other_scripts=recorded!=scripts;
+        result=Decode(serialized,identity,recorded,"DNUI03");
         if(raw_receipt)*raw_receipt=serialized;
     } else if(invalid && !reconcile)Fail("Coverage v3 receipt invalidated");
     if(sqlite3_step(q.value)!=SQLITE_DONE)Fail("Coverage v3 receipt duplicated");
@@ -1298,8 +1306,12 @@ std::string SetAsideHistory(sqlite3_stmt* q,const char* reason) {
 CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const OrdinaryOwnership& scripts,
         const RuntimeWalletCoverageProjection& source,bool recover_missing_originated=false,
         bool allow_legacy_spenderless_spent=false,bool allow_proved_pre_origin_spend=false,
-        CoverageRowFindings* findings=nullptr) {
+        CoverageRowFindings* findings=nullptr,bool chain_decides=false) {
     CoverageOrdinaryPlan plan;int rc;
+    // A wallet can come from another copy of the chain data, with rows of a
+    // branch that this record never had. Where the record has passed their
+    // height (chain_decides), they are treated as after a disconnect.
+    const auto passed=[&](int64_t height){return chain_decides&&height>0&&height<=int64_t(source.TipHeight());};
     const bool cancel_unconfirmed=findings&&!findings->source_behind_headers;
     Statement coins(db,"SELECT wallet_id,txid,vout,amount,script_pubkey,height,is_coinbase,is_spent,spent_txid,spent_height FROM utxos");
     while((rc=sqlite3_step(coins.value))==SQLITE_ROW) {
@@ -1309,8 +1321,11 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
         // row it does not prove is set aside at a known tip; behind the
         // headers or above the checked tip it may still be synced.
         const auto unproved=[&](const char* reason) {
-            if(!findings)Fail(reason);
             const auto row_height=CoverageInt(q,5);
+            if(!findings) {
+                if(!passed(row_height))Fail(reason);
+                plan.existing_coins.erase(point);plan.cancelled_coins.insert(point);return;
+            }
             const auto row_spend=sqlite3_column_type(q,9)==SQLITE_NULL?0:CoverageInt(q,9);
             if(row_height>findings->tip_height||row_spend>findings->tip_height||!cancel_unconfirmed) {
                 ++findings->above_tip;return;
@@ -1351,6 +1366,11 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
             return script==coin.output.scriptPubKey&&amount==int64_t(coin.output.value.GetUna())&&
                 (height==coin.height||(findings&&height<=0))&&coinbase==coin.coinbase;
         };
+        // The id of a transaction fixes what it pays and to whom. A row that
+        // differs there is damaged, not from another copy of the chain.
+        if(chain_decides&&std::none_of(found->second.begin(),found->second.end(),[&](const auto& coin) {
+               return script==coin.output.scriptPubKey&&amount==int64_t(coin.output.value.GetUna())&&coinbase==coin.coinbase;}))
+            Fail("Coverage ordinary row lacks a proved version");
         if(legacy_spenderless) {
             // The old spendUTXO writer only set is_spent. Accept that exact
             // NULL/NULL form on the full-archive v3 recovery path when the
@@ -1387,8 +1407,10 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
                     (spent?(coin.spent&&spender==coin.spent->txid.AsUint256().GetHex()&&
                         spend_height==coin.spent->height):!coin.spent);
             });
-            if(!proved&&findings&&std::any_of(found->second.begin(),found->second.end(),matches_creation)) {
-                unseen_spend(height);continue;
+            if(!proved&&(findings||(spent&&passed(spend_height)))&&
+               std::any_of(found->second.begin(),found->second.end(),matches_creation)) {
+                if(findings)unseen_spend(height);
+                continue;
             }
             if(!proved){unproved("Coverage ordinary row lacks a proved version");continue;}
         }
@@ -1413,8 +1435,9 @@ CoverageOrdinaryPlan CoverageOrdinaryRows(sqlite3* db,int wallet_id,const Ordina
             const auto observed=source.ObservedTransactions().find(txid);
             if(observed==source.ObservedTransactions().end()||
                !std::any_of(observed->second.begin(),observed->second.end(),[&](const auto& h){return h.height==height&&h.coinbase==bool(coinbase);})) {
-                if(!findings)Fail("Coverage confirmed history lacks a proved version");
-                drop_history("not on this chain",height);continue;
+                if(findings){drop_history("not on this chain",height);continue;}
+                if(!passed(height))Fail("Coverage confirmed history lacks a proved version");
+                if(coinbase&&found==source.Transactions().end()){plan.cancelled_history.insert(id);continue;}
             }
             if(found==source.Transactions().end())plan.unconfirm_history.insert(id);
         }
@@ -1558,6 +1581,22 @@ void WriteCoverageOrdinary(sqlite3* db,int wallet_id,const OrdinaryOwnership& sc
 }
 } // namespace
 
+std::map<std::vector<uint8_t>,std::string> RuntimeIndexDelivery::UnknownScripts(UTXOIndex& index) {
+    index.RequireLegacyCoinAccess();
+    std::lock_guard<std::recursive_mutex> lock(index.db_mutex_);std::lock_guard<std::mutex> scripts(index.scripts_mutex_);
+    if(!index.db_)Fail("Coverage index read owner unavailable");
+    std::map<std::vector<uint8_t>,std::string> unknown;
+    Statement q(index.db_,"SELECT DISTINCT spk,path FROM wallet_utxos WHERE typeof(spk)='blob' AND typeof(path)='text'");
+    int rc;
+    while((rc=sqlite3_step(q.value))==SQLITE_ROW) {
+        const auto* bytes=static_cast<const uint8_t*>(sqlite3_column_blob(q.value,0));
+        const std::vector<uint8_t> script(bytes,bytes+sqlite3_column_bytes(q.value,0));
+        if(!index.watched_scripts_.contains(script)&&!index.historical_scripts_.contains(script))
+            unknown.emplace(script,reinterpret_cast<const char*>(sqlite3_column_text(q.value,1)));
+    }
+    if(rc!=SQLITE_DONE)Fail("Coverage index inventory incomplete");
+    return unknown;
+}
 bool RuntimeIndexDelivery::CoverageRequired(UTXOIndex& index,const std::string& identity,const HistoricalScripts* historical) {
     index.RequireLegacyCoinAccess();
     std::lock_guard<std::recursive_mutex> lock(index.db_mutex_);std::lock_guard<std::mutex> scripts(index.scripts_mutex_);
@@ -1594,6 +1633,28 @@ bool RuntimeOrdinaryDelivery::CoverageRequiredForWallet(WalletManager& wallet,UT
     // Always read both owners, even when the first already needs coverage.
     const bool index_required=RuntimeIndexDelivery::CoverageRequired(index,identity,&scripts.historical);
     transaction.Commit();return required||index_required;
+}
+
+std::optional<RuntimeIndexProgress> RuntimeOrdinaryDelivery::ReadPlace(WalletManager& wallet,uint64_t session) {
+    const auto lease=wallet.AcquireDatabaseLease();if(lease->Session()!=session||!lease->Database())Fail("Wallet delivery selection changed");
+    auto* db=lease->Database();OrdinaryTransaction transaction(db);const auto identity=ExistingIdentity(db);
+    std::optional<RuntimeIndexProgress> place;
+    if(OrdinaryColumns(db)) {
+        Statement q(db,"SELECT runtime_ordinary_receipt FROM wallet_meta WHERE id=1 AND runtime_ordinary_invalid=0 "
+                       "AND typeof(runtime_ordinary_receipt)='blob'");
+        const int rc=sqlite3_step(q.value);if(rc!=SQLITE_ROW&&rc!=SQLITE_DONE)Fail("Coverage ordinary metadata missing");
+        if(rc==SQLITE_ROW) {
+            const std::string receipt(static_cast<const char*>(sqlite3_column_blob(q.value,0)),sqlite3_column_bytes(q.value,0));
+            place=Decode(receipt,identity,RecordedScripts(receipt,"DNOW01",identity),"DNOW01").progress;
+        }
+    }
+    transaction.Commit();return place;
+}
+void RuntimeOrdinaryDelivery::ForgetPlace(WalletManager& wallet,uint64_t session) {
+    const auto lease=wallet.AcquireDatabaseLease();if(lease->Session()!=session||!lease->Database())Fail("Wallet delivery selection changed");
+    OrdinaryTransaction transaction(lease->Database());
+    Exec(lease->Database(),"UPDATE wallet_meta SET runtime_ordinary_receipt=NULL,runtime_ordinary_invalid=1 WHERE id=1");
+    transaction.Commit();
 }
 
 void RuntimeIndexDelivery::CheckCoverageImportedCohort(UTXOIndex& index,const RuntimeWalletOriginProjection& origin){
@@ -1652,14 +1713,76 @@ void RuntimeIndexDelivery::ReconcileCoverage(UTXOIndex& index,const RuntimeWalle
 }
 
 std::optional<RuntimeIndexProgress> RuntimeIndexDelivery::ReadForWalletV3(
-        WalletManager& wallet,UTXOIndex& index,uint64_t expected_session) {
+        WalletManager& wallet,UTXOIndex& index,uint64_t expected_session,bool* other_scripts) {
     const auto lease=wallet.AcquireDatabaseLease();
     if(!wallet.SoleDatabaseLeaseHeld()||lease->Session()!=expected_session)
         Fail("Coverage v3 wallet owner changed");
-    return ReadForWalletV3(index,*lease);
+    return ReadForWalletV3(index,*lease,other_scripts);
+}
+void RuntimeIndexDelivery::ForgetWalletV3(WalletManager& wallet,UTXOIndex& index,uint64_t expected_session) {
+    const auto lease=wallet.AcquireDatabaseLease();
+    if(!wallet.SoleDatabaseLeaseHeld()||lease->Session()!=expected_session||!lease->Database())
+        Fail("Coverage v3 wallet owner changed");
+    const auto owner=WalletIndexV3OwnerToken::Capture(*lease);
+    std::lock_guard<std::recursive_mutex> index_lock(index.db_mutex_);
+    if(index.open_mode_!=UTXOIndex::OpenMode::FullArchiveV3MetadataOnly || !index.db_ ||
+       index.atomic_write_active_ || !sqlite3_get_autocommit(index.db_))
+        Fail("Coverage v3 metadata index unavailable");
+    V3IndexConnection stored(std::filesystem::u8path(index.db_path_),true);
+    Exec(stored.db,"BEGIN IMMEDIATE");
+    try {
+        RequireFullArchiveWalletIndexV3(stored.db,std::filesystem::u8path(index.db_path_));
+        for(const char* sql:{"DELETE FROM wallet_utxos WHERE wallet_identity=?",
+                             "DELETE FROM wallet_index_receipts_v3 WHERE wallet_identity=?"}) {
+            Statement remove(stored.db,sql);owner.BindCurrentIdentity(remove.value,1,*lease);remove.Done();
+        }
+        owner.RequireCurrent(*lease);
+        Exec(stored.db,"COMMIT");
+    } catch(...) {
+        if(!sqlite3_get_autocommit(stored.db))sqlite3_exec(stored.db,"ROLLBACK",nullptr,nullptr,nullptr);
+        throw;
+    }
+}
+std::optional<std::map<std::vector<uint8_t>,std::string>> RuntimeIndexDelivery::RowsBeforeEnrollmentV3(
+        WalletManager& wallet,UTXOIndex& index,uint64_t expected_session) {
+    const auto lease=wallet.AcquireDatabaseLease();
+    if(!wallet.SoleDatabaseLeaseHeld()||lease->Session()!=expected_session||!lease->Database()||
+       lease->TypedTransparentState()!=WalletManager::LegacyTransparentState::Absent)
+        Fail("Coverage v3 wallet owner changed");
+    {   // A wallet without its delivery identity has no rows, and gets none here.
+        Statement column(lease->Database(),"SELECT 1 FROM pragma_table_info('wallet_meta') WHERE name='runtime_delivery_id'");
+        const int rc=sqlite3_step(column.value);if(rc==SQLITE_DONE)return {};
+        if(rc!=SQLITE_ROW)Fail("Coverage v3 wallet identity unavailable");
+        Statement id(lease->Database(),"SELECT runtime_delivery_id FROM wallet_meta WHERE id=1");
+        if(sqlite3_step(id.value)!=SQLITE_ROW)Fail("Coverage v3 wallet identity unavailable");
+        if(sqlite3_column_type(id.value,0)==SQLITE_NULL)return {};
+    }
+    const auto owner=WalletIndexV3OwnerToken::Capture(*lease);
+    const auto paths=V3RecordedPaths(*lease);
+    std::lock_guard<std::recursive_mutex> index_lock(index.db_mutex_);
+    if(index.open_mode_!=UTXOIndex::OpenMode::FullArchiveV3MetadataOnly || !index.db_ ||
+       index.atomic_write_active_ || !sqlite3_get_autocommit(index.db_))
+        Fail("Coverage v3 metadata index unavailable");
+    std::map<std::vector<uint8_t>,std::string> unknown;
+    Statement rows(index.db_,"SELECT DISTINCT spk,path FROM wallet_utxos WHERE wallet_identity=? "
+        "AND typeof(spk)='blob' AND typeof(path)='text'");
+    owner.BindCurrentIdentity(rows.value,1,*lease);
+    int rc;bool any=false;
+    while((rc=sqlite3_step(rows.value))==SQLITE_ROW) {
+        any=true;
+        const auto* bytes=static_cast<const uint8_t*>(sqlite3_column_blob(rows.value,0));
+        const std::vector<uint8_t> script(bytes,bytes+sqlite3_column_bytes(rows.value,0));
+        if(!paths.contains(script))unknown.emplace(script,reinterpret_cast<const char*>(sqlite3_column_text(rows.value,1)));
+    }
+    if(rc!=SQLITE_DONE)Fail("Coverage v3 row inventory incomplete");
+    if(any)return unknown;
+    Statement receipt(index.db_,"SELECT 1 FROM wallet_index_receipts_v3 WHERE wallet_identity=?");
+    owner.BindCurrentIdentity(receipt.value,1,*lease);rc=sqlite3_step(receipt.value);
+    if(rc!=SQLITE_ROW&&rc!=SQLITE_DONE)Fail("Coverage v3 receipt unavailable");
+    return rc==SQLITE_ROW?std::optional(unknown):std::nullopt;
 }
 std::optional<RuntimeIndexProgress> RuntimeIndexDelivery::ReadForWalletV3(
-        UTXOIndex& index,WalletManager::DatabaseLease& lease) {
+        UTXOIndex& index,WalletManager::DatabaseLease& lease,bool* other_scripts) {
     if(!lease.Database() || lease.TypedTransparentState()==WalletManager::LegacyTransparentState::Absent)
         Fail("Coverage v3 wallet owner changed");
     OrdinaryTransaction wallet_read(lease.Database());
@@ -1687,7 +1810,7 @@ std::optional<RuntimeIndexProgress> RuntimeIndexDelivery::ReadForWalletV3(
     try {
         RequireFullArchiveWalletIndexV3ReadGuards(index.db_,
             index.verified_v3_rollback_digest_,index.verified_v3_legacy_guard_digest_);
-        const auto receipt=V3Receipt(index.db_,owner,lease,identity,scripts);
+        const auto receipt=V3Receipt(index.db_,owner,lease,identity,scripts,false,nullptr,other_scripts);
         owner.RequireCurrent(lease);
         Exec(index.db_,"COMMIT");index_read_active=false;
         wallet_read.Commit();
@@ -2030,9 +2153,10 @@ RuntimeIndexProgress RuntimeOrdinaryDelivery::AdvanceCoverage(WalletManager& wal
          const auto pending=lease->ReadPendingPaymentsInTransaction(*pin);std::set<TxOutPoint> reserved;
          const auto reserve=[&](const TxOutPoint& point,uint64_t value,const std::vector<uint8_t>& script){
              const auto found=source.ObservedCoins().find(point);
-             if(!reserved.insert(point).second||found==source.ObservedCoins().end()||
+             // As in ReconcileCoverage: one that this record never had stays reserved.
+             if(!reserved.insert(point).second||(found!=source.ObservedCoins().end()&&
                 !std::any_of(found->second.begin(),found->second.end(),[&](const auto& coin){
-                    return coin.output.value.GetUna()==value&&coin.output.scriptPubKey==script;}))
+                    return coin.output.value.GetUna()==value&&coin.output.scriptPubKey==script;})))
                  Fail("Incremental encrypted pending input changed");
          };
          for(const auto& entry:ownership.current_inputs){uint256 hash;std::copy(entry.input.txid_wire.begin(),entry.input.txid_wire.end(),hash.begin());
@@ -2113,9 +2237,10 @@ WalletManager::BalanceSummary RuntimeOrdinaryDelivery::ReadCoverageBalance(Walle
     const auto reserve=[&](const std::string& id,uint32_t n,uint64_t value,const std::vector<uint8_t>& script){
         const TxOutPoint point{TxId(uint256::FromHexUnsafe(id)),n};
         const auto observed=source.ObservedCoins().find(point);
+        // As in ReconcileCoverage: one that this record never had stays reserved.
         if(point.txid.AsUint256().GetHex()!=id||!reservations.insert(id+":"+std::to_string(n)).second||
-           observed==source.ObservedCoins().end()||!std::any_of(observed->second.begin(),observed->second.end(),[&](const auto& coin){
-               return coin.output.value.GetUna()==value&&coin.output.scriptPubKey==script;}))
+           (observed!=source.ObservedCoins().end()&&!std::any_of(observed->second.begin(),observed->second.end(),[&](const auto& coin){
+               return coin.output.value.GetUna()==value&&coin.output.scriptPubKey==script;})))
             Fail("Balance pending input ownership changed");
     };
     for(const auto& input:ownership.current_inputs){uint256 hash;
@@ -2191,7 +2316,9 @@ void RuntimeOrdinaryDelivery::ReconcileCoverage(WalletManager& wallet,UTXOIndex&
         uint256 hash;std::copy(entry.input.txid_wire.begin(),entry.input.txid_wire.end(),hash.begin());
         if(!reserved.emplace(hash.GetHex(),entry.input.output_index).second)Fail("Coverage Orchard reservations overlap");
         const auto point=TxOutPoint{TxId(hash),entry.input.output_index};const auto coin=source.ObservedCoins().find(point);
-        if(coin==source.ObservedCoins().end()||
+        // An input that this record never had is from another copy of the chain
+        // data. Like a disconnected one it stays reserved.
+        if(coin!=source.ObservedCoins().end()&&
            !std::any_of(coin->second.begin(),coin->second.end(),[&](const auto& version){
                return version.output.value.GetUna()==entry.input.amount_una&&version.output.scriptPubKey==entry.input.script_pub_key;}))
             Fail("Coverage retained Orchard input is outside proved history");
@@ -2199,9 +2326,9 @@ void RuntimeOrdinaryDelivery::ReconcileCoverage(WalletManager& wallet,UTXOIndex&
     for(const auto& payment:pending)for(const auto& input:payment.inputs) {
         if(!reserved.emplace(input.txid,input.vout).second)Fail("Coverage ordinary and Orchard reservations overlap");
         const auto point=TxOutPoint{TxId(uint256::FromHexUnsafe(input.txid)),input.vout};const auto coin=source.ObservedCoins().find(point);
-        if(coin==source.ObservedCoins().end()||point.txid.AsUint256().GetHex()!=input.txid||
+        if(point.txid.AsUint256().GetHex()!=input.txid||(coin!=source.ObservedCoins().end()&&
            !std::any_of(coin->second.begin(),coin->second.end(),[&](const auto& version){
-               return version.output.value.GetUna()==input.amount_una&&version.output.scriptPubKey==input.script;}))
+               return version.output.value.GetUna()==input.amount_una&&version.output.scriptPubKey==input.script;})))
             Fail("Coverage retained payment input is outside proved history");
         // A disconnected input remains reserved in its authenticated pending
         // owner. Source reconciliation never discards or resubmits its body.
@@ -2209,7 +2336,7 @@ void RuntimeOrdinaryDelivery::ReconcileCoverage(WalletManager& wallet,UTXOIndex&
     // A spend this wallet did not record (a raw transaction, or another device
     // with the same recovery words) is proved by the chain. Record its net
     // amount, as a rescan does; refusing it would stop the wallet for good.
-    const auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source,true);
+    const auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source,true,false,false,nullptr,true);
     if(OrdinaryColumns(db)) {
         Statement q(db,"SELECT runtime_ordinary_receipt,runtime_ordinary_invalid FROM wallet_meta WHERE id=1");
         if(sqlite3_step(q.value)!=SQLITE_ROW)Fail("Coverage ordinary metadata missing");
@@ -2266,11 +2393,8 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverage(WalletManager& 
     // explicit recovery path that can authenticate those operations.
     if(!lease->ReadPendingPaymentsInTransaction(*pin).empty())
         Fail("Legacy transparent migration has pending payments");
-    {
-        Statement pending(db,"SELECT 1 FROM transactions WHERE height=0 AND category IN ('send','shield','unshield') LIMIT 1");
-        if(sqlite3_step(pending.value)!=SQLITE_DONE)
-            Fail("Legacy transparent migration has unresolved local history");
-    }
+    if(WalletManager::HasUnminedOutgoing(db))
+        Fail("Legacy transparent migration has unresolved local history");
     if(!source.replay_ || source.Head()!=source.replay_->Head())
         Fail("Legacy transparent coverage is not the complete checked source");
     std::map<std::vector<uint8_t>,std::string> watched;
@@ -2390,7 +2514,9 @@ void RuntimeOrdinaryDelivery::ReconcileLegacyTransparentCoverageV3(WalletManager
             const int n=sqlite3_column_bytes(q.value,0);
             if(sqlite3_column_type(q.value,0)!=SQLITE_BLOB||!bytes||n<=0||n>2048)
                 Fail("Coverage v3 ordinary receipt malformed");
-            CheckCoverageReceipt(std::string(bytes,n),"DNOW01",origin.identity_,source);
+            // It may come from another copy of the chain (a copied wallet, a new
+            // download). Then it is as good as none: this replay proves every row.
+            (void)ReadCoverageReceipt(std::string(bytes,n),"DNOW01",origin.identity_,source);
         }
         if(sqlite3_step(q.value)!=SQLITE_DONE)Fail("Coverage v3 ordinary metadata incomplete");
         OrdinaryGuards(db,false);
@@ -2622,7 +2748,7 @@ void RuntimeOrdinaryDelivery::ReconcileNativeTransparentCoverageV3(WalletManager
             uint256 hash;std::copy(txid.begin(),txid.end(),hash.begin());
             if(!reserved.emplace(hash.GetHex(),vout).second)Fail("Native coverage v3 Orchard reservations overlap");
             const auto coin=source.ObservedCoins().find(TxOutPoint{TxId(hash),vout});
-            if(coin==source.ObservedCoins().end() ||
+            if(coin!=source.ObservedCoins().end() &&  // Else: as in the v2 rules.
                !std::any_of(coin->second.begin(),coin->second.end(),[&](const auto& version){
                    return version.output.value.GetUna()==amount&&version.output.scriptPubKey==script;}))
                 Fail("Native coverage v3 retained Orchard input is outside proved history");
@@ -2632,15 +2758,15 @@ void RuntimeOrdinaryDelivery::ReconcileNativeTransparentCoverageV3(WalletManager
                 Fail("Native coverage v3 ordinary and Orchard reservations overlap");
             const auto point=TxOutPoint{TxId(uint256::FromHexUnsafe(input.txid)),input.vout};
             const auto coin=source.ObservedCoins().find(point);
-            if(coin==source.ObservedCoins().end() || point.txid.AsUint256().GetHex()!=input.txid ||
+            if(point.txid.AsUint256().GetHex()!=input.txid || (coin!=source.ObservedCoins().end() &&
                !std::any_of(coin->second.begin(),coin->second.end(),[&](const auto& version){
-                   return version.output.value.GetUna()==input.amount_una&&version.output.scriptPubKey==input.script;}))
+                   return version.output.value.GetUna()==input.amount_una&&version.output.scriptPubKey==input.script;})))
                 Fail("Native coverage v3 retained payment input is outside proved history");
         }
     }
     // Same recovery flags as the legacy V3 writer: a restored native wallet
     // has no local history for its proved on-chain spends.
-    const auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source,true,true,true);
+    const auto plan=CoverageOrdinaryRows(db,wallet.current_wallet_id_,scripts,source,true,true,true,nullptr,true);
     if(OrdinaryColumns(db)) {
         Statement q(db,"SELECT runtime_ordinary_receipt,runtime_ordinary_invalid FROM wallet_meta WHERE id=1");
         if(sqlite3_step(q.value)!=SQLITE_ROW)Fail("Native coverage v3 ordinary metadata missing");
@@ -2651,7 +2777,9 @@ void RuntimeOrdinaryDelivery::ReconcileNativeTransparentCoverageV3(WalletManager
             const int n=sqlite3_column_bytes(q.value,0);
             if(sqlite3_column_type(q.value,0)!=SQLITE_BLOB||!bytes||n<=0||n>2048)
                 Fail("Native coverage v3 ordinary receipt malformed");
-            CheckCoverageReceipt(std::string(bytes,n),"DNOW01",origin.identity_,source);
+            // It may come from another copy of the chain (a copied wallet, a new
+            // download). Then it is as good as none: this replay proves every row.
+            (void)ReadCoverageReceipt(std::string(bytes,n),"DNOW01",origin.identity_,source);
         }
         if(sqlite3_step(q.value)!=SQLITE_DONE)Fail("Native coverage v3 ordinary metadata incomplete");
         OrdinaryGuards(db,false);

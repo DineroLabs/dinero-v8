@@ -4438,6 +4438,14 @@ Enter destination address:</source>
         <source>Refresh Wallet</source>
         <translation>ウォレットを更新</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>この残高には公開コインが含まれていない可能性があります。</translation>
+    </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>1回の支払いで送れるのはコインの一部だけです。残りは別の支払いで送ってください。</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -7298,6 +7306,130 @@ Please try again.</source>
         <source>wait for the current payment to finish</source>
         <translation>現在の支払いが完了するまでお待ちください</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>プライベート残高</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>プライベートコインを更新</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>切り替え前のコインを移動し、使えるようにします。コインは引き続きあなたのもので、プライベートのままです。</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>このうち %1 DIN は、使う前に一度更新が必要です。コインは引き続きあなたのもので、プライベートのままです。</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>このうち %1 DIN を更新中です。次のブロックの後に使えます。</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>ウォレットが決めます。送信前に確認できます。</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>プライベートコインの更新が終わるまでお待ちください</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>受取人に新しいプライベートアドレス（%1…）を確認してください。このアドレスは切り替え前のものです</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>切り替えまでお待ちください。この新しいプライベートアドレスはそれ以降に使えます</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>プライベートアドレス（%1…）を入力してください</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>数ブロックお待ちください。プライベート残高からの公開支払いはまだ利用できません</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>ノードの応答を理解できませんでした。何も送信されていません。</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>現在、1 回の支払いで送れるのは最大 %1 DIN です。</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>現在、このアカウントに使えるコインはありません。</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>残りを使うにはプライベートコインを更新してください。</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>次のブロックの後に、さらに多く使えます。</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>続行するには、ウォレットのロックを解除してもう一度ボタンを押してください。</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>ノードの応答を理解できませんでした。</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>プライベートコインを更新しました。次のブロックの後に使えます。</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>更新するものはありません。</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>%1 DIN のプライベートコインを更新しますか？</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>コインはこのウォレットに残り、プライベートのままです。手元に %1 DIN が残り、ネットワーク手数料として %2 DIN を支払います。1 分ほどかかる場合があります。</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>更新</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>プライベートコインを更新中 — ステップ %1/%2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>プライベートコインを更新中…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>未送信</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>オープンソースの Orchard と Halo 2 の技術を基に構築された、Dinero 独自のシールドプールです。</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>プライベートコインはブロック %1 でアップグレードされます（あと %2 ブロック、%3）。今は何もする必要はありません。そのブロックの後に「プライベートコインを更新」を一度押し、新しいプライベートアドレスを相手に伝えてください。直前に送ったプライベートな支払いは完了しないことがあります。その場合、コインはあなたのもののままです。</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>切り替えに間に合わず — 未送信</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>期限切れ — 何も送信されていません</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>このうち %1 DIN は使用できません。コインが小さすぎて、ネットワーク手数料の方が高くなります。</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -7506,6 +7638,42 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>同名のウォレットがすでにあります。変更はありません。復元するウォレットに新しい名前を付けてください。</translation>
     </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>チェーン全体を読み込む</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero は、チェーン全体を読み込む新しいデータフォルダーを用意して、今すぐ再起動できます。</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>その後、最初のブロックからすべてのブロックを読み込みます。これには何時間もかかり、約 32 GB の空き容量が必要です。現在お使いのフォルダーはそのまま残ります。
+
+復元用の単語を手元に用意してください。Dinero は単語を保存しません。再起動後すぐに、もう一度復元してください。ブロックの読み込みが進むにつれて、コインが表示されます。</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>用意して再起動</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>今はしない</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>このディスクの空き容量が足りません。約 32 GB が必要です。何も変更されていません。</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero は新しいデータフォルダーを用意できませんでした。何も変更されていません。
+
+コード: %1</translation>
+    </message>
 </context>
 <context>
     <name>WelcomePage</name>
@@ -7678,6 +7846,10 @@ Taproot アドレスは復元済みです。P2MR 資金を復元するには「�
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ 一部を復元できませんでした%1。ウォレットがロック中の場合は解除し、「ウォレットを再スキャン」をクリックしてください。</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>何も変更されていません。コインは安全です。この Dinero は、すばやく起動できるようにスナップショットから設定されました。そのため、どのコインが復元用の単語のものかを示す古いブロックがありません。単語は、最初のブロックからチェーン全体を読み込むデータフォルダーで復元する必要があります。これには何時間もかかり、約 32 GB の空き容量が必要です。</translation>
     </message>
 </context>
 <context>

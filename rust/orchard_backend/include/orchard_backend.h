@@ -2,6 +2,8 @@
 namespace dinero::wallet::detail { class RuntimeReplayAuthorizationRetention; }
 
 #include "orchard_backend_ffi.h"
+// By path: builds without the backend also read this header, with no fork include directory.
+#include "../../shielded_fork/include/dinero_shielded_v2.h"
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -19,11 +21,18 @@ public:
     [[nodiscard]] static OrchardFrontier Empty();
     [[nodiscard]] static OrchardFrontier Decode(std::span<const std::uint8_t> bytes);
     [[nodiscard]] OrchardFrontier Append(std::span<const Hash> commitments) const;
+    [[nodiscard]] OrchardFrontier AppendNative(std::span<const Hash>, uint32_t exit_count) const;
+    [[nodiscard]] OrchardFrontier HistoricalTree() const;
+    [[nodiscard]] bool IsNative() const noexcept;
     const Hash& Root() const noexcept { return root_; }
     std::uint64_t Size() const noexcept { return size_; }
     const std::vector<std::uint8_t>& Bytes() const noexcept { return bytes_; }
 private:
     explicit OrchardFrontier(const DineroOrchardFrontier& result);
+    OrchardFrontier(Hash root, uint64_t size, std::vector<uint8_t> bytes)
+        : root_(root), size_(size), bytes_(std::move(bytes)) {}
+    static OrchardFrontier DecodeNative(std::span<const uint8_t>);
+    static OrchardFrontier Native(std::span<const uint8_t> historical, uint64_t exits, const dinero_shielded_v2_frontier&);
     const Hash root_;
     const std::uint64_t size_;
     const std::vector<std::uint8_t> bytes_;
@@ -72,12 +81,15 @@ public:
     std::int64_t RequiredValueBalance() const noexcept { return required_balance_; }
 private:
     friend class ParsedBundle;
+    friend class TransactionEnvelope;
     friend class WalletBundlePlan;
     SigningContext(SigningDomain domain, std::uint32_t lock_time,
                    std::vector<ResolvedInput> inputs,
                    std::vector<TransparentOutput> outputs,
                    std::uint64_t fee, std::int64_t required_balance);
     Hash Digest(const DineroOrchardFacts& facts) const;
+    // The same context for a Dinero funding. It points into this object and `coins`.
+    dinero_shielded_v2_funding_context Funding(std::vector<dinero_shielded_v2_coin>& coins) const;
     const SigningDomain domain_;
     const std::uint32_t lock_time_;
     const std::vector<ResolvedInput> inputs_;
@@ -107,7 +119,9 @@ private:
     // Exact process-local retention, only after a genuine verified capture.
     friend class dinero::wallet::detail::RuntimeReplayAuthorizationRetention;
     friend class ParsedBundle;
+    friend class TransactionEnvelope;
     friend class WalletNote;
+    friend class WalletBundlePlan;
     VerifiedAuthorization(std::shared_ptr<const DineroOrchardHandle> handle,
                           DineroOrchardFacts facts, Hash digest);
     const std::shared_ptr<const DineroOrchardHandle> handle_;
@@ -126,9 +140,12 @@ public:
 private:
     // Exact process-local retention, only after a genuine verified capture.
     friend class dinero::wallet::detail::RuntimeReplayAuthorizationRetention;
+    friend class TransactionEnvelope;
     ParsedBundle(std::shared_ptr<const DineroOrchardHandle> handle,
                  DineroOrchardFacts facts);
     const std::shared_ptr<const DineroOrchardHandle> handle_;
     const DineroOrchardFacts facts_;
 };
+// Unverified facts of a Dinero funding in the common form.
+[[nodiscard]] DineroOrchardFacts FundingFacts(const dinero_shielded_v2_funding_facts&);
 } // namespace dinero::orchard

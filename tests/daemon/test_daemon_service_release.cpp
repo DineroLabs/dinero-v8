@@ -207,7 +207,7 @@ int main(int argc, char** argv) try {
         if (!app.Start()) throw std::runtime_error("daemon Start failed");
         bool expects_notifications=false;
 #ifdef DINERO_HAS_ORCHARD_RUNTIME_READER
-        expects_notifications=!::GetConfig().utreexo_stateless && dinero::Params().orchard_activation_height!=UINT32_MAX;
+        expects_notifications=dinero::Params().orchard_activation_height!=UINT32_MAX;
 #endif
         auto installed_notifications=dinero::RuntimeDeliveryStartupTestAccess::Installed(*ctx.chainstate);
         if (static_cast<bool>(installed_notifications)!=expects_notifications ||

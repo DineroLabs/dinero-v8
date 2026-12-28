@@ -165,6 +165,21 @@ std::unique_ptr<OrchardProofJobs::Submission> OrchardProofJobs::PrepareOwned(
     found->second.intent=std::move(intent);
     return submission;
 }
+void OrchardProofJobs::DropOwnedExcept(const Binding& wallet,const std::set<Hash>& operations) {
+    std::list<Impl::Job> discard; // Destroyed after the lock is released.
+    std::lock_guard lock(impl_->mutex);
+    for (auto it=impl_->jobs.begin(); it!=impl_->jobs.end();) {
+        auto& job=it->second;
+        if (job.unpublished || !job.binding || !wallet.instance || job.binding->instance!=wallet.instance ||
+            job.binding->session!=wallet.session || operations.contains(it->first)) { ++it; continue; }
+        if (job.state==State::Running) job.state=State::CancelRequested;
+        if (job.state==State::CancelRequested) { ++it; continue; }
+        if (job.state==State::Queued) std::erase(impl_->queued,it->first);
+        discard.push_back(std::move(job));
+        it=impl_->jobs.erase(it);
+    }
+    impl_->changed.notify_all();
+}
 OrchardProofJobs::Capture OrchardProofJobs::CaptureOwned(
         const Hash& id,const Binding& binding,const OrchardOperationQueue& authenticated) const {
     const auto entry=authenticated.Entries().find(id);

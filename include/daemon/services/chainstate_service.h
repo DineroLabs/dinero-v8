@@ -68,6 +68,7 @@ class MempoolChainstateReadGuard;
 class MiningChainstateReadGuard;
 class OrchardMiningTemplate;
 class OrchardBlockCandidate;
+struct RecoveryTailBlock;
 class OrchardBoundaryReplay;
 class PreparedOrchardParent;
 class PreparedHistoricalCatalogRange;
@@ -211,6 +212,9 @@ public:
     // An incomplete legacy wallet on this class needs the offline v3 upgrade
     // (WalletManager::MarkFullArchiveV2LegacySource); never auto-migrated.
     bool FullArchiveV2LegacySourceClass(const UTXOIndex& index);
+    // A stateful node on an authenticated Orchard (v6) snapshot base. Its v2
+    // wallet index has one delivery receipt and cannot be updated to v3.
+    bool FullNodeStartedFromOrchardSnapshot();
     // Can a wallet created on this node now ever be credited by it? A wallet
     // created by 8.2 is a native wallet: it is served through the v3 wallet
     // index (a node synced from the first block), through an authenticated
@@ -458,7 +462,8 @@ public:
     // Phase 40: Chain Activation (foundation for reorg logic)
     // Activates the best chain tip and notifies dependent services
     // Phase 41: Now includes full reorg logic via BlockIndex graph
-    void ActivateBestChain();
+    // False when another thread was already at it and nothing was tried here.
+    bool ActivateBestChain();
 
     // Phase 41: BlockIndex Management
     // Create or find block index entry in the chain graph
@@ -568,9 +573,17 @@ public:
 
     // Block invalidation (production-safe, all networks)
     // Mark a block and all descendants as invalid; disconnect from active chain if needed.
-    bool InvalidateBlock(const uint256& hash, std::string& error);
+    // The caller that undoes a branch in parts leaves the choice of the next
+    // chain to the last part.
+    bool InvalidateBlock(const uint256& hash, std::string& error, bool choose_next_chain = true);
     // Clear invalid flags from a block and descendants; re-evaluate for best chain.
     bool ReconsiderBlock(const uint256& hash, std::string& error);
+    // Blocks that an older version connected are not checked again, so a node
+    // that is updated after the start of the Dinero pool could stay on a branch
+    // the network refuses. Undo such a branch from its first block with an
+    // old-format private transaction. Run once at start-up, before any peer.
+    // False: there is such a branch and it could not be undone.
+    bool LeaveOldShieldedRulesBranch(std::string& error);
 
     // Regtest maintenance helpers (used by invalidateblock path)
     // Rebind in-memory active tip pointer to a specific block hash.
@@ -891,6 +904,19 @@ public:
                !ibd_network_height_.compare_exchange_weak(
                    observed, peer_height, std::memory_order_relaxed)) {}
     }
+    // A peer has shown every header it has, and the headers carry the minimum
+    // work of this network. From then on they say how high the network is. That
+    // peer may be behind itself, so others that report more have a minute to
+    // show it.
+    void NoteHeadersComplete(std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now()) {
+        auto first = headers_complete_since_.load(std::memory_order_relaxed);
+        while (now < first &&
+               !headers_complete_since_.compare_exchange_weak(first, now, std::memory_order_relaxed)) {}
+    }
+    bool NetworkHeadersKnown() const;
+    // The best valid header, or before that the height that peers reported.
+    // 0 if nothing is known.
+    uint32_t GetNetworkHeight() const;
     // Attempt to bootstrap from snapshot during IBD
     bool TrySnapshotBootstrap(const std::filesystem::path& snapshot_path);
 
@@ -947,6 +973,9 @@ public:
     // chain; give up (→ full IBD) if headers passed the base height without it.
     // Safe no-op when no bootstrap is pending.
     void TryDeferredSnapshotBootstrap();
+    // False while the best header chain has less work than Params().nMinimumChainWork.
+    // No snapshot is loaded then: a chain with little work may not hand over its coins.
+    bool HeadersReachMinimumWork() const;
 
     // Check if node services are ready (RPC, mining, wallets)
     bool AreServicesReady() const;
@@ -1038,6 +1067,9 @@ public:
      */
     void AnnounceTip();
 
+    // Tells the peers about a tip that no accepted block announced.
+    void AnnounceNewTip();
+
     // Block query methods (ChainDB-backed legacy compatibility helpers)
     bool hasBlock(uint32_t height) const;
     std::string getBlock(uint32_t height) const;
@@ -1083,6 +1115,11 @@ public:
     // Verifies the compiled genesis body, every durable/live coin and forest.
     // Does not create validation markers or certify any later historical tip.
     StatusOr<uint256> getVerifiedGenesisBlockHash() const;
+    // One stored block from the Orchard activation on, as its transparent
+    // effects, for the wallet's rescan (storage::ChainDbWalletView). Like the
+    // reader for older blocks it takes no chain lock: the rescan holds the
+    // wallet, which comes after the chain in the lock order.
+    std::function<bool(const uint256&, int32_t, RecoveryTailBlock&)> typedWalletBlockReader() const;
     StatusOr<CanonicalOutputInclusion> getCanonicalOutputInclusion(
         const uint256& txid, uint32_t output, uint32_t height) const;
 
@@ -1276,6 +1313,13 @@ public:
     // exact canonical head under the selected lock and hold it through the
     // shared ordinary/Orchard reservation commit. No admission or relay here.
     // Missing source or unknown wallet catalog refuses; no empty fallback.
+    // A payment is refused while the wallet's private accounts have not read
+    // the newest block. Ask here first, before the payment takes a new change
+    // address: the wallet's whole history is checked again after each new
+    // address, so refused attempts that each make one keep the accounts from
+    // ever catching up. True when there is no private account or its position
+    // cannot be read here: the payment itself decides then.
+    bool PrivateAccountsHaveReadTip(WalletManager&) const;
     SignResult signAndStageRuntimeWalletPayment(WalletManager&,
         const WalletSigningIdentity&,const UnsignedTransaction&,const PendingPaymentIntent&);
     // Ordinary RPC routing. A checked pre-activation state with no retained
@@ -1341,7 +1385,13 @@ public:
     // bounded, resumable recovery once while the wallet is unlocked and
     // clears the mark when it completes. Best effort: a refusal only retries
     // on the next pass. Caller holds the wallet-index use and no lease/lock.
-    void continueRestoredOrchardAccount0(WalletManager&, uint64_t expected_session);
+    // True if blocks are left that the next pass can take at once.
+    bool continueRestoredOrchardAccount0(WalletManager&, uint64_t expected_session);
+    // Private accounts that come from another copy of the chain (a new
+    // download, a copied wallet) are read again, once this node is in sync and
+    // the wallet is unlocked. Returns how many; nothing means "not now". Same
+    // caller as above, after a refused pass. Throws if the reading failed.
+    std::optional<size_t> rescanOtherRecordOrchardAccounts(WalletManager&, uint64_t expected_session);
     // The v2 worker body; the public entry adds the restored-wallet step.
     StatusOr<std::shared_ptr<const RuntimeEnrolledWalletRecoveryResult>>
         resumeRuntimeWalletRecoveryIfNeededImpl(WalletManager&, UTXOIndex&, uint64_t expected_session,
@@ -1361,6 +1411,12 @@ public:
     // never falls back to mixed replay or earns missing transparent baselines.
     StatusOr<std::shared_ptr<const RuntimeOrchardCatalogRecoveryResult>>
         resumeRuntimeImportedOrchardRecovery(WalletManager&,UTXOIndex&,uint64_t expected_session);
+    // The private accounts of a wallet whose public coins this node can never
+    // prove: it started from a snapshot, and the wallet is older or came from
+    // its words. They follow the blocks on their own. Null means NOT this
+    // composition; the public side stays refused.
+    StatusOr<std::shared_ptr<const RuntimeOrchardCatalogRecoveryResult>>
+        resumeRuntimeSnapshotOrchardDelivery(WalletManager&,UTXOIndex&,uint64_t expected_session);
     // Null ONLY for another source composition or BOTH absent baselines.
     // Every failed/partial/invalid mixed attempt remains closed, never fallback.
     StatusOr<std::shared_ptr<const RuntimeImportedMixedRecoveryResult>>
@@ -1376,9 +1432,18 @@ public:
     // Refuses outer selected ownership. No plan deletion, acknowledgment,
     // relay or promise of continuing pool membership. A partial pool prefix
     // may remain after operational failure; retained source remains retryable.
+    // Once per tip: lets the pool drop private payments that no block can take.
+    void reviewPendingOrchard();
+    // Takes these transactions, and all that spend from them, out of the pool.
+    void dropPendingTransactions(const std::vector<uint256>& txids);
     StatusOr<std::shared_ptr<const RuntimeReorgReadmission>> readmitRuntimeReorg(
         const RuntimeOutboxCursor& after, size_t maximum_blocks = 2048,
-        size_t maximum_bytes = 64 * 1024 * 1024) const;
+        size_t maximum_bytes = 64 * 1024 * 1024, uint32_t settled_after_blocks = 100) const;
+    // Lets go of the open wallet's deposits that spend from one of these lost
+    // transactions, so that their other coins are free again. Returns the
+    // signed ones. Caller holds the wallet and wallet-index use and no lease.
+    std::vector<uint256> releaseLostDeposits(WalletManager&, uint64_t expected_session,
+        const std::set<std::string>& lost) const;
 
     // Checked outbox-origin facts for the ordinary and optional index domains.
     // Captures wallet identity briefly, releases it before all chain reads,
@@ -1493,7 +1558,8 @@ public:
     bool QueueReplayMetadataResponse(const std::string& peer, const uint256& hash,
         uint32_t height, const consensus::BlockUtreexoData& proof,
         const consensus::UtreexoHash& root_after);
-    void PumpReplayMetadataRecovery();
+    // True when it brought more work and there is more to connect at once.
+    bool PumpReplayMetadataRecovery();
 
     // Serialize sidecar publication with repair's read/compare/write. If both
     // locks are needed, acquire activation_mutex_ first; release this lock
@@ -1754,6 +1820,10 @@ public:
     // Side bodies use their own header ancestry and return STORED_NOT_VALIDATED
     // until canonical application; active-tip coins never validate other parents.
     std::optional<BlockAcceptResult> TryAcceptOrchardBlockFromRPC(const std::string& hex);
+    // The answer to a block whose header is new to this node and does not pass
+    // the header rules. The header alone decides it, before the body is read.
+    // nullopt: nothing speaks against it yet, or this node cannot tell.
+    std::optional<BlockAcceptResult> RefuseNewOrchardHeader(const BlockHeader& header, uint32_t height);
 
     // Verify one Orchard-funded wallet envelope against the actual selected
     // persisted/live/validated state under activation ownership. Caller holds
@@ -1878,7 +1948,7 @@ private:
     // One completed immutable boundary proof per service/profile/parent. This
     // mutex is acquired only outside the selected-chain lock.
     struct BoundaryParentCache;
-    enum class BoundaryWait { NoWait, Mining };
+    enum class BoundaryWait { NoWait, Mining, Producer };
     std::unique_ptr<PreparedOrchardParent> PrepareSelectedOrchardParentImpl(
         bool prepare_catalog, BoundaryWait wait);
     std::timed_mutex boundary_parent_cache_mutex_;
@@ -1951,7 +2021,7 @@ private:
     friend struct OrchardCompactTransitionTestAccess;
     bool CheckCompactTransitionUnderLock(const std::vector<CBlockIndex*>&,
         const std::vector<CBlockIndex*>&);
-    bool InvalidateBlockPass(const uint256&,std::string&,const PreparedOrchardOutgoing*);
+    bool InvalidateBlockPass(const uint256&,std::string&,const PreparedOrchardOutgoing*,bool choose_next_chain);
     struct ActivationParentPlan {
         using Entry=OrchardIndexBeforeImage;
         static Entry Capture(const CBlockIndex&);
@@ -2055,6 +2125,15 @@ private:
         const std::optional<RuntimeOutboxCursor>& captured_head = std::nullopt,
         bool fresh_empty_prefix = false,
         const std::optional<std::pair<uint32_t,uint256>>& snapshot_base_origin = std::nullopt) const;
+    // The record ends at the tip, and as far as this node knows that is the
+    // tip of the network. Caller holds snapshot_load_mutex_ and activation_mutex_.
+    bool RecordEndsAtSyncedTipUnderLock(const RuntimeOutboxCursor& head,const uint256& tip,uint32_t height);
+    bool RecordEndsAtSyncedTip();
+    // The block of the full snapshot this node started from, if its runtime
+    // log begins right above it.
+    std::optional<std::pair<uint32_t,uint256>> FullSnapshotLogBase() const;
+    std::optional<RuntimeOrchardCatalogRecoveryResult> deliverOrchardCatalog(WalletManager&,uint64_t session,
+        const RuntimeAccountReplay&,size_t max_events,const std::function<bool()>& same_source);
     // #939 phase 3: Orchard account delivery for a native-complete wallet on a
     // full-archive v3 source. Writes Orchard account state only.
     // False success means a bounded, durable Orchard prefix was applied and
@@ -2099,6 +2178,16 @@ private:
         std::unique_ptr<const ImportedWalletSource>* publication_source=nullptr);
     MempoolSelectionValidation ValidateOrchardSelectionProofsUnderLock(
         std::span<const MempoolProofView>, uint32_t);
+    MempoolOrchardReview ReviewOrchardPoolProofsUnderLock(std::span<const MempoolProofView>);
+    // Fills in which refused payments of an undone plan are lost. Looks for the
+    // other payment in the blocks from `first` to `last`.
+    void FindLostPayments(RuntimeReorgReadmission&, uint32_t first, uint32_t last, uint32_t settled_after_blocks) const;
+    // Pool policy only, under activation_mutex_: private bodies whose proofs
+    // passed. Holds at most the waiting bodies and the newest one.
+    struct CheckedOrchardPoolBodies;
+    std::shared_ptr<CheckedOrchardPoolBodies> checked_orchard_pool_bodies_;
+    uint64_t orchard_pool_proof_checks_=0;
+    uint256 orchard_pool_reviewed_tip_;
     // Storage-layout startup regression exercises the actual loader without
     // booting network/wallet services. No public runtime mutation API is added.
     friend struct ShieldedStateStartupTestAccess;
@@ -2494,6 +2583,16 @@ private:
     const class CBlockIndex* import_pass_branch_data_proven_ = nullptr;
     // How many times HasBranchDataToConnectedBase walked a whole branch.
     uint64_t branch_data_full_walks_ = 0;
+    // How far the best header chain above the tip has been queued already. While
+    // that chain and the tip only grow, the next import starts there. Forgotten
+    // when a block leaves the queue for another reason than its child's arrival.
+    struct ForwardImport {
+        uint256 best_header;
+        uint32_t tip_height = 0;
+        uint32_t next = 0;  // The first block that is not queued yet.
+    };
+    std::optional<ForwardImport> forward_import_;
+    uint64_t branch_entries_imported_ = 0;  // Looked at by all imports so far.
     consensus::ActivationRetryTracker activation_retries_;
     OrchardRefusedBlocks refused_orchard_blocks_;
     // Stops offering an invalid block and everything built on it, and offers
@@ -2508,6 +2607,7 @@ private:
     void WithdrawCandidateUnderLock(class CBlockIndex* index);
     // Damaged copies thrown away whose block should be requested again.
     std::set<uint256> pending_orchard_refetches_;
+    uint64_t discarded_orchard_copies_{0};  // Under activation_mutex_.
     // The candidate whose preparation failed last without blaming a block.
     std::optional<uint256> last_undecided_activation_;
     std::unordered_map<uint256, std::vector<class CBlockIndex*>> orphan_pool_;
@@ -2672,7 +2772,7 @@ private:
     std::string bg_validation_error_;              // Error message if failed
     std::unique_ptr<std::thread> bg_validation_thread_;  // Background validation worker
     std::atomic<bool> bg_validation_should_stop_{false}; // Signal to stop worker
-    std::atomic<bool> snapshot_import_stop_requested_{false}; // Shutdown-only import cancellation
+    std::atomic<bool> snapshot_import_stop_requested_{false}; // Shutdown only: ends an import and wallet replays
     mutable std::mutex bg_validation_mutex_;       // Protects background validation state
 
     // #298 wake-on-store: a newly stored backfill body fires the scheduler's
@@ -2709,7 +2809,12 @@ private:
 
     // Phase 45: IBD state (snapshot-accelerated initial block download)
     std::atomic<IBDStatus> ibd_status_{IBDStatus::NotInIBD};  // Current IBD status
-    std::atomic<uint32_t> ibd_network_height_{0};             // Estimated network height
+    std::atomic<uint32_t> ibd_network_height_{0};             // Highest height that a peer reported
+    // The wallet session in which a v3 wallet was last certified again because
+    // its file and its index did not fit: once is enough for each.
+    std::atomic<uint64_t> v3_renewed_session_{0};
+    std::atomic<std::chrono::steady_clock::time_point> headers_complete_since_{
+        std::chrono::steady_clock::time_point::max()};        // See NoteHeadersComplete
     std::chrono::steady_clock::time_point ibd_last_update_; // Last time we checked IBD status
     std::atomic<bool> services_ready_{false};       // True if services can be used
     // IBD_THRESHOLD_BLOCKS: how many blocks behind the estimated network tip
@@ -2721,8 +2826,8 @@ private:
     // flipped false, the BlockDownloadScheduler stopped aggressive fetching
     // and those nodes wedged mid-catchup.
     //
-    // 24 keeps the node in IBD until it's within ~24 blocks of the highest
-    // height any peer has ever advertised, which at 5-min block targets is
+    // 24 keeps the node in IBD until it's within ~24 blocks of the network
+    // height (GetNetworkHeight), which at 5-min block targets is
     // about 2 hours — short enough that normal operation never re-enters
     // IBD from a brief disconnect, but long enough that a node recovering
     // from an outage will stay in aggressive-fetch mode until it's effectively
@@ -2808,6 +2913,8 @@ private:
     std::set<std::string> completed_blocks_;  // hashes of blocks we already have
     size_t next_peer_index_ = 0;  // Round-robin peer selection counter
     static constexpr int BLOCK_REQUEST_TIMEOUT_SECONDS = 30;
+    // Nodes that lack a block we asked them for, and since when we know.
+    std::map<std::pair<uint256, std::string>, std::chrono::steady_clock::time_point> blocks_not_found_;
 
     // Missing-parent diagnostic rate limiting (per-peer + global)
     struct MissingParentDiagRateLimitState {
@@ -2889,7 +2996,7 @@ private:
     // Separate from CSN repair; all access is under activation_mutex_.
     std::optional<uint256> activation_parent_retry_candidate_;
     std::chrono::steady_clock::time_point activation_parent_retry_after_{};
-    void PumpActivationParentRetry(std::chrono::steady_clock::time_point now);
+    bool PumpActivationParentRetry(std::chrono::steady_clock::time_point now);  // true: brought more work
 
     bool EnsureCsnReplayMetadata(const CBlockIndex* index,
         const Block& block, const std::string& original_record,

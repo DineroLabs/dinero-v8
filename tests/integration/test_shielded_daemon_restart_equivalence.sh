@@ -453,9 +453,12 @@ if [[ "${SHIELDED_EXPECT_COMMITTED}" == "1" ]]; then
         fail "final committed frontier root mismatch: ${FINAL_PROBE_JSON}"
     pass "Recovered daemon kept the committed shielded spend and advanced one more block"
 else
-    TRANSFER_TXID_FINAL="$(send_raw_transaction_or_fail "${TRANSFER_TX_HEX}" "post-restart transfer sendrawtransaction failed")"
-    [[ -n "${TRANSFER_TXID_FINAL}" ]] || fail "final sendrawtransaction returned empty transfer txid"
-    assert_mempool_contains "${TRANSFER_TXID_FINAL}" "post-restart transfer tx not in mempool"
+    # The node saved the waiting payment before the crash. Nobody sends it again.
+    for _ in $(seq 1 100); do
+        [[ "$(rpc_result "getrawmempool" '[]')" == *"${TRANSFER_TXID}"* ]] && break
+        sleep 0.1
+    done
+    assert_mempool_contains "${TRANSFER_TXID}" "pre-crash transfer tx did not come back"
     mine_blocks 1 "${MINER_ADDR}"
 
     FINAL_HEIGHT="$(json_get "$(rpc_result "getblockcount" '[]')" '.result')"
@@ -468,5 +471,5 @@ else
     FINAL_PROBE_JSON="$(probe_state "${FINAL_HEIGHT}")"
     [[ "$(json_get "${FINAL_PROBE_JSON}" '.current_tree_size // 0')" == "2" ]] || fail "final tree size mismatch: ${FINAL_PROBE_JSON}"
     [[ "$(json_get "${FINAL_PROBE_JSON}" '.current_nullifier_count // 0')" == "1" ]] || fail "final nullifier count mismatch: ${FINAL_PROBE_JSON}"
-    pass "Recovered daemon accepted the retried shielded spend and advanced canonical state"
+    pass "Recovered daemon kept the waiting shielded spend and advanced canonical state"
 fi

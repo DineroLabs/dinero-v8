@@ -1078,17 +1078,69 @@ private Q_SLOTS:
     }
 #endif
 
-    void maxStillSendsTheWholeBalance() {
-        // Max reads the balance back from its label; separators must not change the amount.
+    void maxSendsTheCoinsThatCanBeSent() {
+        // The balance on the page also has private, maturing and locked coins, and the
+        // fee depends on how many coins there are. So Max asks the node for its coins.
         auto window = makeWindow();
         QVERIFY(window);
         feedBalance(*window);
         openTab(*window, "Send");
+        auto* rpc = window->findChild<RpcClient*>();
         auto* max = named<QPushButton>(*window, "sendMax");
-        QVERIFY(max);
+        auto* amount = named<QLineEdit>(*window, "sendAmount");
+        auto* status = named<QLabel>(*window, "sendStatus");
+        QVERIFY(rpc && max && amount && status);
+        const auto coin = [](qint64 una, const QString& kind = "5120", bool mature = true, bool locked = false) {
+            // A wallet on the newer index reports its coins as not spendable, and pays with them.
+            return QJsonObject{{"amount_una", una}, {"scriptPubKey", kind + QString(64, 'a')}, {"safe", true},
+                {"is_mature", mature}, {"locked", locked}, {"spendable", false}};
+        };
+        const auto press = [&](const QJsonValue& reply) {
+            max->setEnabled(true);
+            QTest::mouseClick(max, Qt::LeftButton);
+            Q_EMIT rpc->rpcResult("sendmax.coins", reply);
+        };
+        Q_EMIT rpc->rpcResult("wallet.estimatefee", QJsonObject{{"feerate", 1.2}, {"blocks", 6}});
+        QJsonArray coins;
+        for (int i = 0; i < 5; ++i) coins.append(coin(10000000000));
+        press(coins);
+        // Five coins and two outputs are 384 vB, and the node rounds 1.2 una/vB up to 2.
+        QCOMPARE(amount->text(), QString("499.99999232"));
+        // Neither maturing nor locked coins change that. A quantum-safe coin has a larger signature.
+        coins.append(coin(10000000000, "5120", false));
+        coins.append(coin(10000000000, "5120", true, true));
+        press(coins);
+        QCOMPARE(amount->text(), QString("499.99999232"));
+        coins.append(coin(10000000000, "5320"));
+        press(coins);
+        QCOMPARE(amount->text(), QString("599.99996512"));
+        // One payment takes at most 924 ordinary coins. The page says that some are left.
+        const QString part = "One payment can take only part of your coins. Send the rest with another payment.";
+        QVERIFY(status->text() != part);
+        QJsonArray many;
+        for (int i = 0; i < 930; ++i) many.append(coin(10000000000));
+        press(many);
+        QCOMPARE(amount->text(), QString("92399.99893542"));
+        QCOMPARE(status->text(), part);
+        press(coins);
+        QCOMPARE(amount->text(), QString("599.99996512"));
+        QVERIFY(status->text() != part);
+        press(QJsonArray{coin(300)});
+        QCOMPARE(amount->text(), QString("0.00000000"));
+        press(QJsonArray{});
+        QCOMPARE(amount->text(), QString("0.00000000"));
+        // Without an answer the page says why and keeps what is there.
+        amount->setText("7");
+        press(QJsonObject{{"error", "The wallet is catching up"}});
+        QCOMPARE(amount->text(), QString("7"));
+        QCOMPARE(status->text(), QString("The wallet is catching up"));
+        // An answer that arrives after a switch to another wallet is not used.
         max->setEnabled(true);
         QTest::mouseClick(max, Qt::LeftButton);
-        QCOMPARE(named<QLineEdit>(*window, "sendAmount")->text(), QString("636799.99998731"));
+        QVERIFY(bindTestWallet(*window, "AnotherWallet"));
+        amount->setText("7");
+        Q_EMIT rpc->rpcResult("sendmax.coins", QJsonArray{coin(10000000000)});
+        QCOMPARE(amount->text(), QString("7"));
     }
 
     void columnsAndNotYetSpendable() {

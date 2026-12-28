@@ -127,6 +127,7 @@
 #include <QTimeZone>
 #include <QDesktopServices>
 #include "swaplaunchpolicy.h"
+#include "sendmaxpolicy.h"
 #include "portmappolicy.h"
 #include <QSettings>
 #include <QShortcut>
@@ -7123,7 +7124,7 @@ void MainWindow::updateWalletBalanceDisplay() {
   const double total = transparent + shielded + privateView.countedDin;
   const QString lockedNote = cachedShieldedRetired_ && shielded > 0.0
       ? " (includes retired, locked shielded funds)" : QString();
-  // Thousands separators, as on the Overview. onUseMaxAmount() strips them again.
+  // Thousands separators, as on the Overview.
   const QLocale grouped(QLocale::English);
   auto din = [&grouped](double value) { return grouped.toString(value, 'f', 8) + " DIN"; };
 
@@ -7636,6 +7637,10 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
              << "pending=" << pendingWalletOpenName_;
     return;
   }
+  if (method == QLatin1String("sendmax.coins")) {
+    fillMaxAmount(result);
+    return;
+  }
 
   // WebSocket discovery
   if (method == "server.getinfo") {
@@ -7904,6 +7909,23 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
           (lblErrorMessage_->text().startsWith("Wallet balance unavailable;") ||
            lblErrorMessage_->text().startsWith("Wallet history is incomplete."))) {
         lblErrorMessage_->setVisible(false);
+      }
+      if (lblErrorMessage_) {
+        // An error that is shown keeps the line; the next balance asks again.
+        const QString notice = "⚠️ " + tr("Public coins may be missing from this balance.");
+        const bool shown = lblErrorMessage_->text() == notice;
+        if (!obj.value("public_coins_incomplete").toBool()) {
+          if (shown) {
+            lblErrorMessage_->clear();
+            lblErrorMessage_->setToolTip(QString());
+            lblErrorMessage_->setVisible(false);
+          }
+        } else if (shown || lblErrorMessage_->isHidden()) {
+          errorMessageMethod_.clear();
+          lblErrorMessage_->setText(notice);
+          lblErrorMessage_->setToolTip(restoreNeedsFullHistoryText());
+          lblErrorMessage_->setVisible(true);
+        }
       }
       if (recoveringFromLockedWallet && lblConnectionStatus_ &&
           lblConnectionStatus_->text().startsWith("Wallet selected;"))
@@ -9817,6 +9839,10 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
   // The Swap tab owns its routes and says in its own words what went wrong.
   // It asks for the swap list every few seconds, and a node with swaps off
   // (the default) refuses each time: that is not an error to raise here.
+  if (method == QLatin1String("sendmax.coins")) {
+    if (!walletSwitchInFlight_) fillMaxAmount(QJsonObject{{"error", message}});
+    return;
+  }
   if (method.startsWith(QStringLiteral("swaptab.")) || method.startsWith(QStringLiteral("portfolio."))) return;
 
   if (method.startsWith(QLatin1String("overview.miningrewards:"))) {
@@ -10010,6 +10036,11 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
       method == "wallet.covenant.ctvfund" ||
       method == "wallet.transfer" || method == "wallet.unshield" || method == "wallet.shield" ||
       method == "wallet.sendrawtransaction" || method == "sendrawtransaction") {
+    // Only a public payment reserves a change address. While it is reserved, a send counts as in progress.
+    if (method.endsWith("sendtoaddress") && changeAddrMgr_ && !activeReservationId_.isEmpty()) {
+      changeAddrMgr_->release(activeReservationId_);
+      activeReservationId_.clear();
+    }
     if (btnSend_) {
       btnSend_->setEnabled(true);
       updateSendModeUi();
@@ -13567,7 +13598,10 @@ void MainWindow::updateTransactionTable(const QJsonArray& transactions) {
     
     // Confirmation status
     QString confirmStatus;
-    if (confirmations == 0) {
+    if (tx.value("status").toString() == "Expired") {
+      // Signed before the shielded switch and never mined: its coins are free.
+      confirmStatus = "✖ Expired, not sent";
+    } else if (confirmations == 0) {
       confirmStatus = "⏳ Pending";
     } else if (confirmations < 6) {
       confirmStatus = QString("🔄 %1/6").arg(confirmations);
@@ -16672,6 +16706,7 @@ bool MainWindow::shouldIgnoreWalletScopedResult(const QString& method) const {
     QStringLiteral("wallet.shieldedbalance"),
     QStringLiteral("wallet.listaddresses"),
     QStringLiteral("wallet.listunspent"),
+    QStringLiteral("sendmax.coins"),
     QStringLiteral("wallet.listtransactions"),
     QStringLiteral("wallet.getsyncstatus"),
     QStringLiteral("wallet.getreorginfo"),
@@ -18143,28 +18178,38 @@ void MainWindow::onListUTXOs() {
 }
 
 void MainWindow::onUseMaxAmount() {
-  // Get current balance and set it as amount (minus estimated fee)
-  // The label groups thousands ("636,799.99999731 DIN"); read the plain number.
-  QString balanceStr = lblBalance_->text().remove(',');
+  // The balance on the page also has private, maturing and locked coins. Only
+  // the node knows which coins a public payment can take now, and the fee
+  // depends on how many they are.
+  maxAmountScopeGeneration_ = miningRewardsScopeGeneration_;
+  rpc_->callAs("wallet.listunspent", {}, "sendmax.coins");
+}
 
-  // Extract numeric value from "X.XXXXXXXX DIN" format
-  QRegularExpression re("([0-9]+\\.[0-9]+)");
-  QRegularExpressionMatch match = re.match(balanceStr);
-
-  if (match.hasMatch()) {
-    double balance = match.captured(1).toDouble();
-    double estimatedFee = 0.00001; // 0.00001 DIN conservative default fee
-
-    if (!edtFee_->text().isEmpty()) {
-      estimatedFee = estimatedFeeDin(edtFee_->text().toDouble(), kPublicSendEstimateVbytes);
-    } else if (currentEstimatedFeeRate_ > 0.0) {
-      estimatedFee = estimatedFeeDin(currentEstimatedFeeRate_, kPublicSendEstimateVbytes);
-    }
-
-    double maxAmount = balance - estimatedFee;
-    if (maxAmount < 0) maxAmount = 0;
-
-    edtAmount_->setText(QString::number(maxAmount, 'f', 8));
+void MainWindow::fillMaxAmount(const QJsonValue& result) {
+  if (!edtAmount_ || maxAmountScopeGeneration_ != miningRewardsScopeGeneration_) return;
+  if (!result.isArray()) {
+    if (lblSendStatus_) lblSendStatus_->setText(result.toObject().value("error").toString());
+    return;
+  }
+  SendMaxPolicy::Coins coins;
+  for (const QJsonValue& value : result.toArray()) {
+    const QJsonObject coin = value.toObject();
+    // "spendable" is false for every coin of a wallet that was recovered on
+    // the newer index, although its public payments work.
+    if (!coin.value("safe").toBool() || !coin.value("is_mature").toBool() || coin.value("locked").toBool()) continue;
+    (coin.value("scriptPubKey").toString().startsWith("5320") ? coins.quantumSafe : coins.taproot)
+        .push_back(coin.value("amount_una").toInteger());
+  }
+  const double rate = edtFee_ && !edtFee_->text().isEmpty() ? edtFee_->text().toDouble() : currentEstimatedFeeRate_;
+  const auto offer = SendMaxPolicy::offer(std::move(coins), rate);
+  edtAmount_->setText(QString::number(offer.una / 1e8, 'f', 8));
+  if (!lblSendStatus_) return;
+  const QString part = tr("One payment can take only part of your coins. Send the rest with another payment.");
+  if (!offer.all) {
+    lblSendStatus_->setText(part);
+  } else if (lblSendStatus_->text() == part) {
+    lblSendStatus_->clear();
+    updateSendModeUi();
   }
 }
 

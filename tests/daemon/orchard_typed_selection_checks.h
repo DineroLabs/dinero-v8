@@ -36,6 +36,38 @@ consensus::OrchardTransactionContext SelectionContext(const OrchardAdmissionFixt
     return result;
 }
 }
+namespace {
+// The real owner of the selected chain. Counts the lists it has to verify.
+struct CountedSelectionGuard final : MempoolChainstateReadGuard {
+    std::unique_ptr<MempoolChainstateReadGuard> real;
+    std::vector<size_t>& lists;
+    CountedSelectionGuard(std::unique_ptr<MempoolChainstateReadGuard> guard, std::vector<size_t>& out)
+        : real(std::move(guard)), lists(out) {}
+    MempoolSelectionValidation ValidateBlockSelectionWithProofs(
+        std::span<const MempoolProofView> entries, uint32_t height) override {
+        if (!entries.empty()) lists.push_back(entries.size());
+        return real->ValidateBlockSelectionWithProofs(entries, height);
+    }
+    MempoolOrchardValidation ValidateOrchardWithProofs(
+        const MempoolProofView& body, std::span<const MempoolProofView> pending) override {
+        return real->ValidateOrchardWithProofs(body, pending);
+    }
+    MempoolOrchardReview ReviewOrchardWithProofs(std::span<const MempoolProofView> pending) override {
+        return real->ReviewOrchardWithProofs(pending);
+    }
+    bool AddToBlock(const MempoolTransaction& body, MempoolBlockUse& use) override {
+        return real->AddToBlock(body, use);
+    }
+    static void Install(OrchardAdmissionFixture& fixture, std::vector<size_t>& lists) {
+        fixture.ingress->mempool().setChainstateReadGuardFactory(
+            [owner = fixture.service, &lists]() -> std::unique_ptr<MempoolChainstateReadGuard> {
+                auto guard = ChainstateService::AcquireMempoolChainstateRead(owner);
+                if (!guard) return {};
+                return std::make_unique<CountedSelectionGuard>(std::move(guard), lists);
+            });
+    }
+};
+}
 TEST(OrchardTypedSelection, RealShieldSnapshotAndBudgets) {
     OrchardAdmissionFixture fixture;
     auto& pool = fixture.ingress->mempool();
@@ -82,9 +114,12 @@ TEST(OrchardTypedSelection, MixedParentFirstAndExactFees) {
     ASSERT_TRUE(admitted_parent.accepted()) << admitted_parent.message;
     const auto admitted_child = fixture.ingress->SubmitBody(MempoolTransaction(child), TxOrigin::INTERNAL);
     ASSERT_TRUE(admitted_child.accepted()) << admitted_child.message;
+    std::vector<size_t> lists;
+    CountedSelectionGuard::Install(fixture, lists);
     const auto selected = pool.CaptureTypedBlockSelection(1000000, 4000000, 102);
     ASSERT_TRUE(selected.available);
     ASSERT_EQ(selected.transactions.size(), 3u);
+    EXPECT_EQ(lists, std::vector<size_t>{3}); // Proofs and signatures were verified once.
     std::set<TxId> seen;
     uint64_t fees = 0;
     for (const auto& body : selected.transactions) {

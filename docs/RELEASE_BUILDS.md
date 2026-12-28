@@ -40,6 +40,13 @@ independent node and with your own download, then sign those exact bytes:
 openssl pkeyutl -sign -inkey PRIVATE_KEY -rawin -in manifest.json -out manifest.sig
 ```
 
+Every release raises the minimum chain work, `nMinimumChainWork` for mainnet in
+`src/consensus/chainparams_impl.cpp`, to that of a block at least one day old.
+Take it from two independent nodes (`chainwork` in `getblockheader`; 64
+hexadecimal digits without `0x`) and change
+`GenesisInvariants.MainnetMinimumChainWork…` with it. A new node downloads no
+blocks and loads no snapshot from a chain with less work.
+
 Every package build takes its snapshots from the snapshot store, the `store`
 release of `DineroLabs/dinero-snapshots`, and from nowhere else. Before the
 release tag is pushed:

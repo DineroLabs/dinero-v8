@@ -65,9 +65,12 @@ CLAIM=$("$TOOL" claim $FUTURE "$FT" "$FV" 1000000000 "$PAYOUT_SPK" 100000)
 call sendrawtransaction "[\"$CLAIM\"]" >/dev/null
 mine 1
 check "claim 1 conf"          ok=1 seen=1 confs=2 spent=1 claim=1 spendconfs=1 secret=1
+CLAIM_TIP=$(call getbestblockhash '[]')
 call invalidateblock "[\"$FUND_BLOCK\"]" >/dev/null
 check "reorg drops funding"   ok=1 seen=0 spent=0
 call reconsiderblock "[\"$FUND_BLOCK\"]" >/dev/null
+# Once Orchard is active, reconsiderblock returns before the blocks reconnect.
+for _ in $(seq 1 60); do [[ "$(call getbestblockhash '[]')" == "$CLAIM_TIP" ]] && break; sleep 1; done
 check "reorg restored"        ok=1 seen=1 confs=2 spent=1 claim=1 secret=1
 stop_watcher
 

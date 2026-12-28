@@ -1,5 +1,5 @@
 #pragma once
-#include "consensus/chainparams.h"
+#include "consensus/dinero_shielded_release.h"
 #include <sstream>
 
 namespace dinero::consensus {
@@ -7,7 +7,7 @@ namespace dinero::consensus {
 // consistency owner without importing transaction/prover headers into storage.
 inline std::string OrchardValidationProfile(){
     const auto& p=Params();std::ostringstream out;
-    out << ConsensusChecksum(p) << '\n' << p.name << '\n' << p.network_id << '\n'
+    out << StoredDataChecksum(p) << '\n' << p.name << '\n' << p.network_id << '\n'
         << p.genesis_hash << '\n' << p.orchard_activation_height << '\n'
         << p.orchard_branch_id << '\n' << p.release_v8113_activation_height << '\n'
         << p.orchard_catalog_commitment_activation_height << '\n'

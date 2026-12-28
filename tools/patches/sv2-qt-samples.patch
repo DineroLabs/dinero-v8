@@ -45,6 +45,46 @@ index 67f4098..54b3b26 100644
  pub struct FxConfig {
      pub width: usize,
      pub colors: bool,
+diff --git a/crates/dinero-sv2-gpu-miner/src/cuda_backend.rs b/crates/dinero-sv2-gpu-miner/src/cuda_backend.rs
+index 35c3221..f25519b 100644
+--- a/crates/dinero-sv2-gpu-miner/src/cuda_backend.rs
++++ b/crates/dinero-sv2-gpu-miner/src/cuda_backend.rs
+@@ -82,6 +82,18 @@ struct DispatchBuffers {
+
+ impl CudaMiner {
+     pub fn init() -> Result<Self> {
++        // cudarc loads the driver and NVRTC at run time and panics, instead of
++        // returning an error, when one of them is not installed. Computers
++        // without an NVIDIA card must still get their OpenCL backend.
++        if !cudarc::driver::sys::is_available() {
++            anyhow::bail!("no NVIDIA driver is installed");
++        }
++        std::panic::catch_unwind(Self::init_device).map_err(|_| {
++            anyhow::anyhow!("the NVIDIA driver or its NVRTC compiler library cannot be used")
++        })?
++    }
++
++    fn init_device() -> Result<Self> {
+         // GPU 0. Multi-GPU fan-out is a follow-up — would partition the nonce
+         // range across one CudaMiner per device sharing the SV2 session.
+         let device = CudaDevice::new(0).context(
+@@ -370,3 +382,16 @@ mod cuda_parity_tests {
+         }
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::CudaMiner;
++
++    /// Runs on build machines, which have no NVIDIA driver.
++    #[test]
++    fn a_computer_without_a_driver_gets_an_error_not_a_panic() {
++        if !cudarc::driver::sys::is_available() {
++            assert!(CudaMiner::init().is_err());
++        }
++    }
++}
 diff --git a/crates/dinero-sv2-gpu-miner/src/main.rs b/crates/dinero-sv2-gpu-miner/src/main.rs
 index ea7a7cd..ec3299b 100644
 --- a/crates/dinero-sv2-gpu-miner/src/main.rs

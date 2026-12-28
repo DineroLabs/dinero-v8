@@ -7059,6 +7059,14 @@ Zieladresse eingeben:</translation>
         <source>Refresh Wallet</source>
         <translation>Wallet aktualisieren</translation>
     </message>
+    <message>
+        <source>Public coins may be missing from this balance.</source>
+        <translation>In diesem Guthaben fehlen möglicherweise öffentliche Münzen.</translation>
+    </message>
+    <message>
+        <source>One payment can take only part of your coins. Send the rest with another payment.</source>
+        <translation>Eine Zahlung kann nur einen Teil Ihrer Münzen aufnehmen. Senden Sie den Rest mit einer weiteren Zahlung.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -8289,6 +8297,42 @@ Prüfen Sie, ob Sie eine gültige BIP-39-Seed-Phrase mit 12/15/18/21/24 Wörtern
     <message>
         <source>A wallet with that name already exists. Nothing was changed. Pick a new name for the restored wallet.</source>
         <translation>Eine Wallet mit diesem Namen ist vorhanden. Nichts wurde geändert. Wählen Sie einen anderen Namen für die wiederhergestellte Wallet.</translation>
+    </message>
+    <message>
+        <source>Read the Whole Chain</source>
+        <translation>Die ganze Blockchain lesen</translation>
+    </message>
+    <message>
+        <source>Dinero can set up a new data folder that reads the whole chain, and restart now.</source>
+        <translation>Dinero kann einen neuen Datenordner einrichten, der die ganze Blockchain liest, und jetzt neu starten.</translation>
+    </message>
+    <message>
+        <source>It then reads every block from the first one. That takes many hours and needs about 32 GB of free space. The folder you use now stays as it is.
+
+Keep your recovery words at hand: Dinero does not store them. Restore them again right after the restart. Your coins appear as the blocks are read.</source>
+        <translation>Danach wird jeder Block ab dem ersten gelesen. Das dauert viele Stunden und benötigt etwa 32 GB freien Speicherplatz. Der Ordner, den Sie jetzt verwenden, bleibt unverändert.
+
+Halten Sie Ihre Wiederherstellungswörter bereit: Dinero speichert sie nicht. Stellen Sie sie direkt nach dem Neustart erneut wieder her. Ihre Münzen erscheinen, während die Blöcke gelesen werden.</translation>
+    </message>
+    <message>
+        <source>Set Up and Restart</source>
+        <translation>Einrichten und neu starten</translation>
+    </message>
+    <message>
+        <source>Not Now</source>
+        <translation>Nicht jetzt</translation>
+    </message>
+    <message>
+        <source>There is not enough free space on this disk: about 32 GB are needed. Nothing was changed.</source>
+        <translation>Auf diesem Datenträger ist nicht genug Speicherplatz frei: Etwa 32 GB werden benötigt. Es wurde nichts geändert.</translation>
+    </message>
+    <message>
+        <source>Dinero could not set up the new data folder. Nothing was changed.
+
+Code: %1</source>
+        <translation>Dinero konnte den neuen Datenordner nicht einrichten. Es wurde nichts geändert.
+
+Code: %1</translation>
     </message>
 </context>
 <context>
@@ -12436,6 +12480,130 @@ Code: %1</translation>
         <source>wait for the current payment to finish</source>
         <translation>warten, bis die aktuelle Zahlung abgeschlossen ist</translation>
     </message>
+    <message>
+        <source>Private balance</source>
+        <translation>Privates Guthaben</translation>
+    </message>
+    <message>
+        <source>Update my private coins</source>
+        <translation>Meine privaten Coins aktualisieren</translation>
+    </message>
+    <message>
+        <source>Moves the coins from before the switch, so that you can spend them. They stay yours and stay private.</source>
+        <translation>Überträgt die Coins aus der Zeit vor der Umstellung, damit Sie sie ausgeben können. Sie gehören weiter Ihnen und bleiben privat.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it needs one update before you can spend it. The coins stay yours and stay private.</source>
+        <translation>%1 DIN davon müssen einmal aktualisiert werden, bevor Sie sie ausgeben können. Die Coins gehören weiter Ihnen und bleiben privat.</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it is being updated. You can spend it after the next block.</source>
+        <translation>%1 DIN davon werden gerade aktualisiert. Sie können sie nach dem nächsten Block ausgeben.</translation>
+    </message>
+    <message>
+        <source>The wallet sets it. You see it before anything is sent.</source>
+        <translation>Die Wallet legt sie fest. Sie sehen sie, bevor etwas gesendet wird.</translation>
+    </message>
+    <message>
+        <source>wait until your private coins are updated</source>
+        <translation>warten, bis Ihre privaten Coins aktualisiert sind</translation>
+    </message>
+    <message>
+        <source>ask the recipient for a new private address (%1…): this one is from before the switch</source>
+        <translation>den Empfänger um eine neue private Adresse (%1…) bitten. Diese stammt aus der Zeit vor der Umstellung</translation>
+    </message>
+    <message>
+        <source>wait for the switch: this new private address works from then on</source>
+        <translation>die Umstellung abwarten. Diese neue private Adresse funktioniert erst danach</translation>
+    </message>
+    <message>
+        <source>enter a private address (%1…)</source>
+        <translation>eine private Adresse eingeben (%1…)</translation>
+    </message>
+    <message>
+        <source>wait a few blocks: public payments from the private balance are not open yet</source>
+        <translation>einige Blöcke abwarten. Öffentliche Zahlungen aus dem privaten Guthaben sind noch nicht möglich</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood. Nothing was sent.</source>
+        <translation>Die Antwort des Knotens wurde nicht verstanden. Es wurde nichts gesendet.</translation>
+    </message>
+    <message>
+        <source>You can send at most %1 DIN in one payment now.</source>
+        <translation>Sie können jetzt höchstens %1 DIN in einer Zahlung senden.</translation>
+    </message>
+    <message>
+        <source>There is nothing to spend in this account now.</source>
+        <translation>In diesem Konto gibt es derzeit nichts auszugeben.</translation>
+    </message>
+    <message>
+        <source>Update your private coins to use the rest.</source>
+        <translation>Aktualisieren Sie Ihre privaten Coins, um den Rest zu nutzen.</translation>
+    </message>
+    <message>
+        <source>More can be spent after the next block.</source>
+        <translation>Nach dem nächsten Block können Sie mehr ausgeben.</translation>
+    </message>
+    <message>
+        <source>Unlock the wallet and press the button again to go on.</source>
+        <translation>Entsperren Sie die Wallet und klicken Sie zum Fortfahren erneut auf die Schaltfläche.</translation>
+    </message>
+    <message>
+        <source>The node&apos;s answer was not understood.</source>
+        <translation>Die Antwort des Knotens wurde nicht verstanden.</translation>
+    </message>
+    <message>
+        <source>Your private coins are updated. You can spend them after the next block.</source>
+        <translation>Ihre privaten Coins sind aktualisiert. Sie können sie nach dem nächsten Block ausgeben.</translation>
+    </message>
+    <message>
+        <source>There is nothing to update.</source>
+        <translation>Es gibt nichts zu aktualisieren.</translation>
+    </message>
+    <message>
+        <source>Update %1 DIN of private coins?</source>
+        <translation>%1 DIN private Coins aktualisieren?</translation>
+    </message>
+    <message>
+        <source>They stay in this wallet and stay private. You keep %1 DIN and pay a network fee of %2 DIN. This can take a minute.</source>
+        <translation>Sie bleiben in dieser Wallet und bleiben privat. Sie behalten %1 DIN und zahlen %2 DIN Netzwerkgebühr. Das kann eine Minute dauern.</translation>
+    </message>
+    <message>
+        <source>Update</source>
+        <translation>Aktualisieren</translation>
+    </message>
+    <message>
+        <source>Updating your private coins — step %1 of %2…</source>
+        <translation>Ihre privaten Coins werden aktualisiert — Schritt %1 von %2…</translation>
+    </message>
+    <message>
+        <source>Updating your private coins…</source>
+        <translation>Ihre privaten Coins werden aktualisiert…</translation>
+    </message>
+    <message>
+        <source>Not sent</source>
+        <translation>Nicht gesendet</translation>
+    </message>
+    <message>
+        <source>Dinero&apos;s own shielded pool, built on the open-source Orchard and Halo 2 technology.</source>
+        <translation>Dineros eigener abgeschirmter Pool, aufgebaut auf der quelloffenen Technologie von Orchard und Halo 2.</translation>
+    </message>
+    <message>
+        <source>Private coins get an upgrade at block %1 (in %2 blocks, %3). There is nothing to do now. After that block, press “Update my private coins” once and give out your new private address. A private payment sent just before it may not go through; its coins then stay yours.</source>
+        <translation>Private Coins erhalten bei Block %1 ein Upgrade (in %2 Blöcken, %3). Jetzt müssen Sie nichts tun. Klicken Sie nach diesem Block einmal auf „Meine privaten Coins aktualisieren“ und geben Sie Ihre neue private Adresse weiter. Eine kurz vorher gesendete private Zahlung kommt möglicherweise nicht durch. Die Coins gehören dann weiter Ihnen.</translation>
+    </message>
+    <message>
+        <source>Missed the switch — not sent</source>
+        <translation>Umstellung verpasst — nicht gesendet</translation>
+    </message>
+    <message>
+        <source>Expired — nothing was sent</source>
+        <translation>Abgelaufen — es wurde nichts gesendet</translation>
+    </message>
+    <message>
+        <source>%1 DIN of it cannot be used: these coins are so small that the network fee would cost more.</source>
+        <translation>%1 DIN davon können nicht verwendet werden: Diese Münzen sind so klein, dass die Netzwerkgebühr mehr kosten würde.</translation>
+    </message>
 </context>
 <context>
     <name>SwapWidget</name>
@@ -12529,6 +12697,10 @@ Die Taproot-Adressen sind wiederhergestellt. Öffnen Sie für P2MR-Guthaben „W
     <message>
         <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
         <translation>⚠️ Wiederherstellung unvollständig%1. Entsperren Sie die Wallet bei Bedarf und klicken Sie auf „Wallet erneut scannen“.</translation>
+    </message>
+    <message>
+        <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
+        <translation>Es wurde nichts geändert, und Ihre Münzen sind sicher. Dieses Dinero wurde aus einem Snapshot eingerichtet, damit es schnell starten kann. Ihm fehlen die älteren Blöcke, die zeigen, welche Münzen zu Ihren Wiederherstellungswörtern gehören. Die Wörter müssen in einem Datenordner wiederhergestellt werden, der die ganze Blockchain ab dem ersten Block liest. Das dauert viele Stunden und benötigt etwa 32 GB freien Speicherplatz.</translation>
     </message>
 </context>
 <context>

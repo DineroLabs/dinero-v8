@@ -248,5 +248,17 @@ RestoreErrorKind classifyRestoreError(const QString& error) {
       e.contains(QStringLiteral("database file already exists"), Qt::CaseInsensitive)) {
     return RestoreErrorKind::NameExists;
   }
+  // Only this reason: the same refusal without it can come from a node that
+  // has every block and is merely busy.
+  if (e.contains(QStringLiteral("node was started from a snapshot"), Qt::CaseInsensitive))
+    return RestoreErrorKind::NeedsFullHistory;
   return RestoreErrorKind::Other;
+}
+
+QString restoreNeedsFullHistoryText() {
+  return QCoreApplication::translate("WalletRecovery",
+      "Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could "
+      "start quickly. It does not have the older blocks that show which coins belong to your recovery words. "
+      "The words have to be restored in a data folder that reads the whole chain from the first block. "
+      "That takes many hours and about 32 GB of free space.");
 }

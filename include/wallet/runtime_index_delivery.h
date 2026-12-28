@@ -43,10 +43,23 @@ public:
     using V3SourceCommit = std::function<void(const std::function<void()>& commit_under_source_lock)>;
     static RuntimeIndexProgress ReconcileCoverageV3(WalletManager&, UTXOIndex& metadata_index,
         const RuntimeWalletCoverageProjection&,const V3SourceCommit& source_commit);
+    // With `other_scripts` a receipt over another set of this wallet's scripts is
+    // read too, and reported there. Without it, it is refused.
     static std::optional<RuntimeIndexProgress> ReadForWalletV3(WalletManager&, UTXOIndex& metadata_index,
-        uint64_t expected_session);
+        uint64_t expected_session,bool* other_scripts = nullptr);
     static std::optional<RuntimeIndexProgress> ReadForWalletV3(UTXOIndex& metadata_index,
-        WalletManager::DatabaseLease& current_lease);
+        WalletManager::DatabaseLease& current_lease,bool* other_scripts = nullptr);
+    // Removes this wallet's rows and receipt, and no other wallet's. The next
+    // coverage reads them from the chain again.
+    static void ForgetWalletV3(WalletManager&,UTXOIndex& metadata_index,uint64_t expected_session);
+    // For a wallet that was not certified on this index so far: nothing unless
+    // the index has a receipt or rows of it. Then the scripts of those rows that
+    // the wallet file has no address for, as UnknownScripts gives them.
+    static std::optional<std::map<std::vector<uint8_t>,std::string>> RowsBeforeEnrollmentV3(
+        WalletManager&,UTXOIndex& metadata_index,uint64_t expected_session);
+    // The scripts of the index rows that the wallet file has no address for,
+    // each with the path that its row names. Nothing about them is proved here.
+    static std::map<std::vector<uint8_t>,std::string> UnknownScripts(UTXOIndex&);
     // Applies one checked typed event to the selected wallet's v3 index only.
     // Ordinary delivery follows in a separate commit; a retry recognizes an
     // already-applied exact event without borrowing another wallet's receipt.
@@ -162,6 +175,10 @@ public:
     // Corrupt metadata and unavailable reads throw; they are not a reset flag.
     static bool CoverageRequiredForWallet(WalletManager&,UTXOIndex&,uint64_t session);
     static std::optional<RuntimeIndexProgress> ReadForWallet(WalletManager&, uint64_t expected_session);
+    // Where the wallet's receipt stands in the record it was written from, also
+    // when its scripts changed since. Forgetting it requires coverage again.
+    static std::optional<RuntimeIndexProgress> ReadPlace(WalletManager&, uint64_t expected_session);
+    static void ForgetPlace(WalletManager&, uint64_t expected_session);
     static RuntimeIndexProgress ApplyForWallet(WalletManager&, uint64_t expected_session, const RuntimeOutboxEvent&);
     // One owned read of the covered balance, minted as an immutable snapshot.
     // Same read and source fence as the private summary read; the fence runs

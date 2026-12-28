@@ -1,0 +1,22 @@
+{
+  "network": "regtest",
+  "parent": "47319eba90ad768717a3fd119e9817014a269faf486ee8ac09d589ce88c91980",
+  "profiles": [
+    {
+      "profile": "full",
+      "snapshot_base": 119,
+      "rejected_excess": true,
+      "reserve_after_rejection_una": 50000,
+      "accepted_control": true,
+      "reserve_after_control_una": 31748
+    },
+    {
+      "profile": "stateless",
+      "snapshot_base": 119,
+      "rejected_excess": true,
+      "reserve_after_rejection_una": 50000,
+      "accepted_control": true,
+      "reserve_after_control_una": 31748
+    }
+  ]
+}

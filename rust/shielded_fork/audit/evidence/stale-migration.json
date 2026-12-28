@@ -1,0 +1,12 @@
+{
+  "network": "regtest",
+  "parent": "165cafb57a5a0a351de344646633e2c78294061cedbc36c4ae5dc94238da762b",
+  "pending_txid": "0742966c5d860fa70fd7f426cbcd013052205f0f162b969fb7ace6d1a6f80d84",
+  "confirmed_competitor_txid": "ec3810309a679a8c434d7c57062e2dc3815221aa257c92730e71a0a2c16bfe8d",
+  "competitor_block": "32493bb472521a9b6d6354c2780e03e336161e35dbb951fdc758e875ba0874b6",
+  "mempool_after_competitor": [],
+  "fresh_private_txid": "f240e81e7f4b817ac5829833fba877724830254126cd75564644f4a640e57759",
+  "fresh_private_block": "32e64b3f515b9938df33356422d60962ead923b2dd46807d395549dfef4ab522",
+  "reserve_before_una": 150000,
+  "reserve_after_competitor_una": 131748
+}
