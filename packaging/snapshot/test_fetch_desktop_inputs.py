@@ -17,7 +17,7 @@ import fetch_desktop_primary
 from fetch_desktop_inputs import fetch_base, fetch_inputs
 from fetch_desktop_primary import fetch
 
-PRIMARY = "dinero-assumeutxo-210111-v6-full.dat"
+PRIMARY = "dinero-assumeutxo-216548-v6-full.dat"
 FALLBACK = "dinero-assumeutxo-206275-v6-full.dat"
 V5_BASE = "dinero-assumeutxo-148375-v5.dat"
 V4_BASE = "dinero-assumeutxo-99677-v4.dat"
@@ -52,7 +52,7 @@ class FetchDesktopInputsTest(unittest.TestCase):
                        check=True, capture_output=True)
         subprocess.run(["openssl", "pkey", "-in", str(self.private), "-pubout", "-out", str(self.public)],
                        check=True, capture_output=True)
-        pins = [self.publish(PRIMARY, 6, 210111), self.publish(FALLBACK, 6, 206275),
+        pins = [self.publish(PRIMARY, 6, 216548), self.publish(FALLBACK, 6, 206275),
                 self.publish(V5_BASE, 5, 148375), self.publish(V4_BASE, 4, 99677, V4_MANIFEST)]
         self.write_catalog({"schema": "dinero.desktop-snapshot-inputs.v1",
                             "store": self.store.as_uri(),

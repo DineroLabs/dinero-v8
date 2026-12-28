@@ -25,7 +25,7 @@ param(
     [string]$SnapshotPath       = '',
     [string]$SnapshotManifestPath = '',
     [string]$SnapshotAssetName  = '',
-    [string]$SnapshotFileName   = 'dinero-assumeutxo-210111-v6-full.dat',
+    [string]$SnapshotFileName   = 'dinero-assumeutxo-216548-v6-full.dat',
     [switch]$SkipBuild,
     [switch]$CiOrchardQualification
 )
@@ -200,7 +200,7 @@ function Resolve-Snapshot {
     #   2. Cached copy at $DistDir\$SnapshotAssetName
     #   3. Download $SnapshotAssetName from the snapshot store named in the catalog.
     #
-    # Default is the height-210111 full-v6 snapshot. The daemon
+    # Default is the height-216548 full-v6 snapshot. The daemon
     # verifies its checksum, selected header-chain commitment and burial.
     # Existing installs keep their prior dinero.conf and datadir snapshot, so an
     # in-progress older lifecycle is not rewritten by an installer upgrade. When

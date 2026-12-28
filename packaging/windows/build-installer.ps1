@@ -127,7 +127,7 @@ if ((-not $SnapshotFileName -or -not $SnapshotRecentFallbackFileName -or -not $S
             $m = Select-String -Path $qtMain -Pattern 'kBundledSnapshotOldestFallback\[\]\s*=\s*"([^"]+)"' | Select-Object -First 1
             if ($m) { $SnapshotOldestFallbackFileName = $m.Matches[0].Groups[1].Value }
         }
-        Write-Host "Bundled snapshot names: primary=$SnapshotFileName fallbacks=H206275,H198077,H169068,H167856,H163965,H155650,H153578,$SnapshotRecentFallbackFileName,$SnapshotFallbackFileName,$SnapshotLegacyFallbackFileName,$SnapshotOldestFallbackFileName"
+        Write-Host "Bundled snapshot names: primary=$SnapshotFileName fallbacks=H210111,H206275,H198077,H169068,H167856,H163965,H155650,H153578,$SnapshotRecentFallbackFileName,$SnapshotFallbackFileName,$SnapshotLegacyFallbackFileName,$SnapshotOldestFallbackFileName"
     }
 }
 
@@ -412,7 +412,7 @@ try {
     $ErrorActionPreference = $oldEAP
 }
 
-# Bundle the full-v6 primary and eleven prior exact lifecycle bases. The old
+# Bundle the full-v6 primary and twelve prior exact lifecycle bases. The old
 # files allow interrupted imports to restart after Program Files is replaced.
 $snap = Resolve-BundledSnapshot $SnapshotFileName $SnapshotPath $SnapshotStore 'primary'
 if ($snap) {
@@ -432,6 +432,22 @@ if ($snap) {
     }
 } elseif (-not $NoSnapshot) {
     throw 'Required primary snapshot missing; refusing to produce an installer that silently syncs from genesis.'
+}
+$v8211Name = 'dinero-assumeutxo-210111-v6-full.dat'
+$v8211Role = 'H210111 fallback'
+$v8211Snap = Resolve-BundledSnapshot $v8211Name '' $SnapshotStore $v8211Role
+if ($v8211Snap) {
+    $v8211Manifest = Resolve-BundledSnapshotManifest $v8211Name $v8211Snap '' $SnapshotStore $v8211Role
+    if (-not $v8211Manifest) { throw 'Required H210111 snapshot fallback manifest missing.' }
+    Assert-SnapshotManifest $v8211Snap $v8211Manifest $v8211Name $v8211Role
+    $v8211PublisherManifest = Resolve-PrimaryPublisherAsset $v8211Snap "$v8211Name.publisher.manifest.json" $SnapshotStore
+    $v8211PublisherSignature = Resolve-PrimaryPublisherAsset $v8211Snap "$v8211Name.publisher.manifest.sig" $SnapshotStore
+    & python (Join-Path $ProjectRoot 'packaging\snapshot\check_desktop_primary.py') --recent-fallback --payload $v8211Snap --manifest $v8211Manifest --expected-name $v8211Name --publisher-manifest $v8211PublisherManifest --publisher-signature $v8211PublisherSignature
+    if ($LASTEXITCODE -ne 0) { throw 'H210111 fallback is not the signed pinned full-v6 input.' }
+    Copy-Item $v8211Snap (Join-Path $Stage $v8211Name)
+    Copy-Item $v8211Manifest (Join-Path $Stage "$v8211Name.manifest.json")
+} elseif (-not $NoSnapshot) {
+    throw 'Required H210111 exact-lifecycle snapshot fallback missing.'
 }
 $v8210Name = 'dinero-assumeutxo-206275-v6-full.dat'
 $v8210Role = 'H206275 fallback'
