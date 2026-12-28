@@ -46,10 +46,10 @@ class FullV6DockerCandidateTest(unittest.TestCase):
         self.assertEqual(tracked.returncode, 0,
                          "publisher key exists locally but is absent from the source checkout")
 
-    def test_entrypoint_passes_all_twelve_fallbacks_to_daemon(self):
+    def test_entrypoint_passes_all_thirteen_fallbacks_to_daemon(self):
         primary = self.root / "primary.dat"
         primary.touch()
-        fallbacks = [self.root / f"fallback-{i}.dat" for i in range(12)]
+        fallbacks = [self.root / f"fallback-{i}.dat" for i in range(13)]
         for path in fallbacks:
             path.touch()
         stub = self.root / "dinerod"
@@ -91,8 +91,9 @@ class FullV6DockerCandidateTest(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("fallback", result.stderr)
 
-    def test_recovery_manifest_checker_requires_all_twelve_exact_payloads(self):
-        names = ["dinero-assumeutxo-206275-v6-full.dat",
+    def test_recovery_manifest_checker_requires_all_thirteen_exact_payloads(self):
+        names = ["dinero-assumeutxo-210111-v6-full.dat",
+                 "dinero-assumeutxo-206275-v6-full.dat",
                  "dinero-assumeutxo-198077-v6-full.dat",
                  "dinero-assumeutxo-169068-v6-full.dat",
                  "dinero-assumeutxo-167856-v6-full.dat",
@@ -104,8 +105,8 @@ class FullV6DockerCandidateTest(unittest.TestCase):
                  "dinero-assumeutxo-99677-v4.dat",
                  "dinero-assumeutxo-73035-v4.dat",
                  "utxo-snapshot-65300.dat"]
-        heights = [206275, 198077, 169068, 167856, 163965, 155650, 153578, 153051, 148375, 99677, 73035, 65300]
-        versions = [6, 6, 6, 6, 6, 6, 6, 6, 5, 4, 4, 4]
+        heights = [210111, 206275, 198077, 169068, 167856, 163965, 155650, 153578, 153051, 148375, 99677, 73035, 65300]
+        versions = [6, 6, 6, 6, 6, 6, 6, 6, 6, 5, 4, 4, 4]
         pins = []
         for name, height, version in zip(names, heights, versions):
             block_hash = f"{height:064x}"
@@ -319,9 +320,9 @@ case "$1" in
   exec)
     case "$*" in
       *getsnapshotbootstrapstatus*)
-        echo '{"snapshot_bootstrap":{"assumeutxo_active":true,"fatal":false,"snapshot_base_height":210111,"snapshot_base_block":"0000001509aec43c7d13a2db60c9089fac31c2f3ce34c3e944083068b89691da"}}' ;;
-      *getblockchaininfo*) echo '{"blocks":210112}' ;;
-      *getblockhash*) echo '"0000001509aec43c7d13a2db60c9089fac31c2f3ce34c3e944083068b89691da"' ;;
+        echo '{"snapshot_bootstrap":{"assumeutxo_active":true,"fatal":false,"snapshot_base_height":216548,"snapshot_base_block":"000000051c8a4049175e3d3a5ee5fa54dcc887525e277502c0677e7d98572560"}}' ;;
+      *getblockchaininfo*) echo '{"blocks":216549}' ;;
+      *getblockhash*) echo '"000000051c8a4049175e3d3a5ee5fa54dcc887525e277502c0677e7d98572560"' ;;
       *) exit 1 ;;
     esac
     exit 0 ;;
@@ -345,7 +346,7 @@ exit 1
         self.assertIn('Docker restart daemon reached RPC readiness', result.stdout)
         starts = [line for line in calls.read_text().splitlines() if line.startswith('run -d ')]
         self.assertEqual(len(starts), 2)
-        for rpc in ('getsnapshotbootstrapstatus', 'getblockchaininfo', 'getblockhash 210111'):
+        for rpc in ('getsnapshotbootstrapstatus', 'getblockchaininfo', 'getblockhash 216548'):
             self.assertGreaterEqual(
                 sum(line.startswith('exec ') and rpc in line for line in calls.read_text().splitlines()),
                 2, f'{rpc} was not checked on both the fresh and restart passes')
@@ -393,13 +394,13 @@ exit 1
         for path in primary_sidecars:
             path.touch()
         primary_sidecars[-1].write_text('{"publisher_signature_verified": true}\n')
-        fallbacks = [self.root / f'fallback {i}-v6-full.dat' for i in range(8)]
-        fallbacks.extend(self.root / f'fallback {i}.dat' for i in range(8, 12))
+        fallbacks = [self.root / f'fallback {i}-v6-full.dat' for i in range(9)]
+        fallbacks.extend(self.root / f'fallback {i}.dat' for i in range(9, 13))
         for path in fallbacks:
             path.touch()
             Path(str(path) + '.manifest.json').touch()
         publisher_sidecars = []
-        for path in fallbacks[:8]:
+        for path in fallbacks[:9]:
             for suffix in ('.publisher.manifest.json', '.publisher.manifest.sig'):
                 sidecar = Path(str(path) + suffix)
                 sidecar.touch()

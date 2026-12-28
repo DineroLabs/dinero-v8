@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
-# Full-v6 image source. H210111 is the primary only after final-source native
+# Full-v6 image source. H216548 is the primary only after final-source native
 # import/restart and public signed-asset qualification; older bases remain fallbacks.
-ARG DINERO_VERSION=8.2.11
+ARG DINERO_VERSION=8.3.0
 ARG PRIMARY_SNAPSHOT_PAYLOAD_URL=
 ARG PRIMARY_SNAPSHOT_MANIFEST_URL=
 ARG PRIMARY_SNAPSHOT_SIGNATURE_URL=
@@ -68,7 +68,8 @@ RUN set -eux; \
     mkdir -p /out; \
     cp "dinero-linux-x86_64-${DINERO_VERSION}/dinerod" /out/dinerod; \
     cp "dinero-linux-x86_64-${DINERO_VERSION}/dinero-cli" /out/dinero-cli; \
-    cp dinero-assumeutxo-210111-v6-full.dat* \
+    cp dinero-assumeutxo-216548-v6-full.dat* \
+       dinero-assumeutxo-210111-v6-full.dat* \
        dinero-assumeutxo-206275-v6-full.dat* \
        dinero-assumeutxo-198077-v6-full.dat* \
        dinero-assumeutxo-169068-v6-full.dat* \
@@ -99,6 +100,7 @@ COPY --from=fetch /out/dinero-cli /usr/local/bin/dinero-cli
 # compiled daemon identity too before the image can pass a build.
 COPY packaging/docker/check_binary_source.sh /verify/check_binary_source.sh
 RUN sh /verify/check_binary_source.sh /usr/local/bin/dinerod "${EXPECTED_SOURCE_SHA}" "${DINERO_VERSION}"
+COPY --from=fetch /out/dinero-assumeutxo-216548-v6-full.dat* /opt/dinero/
 COPY --from=fetch /out/dinero-assumeutxo-210111-v6-full.dat* /opt/dinero/
 COPY --from=fetch /out/dinero-assumeutxo-206275-v6-full.dat* /opt/dinero/
 COPY --from=fetch /out/dinero-assumeutxo-198077-v6-full.dat* /opt/dinero/
@@ -114,8 +116,8 @@ COPY --from=fetch /out/dinero-assumeutxo-73035-v4.dat* /opt/dinero/
 COPY --from=fetch /out/utxo-snapshot-65300.dat* /opt/dinero/
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
-ENV DINERO_SNAPSHOT=/opt/dinero/dinero-assumeutxo-210111-v6-full.dat
-ENV DINERO_SNAPSHOT_FALLBACKS="/opt/dinero/dinero-assumeutxo-206275-v6-full.dat;/opt/dinero/dinero-assumeutxo-198077-v6-full.dat;/opt/dinero/dinero-assumeutxo-169068-v6-full.dat;/opt/dinero/dinero-assumeutxo-167856-v6-full.dat;/opt/dinero/dinero-assumeutxo-163965-v6-full.dat;/opt/dinero/dinero-assumeutxo-155650-v6-full.dat;/opt/dinero/dinero-assumeutxo-153578-v6-full.dat;/opt/dinero/dinero-assumeutxo-153051-v6-full.dat;/opt/dinero/dinero-assumeutxo-148375-v5.dat;/opt/dinero/dinero-assumeutxo-99677-v4.dat;/opt/dinero/dinero-assumeutxo-73035-v4.dat;/opt/dinero/utxo-snapshot-65300.dat"
+ENV DINERO_SNAPSHOT=/opt/dinero/dinero-assumeutxo-216548-v6-full.dat
+ENV DINERO_SNAPSHOT_FALLBACKS="/opt/dinero/dinero-assumeutxo-210111-v6-full.dat;/opt/dinero/dinero-assumeutxo-206275-v6-full.dat;/opt/dinero/dinero-assumeutxo-198077-v6-full.dat;/opt/dinero/dinero-assumeutxo-169068-v6-full.dat;/opt/dinero/dinero-assumeutxo-167856-v6-full.dat;/opt/dinero/dinero-assumeutxo-163965-v6-full.dat;/opt/dinero/dinero-assumeutxo-155650-v6-full.dat;/opt/dinero/dinero-assumeutxo-153578-v6-full.dat;/opt/dinero/dinero-assumeutxo-153051-v6-full.dat;/opt/dinero/dinero-assumeutxo-148375-v5.dat;/opt/dinero/dinero-assumeutxo-99677-v4.dat;/opt/dinero/dinero-assumeutxo-73035-v4.dat;/opt/dinero/utxo-snapshot-65300.dat"
 VOLUME /data
 EXPOSE 20999/tcp
 USER dinero
