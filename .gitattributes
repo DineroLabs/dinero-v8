@@ -78,3 +78,7 @@ rust/owned_sources/*.tar                 binary
 # Option B pins these by checksum, so a checkout must not change their bytes.
 /rust/shielded_fork/*.txt       text eol=lf
 /rust/shielded_fork/params/**   text eol=lf
+
+# `git apply` refuses a patch with CRLF line ends as corrupt, so a Windows
+# checkout must keep these as they are.
+tools/patches/*.patch           text eol=lf
