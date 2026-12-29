@@ -36,8 +36,8 @@ verifies for itself rather than trusting a server.
 | **Crypto-agility by design** | The signature scheme registry reserves slots for FALCON-512 and SPHINCS+-128s alongside ML-DSA-65, each with its own witness weight and verify cost, so adding or retiring a scheme is a registry change rather than a redesign. |
 | **Utreexo at consensus** | Full validation without a UTXO database on disk. Not a layer, not an opt-in mode — it is the consensus rule. |
 | **Private payments** | From block 250,000, private payments use Dinero's own shielded pool, built on the open-source Orchard and Halo 2 technology; private addresses start with `dinsh1`. Private coins from before that block stay in the private balance and need one update in the wallet before they can be spent. No independent cryptographer has reviewed the new pool, and the authors of Orchard and Halo 2 have not reviewed or endorsed it; the review package is in [`rust/shielded_fork/audit/EXTERNAL_REVIEW.md`](rust/shielded_fork/audit/EXTERNAL_REVIEW.md). |
-| **AssumeUTXO fast sync** | Content-hash-pinned snapshot anchors bring a new node to the tip quickly, then validate history forward in the background. |
-| **~2-minute blocks** | `target_spacing = 120` seconds — roughly 720 blocks/day, with ASERT retargeting every `retarget_interval = 720` blocks. |
+| **AssumeUTXO fast sync** | A snapshot brings a new node to the tip quickly. The node checks it against commitments in the chain it selected by proof-of-work (the Utreexo root in the header and the shielded-state commitments), and release snapshots are also signed. History is then validated in the background. |
+| **60-second blocks** | `sixty_second_activation_height = 150000` on mainnet: the block target is 60 seconds from block 150,000 (120 seconds before it), roughly 1,440 blocks/day, with ASERT difficulty adjustment. |
 | **Taproot from block 1** | `taproot_scriptpath_activation_height = 1` on mainnet. No activation fork, no legacy script debt. |
 | **Local validation on mobile** | NodeCore runs the same consensus code inside native wallets. |
 
@@ -139,12 +139,15 @@ say what changes.
 - Qt desktop wallet with embedded daemon and solo/SV2 mining controls
 - NodeCore libraries used by mobile local-validation wallets
 - Utreexo/AssumeUTXO sync, bridge proof serving, and block download scheduler
+- Dinero's shielded pool for private payments (`rust/shielded_fork`)
 - CPU/GPU mining support and release packaging scripts
 
 ## v8 Node Modes
 
-- **Operator / server nodes:** full validation from genesis unless an operator
-  explicitly opts into snapshot-assisted bootstrap.
+- **Operator / server nodes:** the desktop installers and the container start
+  from a bundled snapshot and validate history in the background. A node
+  started without a snapshot validates from genesis. Restoring a wallet from
+  its recovery words needs a node with the whole chain.
 - **Bridge nodes:** serve block bodies and Utreexo/proof data to mobile clients.
 - **Mobile NodeCore:** may use a bundled snapshot anchor for practical phone UX,
   then validates forward with headers, chainwork, Utreexo roots, and accumulator
@@ -159,6 +162,11 @@ cmake -S . -B build
 cmake --build build
 ```
 
+The build needs CMake 3.20 or later, a C++20 compiler, a Rust toolchain and
+Python 3, and Qt 6 for the desktop wallet. The steps the project itself builds
+and tests with, including the dependency step, are in
+[`.github/workflows/tests.yml`](.github/workflows/tests.yml).
+
 For headless Linux/server installs, prefer the installer and release notes
 published with the current stable release.
 
@@ -170,6 +178,11 @@ tree where useful for protocol archaeology, but v8 releases are the current
 source of truth.
 
 ## 🔒 Wallet Safety Certification
+
+> **Historical.** These tests were run in January 2026 on the v2 line, when the
+> project was called DineroCoin, before this repository was cut. They are not
+> among the checks a v8 release runs, and the results are not a statement
+> about v8.3.0.
 
 **DineroCoin wallets are exchange-grade safe** - empirically proven through comprehensive chaos engineering.
 
@@ -196,7 +209,7 @@ Between January 8-9, 2026, DineroCoin executed **65 adversarial chaos cycles** a
 
 📖 **[Comprehensive Test Results](docs/wallet/WALLET_CHAOS_TEST_RESULTS.md)** - Full certification report
 📖 **[Chaos Testing Overview](tests/wallet/CHAOS_TESTING_OVERVIEW.md)** - Framework documentation
-🔍 **Evidence Tags:** `v2.3.0-wallet-chaos`, `v2.4.0-wallet-spending-chaos`, `v2.5.0-wallet-reorg-chaos`, `v2.6.0-wallet-mempool-chaos`
+🔍 **Evidence Tags:** `v2.3.0-wallet-chaos`, `v2.4.0-wallet-spending-chaos`, `v2.5.0-wallet-reorg-chaos`, `v2.6.0-wallet-mempool-chaos` (tags of the retired v2 history; they are not in this repository)
 
 ---
 
@@ -281,9 +294,14 @@ from an empty chain again, create a different temporary directory as in step 1.
 ## 🏗️ Building the System
 
 ### **Prerequisites**
+
+The commands below are the macOS (arm64) example. Linux and Windows are built
+by the workflows in `.github/workflows/`.
+
 - macOS (arm64) with Xcode
 - Qt 6.9.1 installed at `$HOME/Qt/6.9.1/macos`
-- CMake 3.10+
+- CMake 3.20+
+- Rust toolchain (Cargo) and Python 3
 
 ### **Build Commands**
 
@@ -307,7 +325,7 @@ cmake --build build-asan -j8
 cmake --build build --target dinerod
 
 # Build just the Qt app
-cmake --build build --target dinero-simple-test
+cmake --build build --target dinero-qt
 
 # Build everything
 cmake --build build
@@ -321,17 +339,18 @@ cmake --build build
 
 #### **Start Daemon (Background)**
 ```bash
-./build/bin/dinerod -datadir=./data -rpcport=20998 -port=20999 -daemon=1 -server=1
+./build/dinerod -datadir=./data -rpcport=20998 -port=20999 -daemon=1 -server=1
 ```
 
 #### **Start Daemon (Foreground - see logs)**
 ```bash
-./build/bin/dinerod -datadir=./data -rpcport=20998 -port=20999 -daemon=0 -server=1
+./build/dinerod -datadir=./data -rpcport=20998 -port=20999 -daemon=0 -server=1
 ```
 
 #### **Start Qt GUI**
 ```bash
-./build/bin/dinero-simple-test
+./build/bin/dinero-qt              # Linux
+open ./build/bin/dinero-qt.app     # macOS
 ```
 
 ### Stop or restart an existing node
@@ -528,28 +547,21 @@ du -h data/*.db*
 
 ## 📁 File Structure
 
-### **Data Directory (`./data/`)**
-```
-data/
-├── .cookie                    # RPC authentication
-├── dinero.conf               # Daemon configuration
-├── explorer.db               # Explorer database (read-only analytics layer)
-├── wallet.db                 # Wallet database
-├── mempool.db                # Transaction mempool
-├── peers.db                  # Peer connections
-├── blockchain_data/          # Blockchain storage
-├── mainnet/                  # Mainnet data
-└── regtest/                  # Regtest data
-```
+### **Data Directory**
+
+Without `-datadir`, the data directory is `~/Library/Application Support/Dinero`
+on macOS, `%APPDATA%\Dinero` on Windows and `~/.dinero` on Linux; the container
+uses `/data`. It holds the chain data, the wallets, `dinero.conf` and the RPC
+cookie (`.cookie`). Do not delete files in it to reset a node; see the
+[troubleshooting guide](docs/wiki/Troubleshooting.md).
 
 ### **Build Directory (`./build/`)**
 ```
 build/
-├── bin/
-│   ├── dinerod               # Main daemon
-│   ├── dinero-simple-test    # Qt GUI app
-│   └── dinero-cli            # Command line interface
-└── lib/                      # Libraries
+├── dinerod                   # Main daemon
+├── dinero-cli                # Command line interface
+└── bin/
+    └── dinero-qt             # Qt desktop wallet (dinero-qt.app on macOS)
 ```
 
 ---
@@ -557,41 +569,22 @@ build/
 ## 🔧 Advanced Configuration
 
 ### **Configuration File (`data/dinero.conf`)**
-```ini
-# RPC authentication
-rpcuser=dinero_user
-rpcpassword=dinero_pass_123456
+RPC clients on the same machine authenticate with the cookie file the daemon
+writes into the data directory, so no password is needed in the file. If you
+set `rpcuser` and `rpcpassword` instead, choose your own long random password
+and never reuse one from documentation.
 
+```ini
 # Network settings
 listen=1
 port=20999
 rpcport=20998
 
-# Server mode
-server=1
-
 # Mining settings
 gen=0
 
-# Debug logging
-debug=net
-debug=addrman
-
 # Connection settings
 maxconnections=8
-timeout=5000
-```
-
-### **Environment Variables**
-```bash
-# Set data directory
-export DINERO_DATA_DIR="./data"
-
-# Set RPC port
-export DINERO_RPC_PORT=20998
-
-# Set network
-export DINERO_NETWORK=mainnet
 ```
 
 ---
