@@ -22,6 +22,12 @@ accumulator instead of maintaining a multi-gigabyte UTXO database. The same
 validation logic runs inside mobile wallets through NodeCore, so the phone
 verifies for itself rather than trusting a server.
 
+> **Current release: [v8.3.0](https://github.com/DineroLabs/dinero-v8/releases/tag/v8.3.0).**
+> **Update before block 250,000**, expected between January 16 and 20, 2027.
+> From that block on, private coins use new rules, and older versions cannot
+> follow the chain past it. This applies to every node, miner, pool, exchange
+> and wallet. Phone apps need their own update before that block.
+
 ## Why Dinero Is Different
 
 | | |
@@ -29,6 +35,7 @@ verifies for itself rather than trusting a server.
 | **Post-quantum at consensus** | ML-DSA-65 (NIST FIPS 204) is an accepted signature scheme from genesis — `activation_height = 0`. P2MR spends (witness v3) bind an ML-DSA-65 key to a Merkle commitment. Adoption is opt-in and still early; the point is that the consensus rules are already in place, not retrofitted after a quantum scare. |
 | **Crypto-agility by design** | The signature scheme registry reserves slots for FALCON-512 and SPHINCS+-128s alongside ML-DSA-65, each with its own witness weight and verify cost, so adding or retiring a scheme is a registry change rather than a redesign. |
 | **Utreexo at consensus** | Full validation without a UTXO database on disk. Not a layer, not an opt-in mode — it is the consensus rule. |
+| **Private payments** | From block 250,000, private payments use Dinero's own shielded pool, built on the open-source Orchard and Halo 2 technology; private addresses start with `dinsh1`. Private coins from before that block stay in the private balance and need one update in the wallet before they can be spent. No independent cryptographer has reviewed the new pool, and the authors of Orchard and Halo 2 have not reviewed or endorsed it; the review package is in [`rust/shielded_fork/audit/EXTERNAL_REVIEW.md`](rust/shielded_fork/audit/EXTERNAL_REVIEW.md). |
 | **AssumeUTXO fast sync** | Content-hash-pinned snapshot anchors bring a new node to the tip quickly, then validate history forward in the background. |
 | **~2-minute blocks** | `target_spacing = 120` seconds — roughly 720 blocks/day, with ASERT retargeting every `retarget_interval = 720` blocks. |
 | **Taproot from block 1** | `taproot_scriptpath_activation_height = 1` on mainnet. No activation fork, no legacy script debt. |
@@ -66,7 +73,7 @@ specific version. Check the release notes and registry before changing the tag.
 ```bash
 docker run -d --name dinero --stop-timeout 60 \
   --log-opt max-size=50m --log-opt max-file=3 \
-  -v dinero-data:/data -p 20999:20999 ghcr.io/dinerolabs/dinero-v8:8.2.9
+  -v dinero-data:/data -p 20999:20999 ghcr.io/dinerolabs/dinero-v8:8.3.0
 ```
 
 The container starts a full validating node with a bundled AssumeUTXO snapshot.
@@ -120,6 +127,11 @@ for new installs or fleet deployment.
 
 - [`docs/whitepapers/dinero-whitepaper.md`](docs/whitepapers/dinero-whitepaper.md) — *Dinero: A Post-Quantum, Utreexo-Native Monetary System* (Rev 1.0, November 2026). Describes the deployed protocol: Utreexo in the consensus header, ML-DSA-65 (FIPS 204) post-quantum signatures via witness-v3 P2MR outputs, the Zcash Orchard shielded pool active from block 150000, Taproot and the covenant model, monetary policy, and full upstream acknowledgments.
 - [`docs/whitepapers/utreexo-whitepaper.md`](docs/whitepapers/utreexo-whitepaper.md) — *Utreexo in Production* (Rev 1.0, November 2026). The engineering paper on running Utreexo as a consensus-critical component: 128-byte header layout, two-pass block validation, stateless verification via state-transition proofs, and the eight consensus-critical bugs found and fixed during live deployment.
+
+Both papers are older than v8.3.0. From block 250,000, private payments use
+Dinero's own shielded pool instead of the Orchard pool the first paper
+describes; the [v8.3.0 release notes](https://github.com/DineroLabs/dinero-v8/releases/tag/v8.3.0)
+say what changes.
 
 ## What Is In This Repo
 
