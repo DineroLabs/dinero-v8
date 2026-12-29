@@ -1,0 +1,265 @@
+name: Trial build of the Linux packages (publishes nothing)
+'on':
+  push:
+    branches:
+    - claude/package-trial-v830
+permissions:
+  contents: read
+env:
+  DESKTOP_PYTHON_VERSION: '3.12'
+  SV2_REF: 4f3d0c64b903c521c1fedbd4b7f22ab9394f677f
+  LINUXDEPLOY_TAG: 1-alpha-20251107-1
+  LINUXDEPLOY_SHA256: c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d
+  LINUXDEPLOY_QT_TAG: 1-alpha-20250213-1
+  LINUXDEPLOY_QT_SHA256: 15106be885c1c48a021198e7e1e9a48ce9d02a86dd0a1848f00bdbf3c1c92724
+jobs:
+  server:
+    name: 'Trial: Linux server and Debian packages'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+      with:
+        ref: 05dc10ba27f5c99403e526e01156f9a69aaa2616
+        submodules: recursive
+        fetch-depth: 0
+    - name: Resolve version
+      id: ver
+      env:
+        CANDIDATE_SOURCE: 05dc10ba27f5c99403e526e01156f9a69aaa2616
+        RELEASE_TAG_INPUT: null
+      shell: bash
+      run: "if [ -n \"$CANDIDATE_SOURCE\" ]; then\n  [[ \"$CANDIDATE_SOURCE\" =~ ^[0-9a-f]{40}$ ]] || exit 1\n  test -z \"$RELEASE_TAG_INPUT\" || exit 1\n  test \"$GITHUB_REF_TYPE\" != tag || exit 1\n  test \"$(git rev-parse HEAD)\" = \"$CANDIDATE_SOURCE\"\n  V=$(sed -nE 's/^project\\(dinero VERSION ([0-9]+\\.[0-9]+\\.[0-9]+) LANGUAGES.*$/\\1/p' CMakeLists.txt)\n  [[ \"$V\" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]] || exit 1\n  TAG=\"\"\nelif [ \"${{ github.ref_type }}\" = \"tag\" ]; then\n  V=\"${GITHUB_REF_NAME#v}\"\n  TAG=\"$GITHUB_REF_NAME\"\nelif [ -n \"\" ]; then\n  V=\"\"; V=\"${V#v}\"\n  TAG=\"\"\nelse\n  echo \"::error::Linux Release requires candidate_source (a full reviewed commit SHA) or release_tag, or must run on a release tag. No source/version was selected.\"\n  exit 1\nfi\nif [ -n \"$TAG\" ]; then\n  [[ \"$TAG\" =~ ^v(8\\.[0-9]+\\.[0-9]+)(-r[1-9][0-9]*)?$ ]] || {\n    echo \"::error::Release tag must be v8.x.y or v8.x.y-rN (N > 0)\"; exit 1;\n  }\n  V=\"${BASH_REMATCH[1]}\"\n  SOURCE_VERSION=$(sed -nE 's/^project\\(dinero VERSION ([0-9]+\\.[0-9]+\\.[0-9]+) LANGUAGES.*$/\\1/p' CMakeLists.txt)\n  test \"$V\" = \"$SOURCE_VERSION\" || {\n    echo \"::error::Release tag product version differs from CMake source version\"; exit 1;\n  }\nfi\n{\n  echo \"version=$V\"\n  echo \"release_tag=$TAG\"\n  echo \"source_sha=$(git rev-parse HEAD)\"\n} >> \"$GITHUB_OUTPUT\"\necho \"Building Linux release for version: $V\"\n"
+    - name: Install build dependencies
+      run: "sudo apt-get update -qq\nsudo apt-get install -y --no-install-recommends \\\n  build-essential \\\n  cmake \\\n  ninja-build \\\n  pkg-config \\\n  python3 \\\n  perl \\\n  libcurl4-openssl-dev \\\n  libudev-dev \\\n  libusb-1.0-0-dev\n"
+    - name: Install Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+    - name: Install the source-pinned Orchard compiler
+      shell: bash
+      run: "python3 - <<'PY_ORCHARD_TOOLCHAIN'\nimport pathlib, re, subprocess\ntext = pathlib.Path('rust/orchard_backend/rust-toolchain.toml').read_text()\npins = re.findall(r'^channel = \"([0-9]+\\.[0-9]+\\.[0-9]+)\"$', text, re.MULTILINE)\nif len(pins) != 1:\n    raise SystemExit('Missing exact Orchard compiler pin')\nsubprocess.run(['rustup', 'toolchain', 'install', pins[0], '--profile', 'minimal'], check=True)\nPY_ORCHARD_TOOLCHAIN\n"
+    - name: Cache vendored prerequisites
+      uses: actions/cache@v4
+      with:
+        path: 'third_party/openssl-3.5.7
+
+          third_party/bulletproofs_ffi/target
+
+          depends/sources
+
+          '
+        key: linux-release-vendored-${{ hashFiles('scripts/build-openssl-vendored.sh', 'third_party/bulletproofs_ffi/Cargo.lock', 'depends/packages/*.cmake') }}
+    - name: Build vendored OpenSSL 3.5.7
+      run: bash scripts/build-openssl-vendored.sh
+    - name: Build depends (miniupnpc + libnatpmp, static)
+      run: "cmake -S depends -B depends/build -G Ninja \\\n  -DCMAKE_TOOLCHAIN_FILE=\"$PWD/depends/toolchains/linux-x86_64.cmake\"\ncmake --build depends/build -j\"$(nproc)\"\ngrep '^DINERO_DEPENDS_PREFIX=' depends/current-prefix.env >> \"$GITHUB_ENV\"\n"
+    - name: Configure
+      env:
+        CFLAGS: -g
+        CXXFLAGS: -g
+      run: "cmake -S . -B build-release -G Ninja \\\n  -DCMAKE_BUILD_TYPE=Release \\\n  -DDINERO_USE_VENDORED_DEPS=ON \\\n  -DDINERO_BUILD_ORCHARD_BACKEND=ON \\\n  -DDINERO_SWAP_LIGHT_BTC=ON \\\n  -DENABLE_GRPC=OFF \\\n  -DENABLE_GPU_MINING=OFF \\\n  -DDINERO_ENABLE_PORTMAPPING=ON \\\n  -DDINERO_DEPENDS_PREFIX=\"$DINERO_DEPENDS_PREFIX\" \\\n  -DDINERO_ENABLE_QUIC=ON \\\n  -DDINERO_REQUIRE_REACHABILITY_STACK=ON \\\n  -DDINERO_RELEASE_TAG=${{ steps.ver.outputs.version }}\n"
+    - name: Build daemon, CLI and swap tower install component
+      run: cmake --build build-release --target dinerod dinero-cli dinero-swap-tower dinero-swap-tower-intake -j"$(nproc)"
+    - name: Assert OpenSSL policy pin (3.5.7)
+      run: bash scripts/ci/check_openssl_version.sh build-release 3.5.7
+    - name: Assert dynamic dependency contract
+      run: "# BTC light swaps intentionally use the system libcurl ABI. The\n# Debian package discovers it via shlibs:Depends; the Docker image\n# installs libcurl4t64; fleet Ubuntu 24.04 hosts provide this SONAME.\nALLOWED=\"ld-linux-x86-64.so.2 libc.so.6 libcurl.so.4 libgcc_s.so.1 libm.so.6 libstdc++.so.6 libudev.so.1\"\necho \"allow-list: $ALLOWED\"\nrc=0\nfor binary in build-release/dinerod build-release/dinero-swap-tower build-release/dinero-swap-tower-intake; do\n  ACTUAL=$(objdump -p \"$binary\" | awk '/NEEDED/{print $2}' | sort)\n  echo \"$binary actual:\"; echo \"$ACTUAL\" | sed 's/^/  /'\n  for lib in $ACTUAL; do\n    case \" $ALLOWED \" in\n      *\" $lib \"*) ;;\n      *) echo \"::error::$binary has unexpected dynamic dependency: $lib\"; rc=1 ;;\n    esac\n  done\ndone\nif [ \"$rc\" -ne 0 ]; then\n  echo \"The release artifact links a library outside the declared contract.\"\n  echo \"This is how a builder's ambient packages leak into a release.\"\n  echo \"Either disable the feature that pulled it in, or widen the\"\n  echo \"allow-list deliberately after confirming every target host has it.\"\n  exit 1\nfi\necho \"dependency contract satisfied\"\n"
+    - name: Assert reachability stack
+      run: python3 scripts/ci/check_reachability_stack.py --dinerod build-release/dinerod --cli build-release/dinero-cli
+    - name: Report consensus checksum
+      run: "D=$(mktemp -d)\n./build-release/dinerod -datadir=\"$D\" --p2p.offline=1 --rpcport=20997 >\"$D/d.log\" 2>&1 &\nPID=$!\nfor i in $(seq 1 60); do\n  R=$(./build-release/dinero-cli -datadir=\"$D\" -rpcport=20997 getconsensusinfo 2>/dev/null) && [ -n \"$R\" ] && break\n  sleep 1\ndone\necho \"$R\" | grep -E 'consensus_checksum|network' || { echo \"::error::daemon did not report consensus info\"; }\nkill \"$PID\" 2>/dev/null || true\nfor i in $(seq 1 30); do kill -0 \"$PID\" 2>/dev/null || break; sleep 0.5; done\nkill -9 \"$PID\" 2>/dev/null || true\nwait \"$PID\" 2>/dev/null || true\nrm -rf \"$D\"\n"
+    - name: Package
+      id: pkg
+      run: "V=\"${{ steps.ver.outputs.version }}\"\nOUT=\"dinero-linux-x86_64-$V\"\nDEBUG_ARCHIVE=\"dinero-linux-x86_64-$V-debug-symbols\"\nDEBUG_STAGE=\"$DEBUG_ARCHIVE-stage\"\nDEBUG_DIR=\"$DEBUG_STAGE/$OUT/.debug\"\nmkdir -p \"$OUT\"\nmkdir -p \"$DEBUG_DIR\"\ncp build-release/dinerod build-release/dinero-cli \"$OUT/\"\ncp LICENSE THIRD_PARTY_NOTICES.txt \"$OUT/\" || echo \"::warning::third-party notices are missing from this download\"\n# Docker candidate and release-event qualification bind this archive\n# to the exact source checkout, not merely a matching version string.\nprintf '%s\\n' '${{ steps.ver.outputs.source_sha }}' > \"$OUT/SOURCE_SHA\"\ncmake --install build-release --component swap-tower --prefix \"$PWD/swap-tower-install\"\ncp swap-tower-install/bin/dinero-swap-tower swap-tower-install/bin/dinero-swap-tower-intake \"$OUT/\"\n\nfor BIN in dinerod dinero-cli dinero-swap-tower dinero-swap-tower-intake; do\n  readelf --sections \"$OUT/$BIN\" | grep -q '\\.debug_info' || {\n    echo \"::error::$BIN was built without DWARF debug information\"\n    exit 1\n  }\n  objcopy --only-keep-debug \"$OUT/$BIN\" \"$DEBUG_DIR/$BIN.debug\"\n  strip --strip-all \"$OUT/$BIN\"\n  objcopy --add-gnu-debuglink=\"$DEBUG_DIR/$BIN.debug\" \"$OUT/$BIN\"\n\n  RELEASE_BUILD_ID=$(readelf -n \"$OUT/$BIN\" | awk '/Build ID:/{print $3; exit}')\n  DEBUG_BUILD_ID=$(readelf -n \"$DEBUG_DIR/$BIN.debug\" | awk '/Build ID:/{print $3; exit}')\n  test -n \"$RELEASE_BUILD_ID\"\n  test \"$RELEASE_BUILD_ID\" = \"$DEBUG_BUILD_ID\" || {\n    echo \"::error::$BIN debug symbols do not match the packaged binary Build ID\"\n    exit 1\n  }\n  readelf --string-dump=.gnu_debuglink \"$OUT/$BIN\" | grep -q \"$BIN.debug\"\n  printf '%s  %s\\n' \"$RELEASE_BUILD_ID\" \"$BIN\" >> \"$DEBUG_STAGE/$OUT/BUILD-IDS\"\ndone\n\nprintf '%s\\n' \\\n  'Extract this archive beside the matching Linux release archive.' \\\n  'The resulting .debug directory is discovered automatically by GDB.' \\\n  'Build IDs for each executable are recorded in BUILD-IDS.' \\\n  > \"$DEBUG_STAGE/$OUT/README-debug-symbols.txt\"\n\npython3 scripts/verify-swap-tower-binary.py \"$OUT/dinero-swap-tower\"\npython3 scripts/verify-swap-tower-binary.py \"$OUT/dinero-swap-tower-intake\"\npython3 scripts/verify-orchard-package.py --daemon \"$OUT/dinerod\"\n\"$OUT/dinerod\" --version | grep -Fx 'commit: ${{ steps.ver.outputs.source_sha }}'\ntar -czf \"$OUT.tar.gz\" \"$OUT\"\nmkdir -p tower-tar-check\ntar -xzf \"$OUT.tar.gz\" -C tower-tar-check\ntest \"$(cat \"tower-tar-check/$OUT/SOURCE_SHA\")\" = '${{ steps.ver.outputs.source_sha }}'\npython3 scripts/verify-swap-tower-binary.py \"tower-tar-check/$OUT/dinero-swap-tower\"\npython3 scripts/verify-swap-tower-binary.py \"tower-tar-check/$OUT/dinero-swap-tower-intake\"\npython3 scripts/verify-orchard-package.py --daemon \"tower-tar-check/$OUT/dinerod\"\n# The symbols archive contains OUT/.debug/*.debug. Extracting both\n# archives in the same directory therefore gives GDB its standard\n# automatic debug-link layout without modifying the public binary.\ntar -czf \"$DEBUG_ARCHIVE.tar.gz\" -C \"$DEBUG_STAGE\" \"$OUT\"\nsha256sum \"$OUT.tar.gz\" \"$OUT/dinerod\" \"$OUT/dinero-cli\" \"$OUT/dinero-swap-tower\" \\\n  \"$OUT/dinero-swap-tower-intake\" \"$OUT/SOURCE_SHA\" \\\n  > \"SHA256SUMS-linux-x86_64-$V\"\nsha256sum \"$DEBUG_ARCHIVE.tar.gz\" > \"SHA256SUMS-linux-x86_64-debug-symbols-$V\"\n(\n  cd \"$DEBUG_STAGE\"\n  sha256sum \"$OUT/.debug/dinerod.debug\" \"$OUT/.debug/dinero-cli.debug\" \\\n    \"$OUT/.debug/dinero-swap-tower.debug\" \"$OUT/.debug/dinero-swap-tower-intake.debug\"\n) >> \"SHA256SUMS-linux-x86_64-debug-symbols-$V\"\ncat \"SHA256SUMS-linux-x86_64-$V\"\ncat \"SHA256SUMS-linux-x86_64-debug-symbols-$V\"\necho \"tarball=$OUT.tar.gz\" >> \"$GITHUB_OUTPUT\"\necho \"sumfile=SHA256SUMS-linux-x86_64-$V\" >> \"$GITHUB_OUTPUT\"\necho \"debug_tarball=$DEBUG_ARCHIVE.tar.gz\" >> \"$GITHUB_OUTPUT\"\necho \"debug_sumfile=SHA256SUMS-linux-x86_64-debug-symbols-$V\" >> \"$GITHUB_OUTPUT\"\n"
+    - name: Reclaim verified first-build workspace for Debian packaging
+      run: 'bash scripts/ci/prune_linux_release_build_space.sh "${{ steps.ver.outputs.version }}" "${{ steps.ver.outputs.source_sha }}"
+
+        # The first build must not have changed any pinned Rust source.
+
+        python3 rust/owned_sources/materialize.py
+
+        # debhelper scans the source tree before its own CMake configure.
+
+        # Keep the derived registry absent during that scan, then let CMake
+
+        # materialize and verify it again from the committed archive.
+
+        test -d rust/owned_sources/materialized
+
+        test ! -L rust/owned_sources/materialized
+
+        rm -rf -- rust/owned_sources/materialized
+
+        test ! -e rust/owned_sources/materialized
+
+        # dh_clean deletes every *.orig file, including Cargo.toml.orig in the
+
+        # prepared Dinero shielded sources. A kept copy then no longer matches
+
+        # its record, so CMake prepares it again from the same archive.
+
+        test -d rust/shielded_fork/build
+
+        test ! -L rust/shielded_fork/build
+
+        rm -rf -- rust/shielded_fork/build
+
+        test ! -e rust/shielded_fork/build
+
+        '
+    - name: Build and verify packaged-service Debian artifact
+      env:
+        DEB_BUILD_OPTIONS: parallel=2
+      run: "sudo apt-get install -y --no-install-recommends debhelper devscripts zlib1g-dev\nV='${{ steps.ver.outputs.version }}'\nexport DEBFULLNAME='DineroLabs Release' DEBEMAIL='team@dinerolabs.org'\ndch --newversion \"$V-1\" --distribution stable 'Build the reviewed release source with current packaged-service metadata.'\n# debhelper changes HOME during its build; preserve the installed\n# Rust toolchain explicitly for the Bulletproofs FFI sub-build.\nexport CARGO_HOME=\"${CARGO_HOME:-$HOME/.cargo}\"\nexport RUSTUP_HOME=\"${RUSTUP_HOME:-$HOME/.rustup}\"\nexport RUSTUP_TOOLCHAIN=\"$(rustup show active-toolchain | awk '{print $1}')\"\ntest -n \"$RUSTUP_TOOLCHAIN\"\ncargo --version\ndpkg-buildpackage -us -uc -b\nDEB=\"../dinero-core_${V}-1_amd64.deb\"\nDBG_DEB=\"../dinero-core-dbgsym_${V}-1_amd64.ddeb\"\ntest \"$(dpkg-deb -f \"$DEB\" Version)\" = \"$V-1\"\ntest \"$(dpkg-deb -f \"$DEB\" Architecture)\" = amd64\nmkdir -p deb-check\ndpkg-deb -x \"$DEB\" deb-check\ntest -x deb-check/usr/bin/dinerod\ntest -x deb-check/usr/bin/dinero-cli\npython3 scripts/verify-swap-tower-binary.py deb-check/usr/bin/dinero-swap-tower\npython3 scripts/verify-swap-tower-binary.py deb-check/usr/bin/dinero-swap-tower-intake\npython3 scripts/verify-orchard-package.py --daemon \"deb-check/usr/bin/dinerod\"\nfor BIN in dinerod dinero-swap-tower; do\n  objdump -p \"deb-check/usr/bin/$BIN\" | awk '/NEEDED/{print $2}' | grep -Fxq libcurl.so.4 || {\n    echo \"::error::Debian $BIN omitted the Bitcoin light swap runtime\"\n    exit 1\n  }\ndone\ndeb-check/usr/bin/dinerod --version\ndeb-check/usr/bin/dinero-cli version\n# The .deb has its own configure (debian/rules); gate its binary too.\npython3 scripts/ci/check_reachability_stack.py \\\n  --dinerod deb-check/usr/bin/dinerod --cli deb-check/usr/bin/dinero-cli\nsudo dpkg -i \"$DEB\"\ntest \"$(dpkg-query -W -f='${Status}' dinero-core)\" = 'install ok installed'\ntest \"$(systemctl is-active dinero.service || true)\" != active\nsudo dpkg -r dinero-core\ncp \"$DEB\" .\ntest -f \"$DBG_DEB\"\ntest \"$(dpkg-deb -f \"$DBG_DEB\" Package)\" = dinero-core-dbgsym\ntest \"$(dpkg-deb -f \"$DBG_DEB\" Architecture)\" = amd64\nmkdir -p deb-debug-check\ndpkg-deb -x \"$DBG_DEB\" deb-debug-check\nfor BIN in dinerod dinero-cli dinero-swap-tower dinero-swap-tower-intake; do\n  BUILD_ID=$(readelf -n \"deb-check/usr/bin/$BIN\" | awk '/Build ID:/{print $3; exit}')\n  test -n \"$BUILD_ID\"\n  DEBUG_FILE=\"deb-debug-check/usr/lib/debug/.build-id/${BUILD_ID:0:2}/${BUILD_ID:2}.debug\"\n  test -f \"$DEBUG_FILE\"\n  readelf --sections \"$DEBUG_FILE\" | grep -q '\\.debug_info'\ndone\ncp \"$DBG_DEB\" .\nsha256sum \"dinero-core_${V}-1_amd64.deb\" > \"SHA256SUMS-dinero-core-${V}\"\nsha256sum \"dinero-core-dbgsym_${V}-1_amd64.ddeb\" > \"SHA256SUMS-dinero-core-dbgsym-${V}\"\n"
+    - name: Upload workflow artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: dinero-linux-x86_64-${{ steps.ver.outputs.version }}
+        path: '${{ steps.pkg.outputs.tarball }}
+
+          ${{ steps.pkg.outputs.sumfile }}
+
+          ${{ steps.pkg.outputs.debug_tarball }}
+
+          ${{ steps.pkg.outputs.debug_sumfile }}
+
+          dinero-core_${{ steps.ver.outputs.version }}-1_amd64.deb
+
+          SHA256SUMS-dinero-core-${{ steps.ver.outputs.version }}
+
+          dinero-core-dbgsym_${{ steps.ver.outputs.version }}-1_amd64.ddeb
+
+          SHA256SUMS-dinero-core-dbgsym-${{ steps.ver.outputs.version }}
+
+          '
+        if-no-files-found: error
+  desktop:
+    name: 'Trial: Linux desktop packages'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
+    defaults:
+      run:
+        working-directory: source
+    steps:
+    - name: Checkout immutable release source
+      uses: actions/checkout@v4
+      with:
+        ref: 05dc10ba27f5c99403e526e01156f9a69aaa2616
+        path: source
+        submodules: recursive
+        fetch-depth: 1
+    - name: Checkout reviewed release tooling
+      uses: actions/checkout@v4
+      with:
+        ref: ${{ github.sha }}
+        path: tooling
+        fetch-depth: 1
+    - name: Checkout pinned SV2 miners
+      uses: actions/checkout@v4
+      with:
+        repository: DineroLabs/dinero-sv2
+        ref: ${{ env.SV2_REF }}
+        path: dinero-sv2
+        fetch-depth: 1
+    - name: Set up the desktop packaging interpreter
+      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+      with:
+        python-version: ${{ env.DESKTOP_PYTHON_VERSION }}
+    - name: Record provenance
+      id: provenance
+      env:
+        ADMITTED: 05dc10ba27f5c99403e526e01156f9a69aaa2616
+        CANDIDATE_SOURCE: 05dc10ba27f5c99403e526e01156f9a69aaa2616
+        RELEASE_TAG_INPUT: null
+      run: "set -euo pipefail\npython3 \"$GITHUB_WORKSPACE/tooling/scripts/ci/shielded_stack/package_admission.py\" provenance\nSOURCE_HEAD=$(git rev-parse HEAD)\nTOOLING_HEAD=$(git -C \"${GITHUB_WORKSPACE}/tooling\" rev-parse HEAD)\nSV2_HEAD=$(git -C \"${GITHUB_WORKSPACE}/dinero-sv2\" rev-parse HEAD)\ntest \"$TOOLING_HEAD\" = \"$GITHUB_SHA\"\ntest \"$SV2_HEAD\" = \"$SV2_REF\"\nif [ -n \"$CANDIDATE_SOURCE\" ]; then\n  V=$(sed -nE 's/^project\\(dinero VERSION ([0-9]+\\.[0-9]+\\.[0-9]+) LANGUAGES.*$/\\1/p' CMakeLists.txt)\n  [[ \"$V\" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+$ ]] || exit 1\nelse\n  V=\"${RELEASE_TAG_INPUT#v}\"\nfi\necho \"version=$V\" >> \"$GITHUB_OUTPUT\"\necho \"source_head=$SOURCE_HEAD\" >> \"$GITHUB_OUTPUT\"\necho \"tooling_head=$TOOLING_HEAD\" >> \"$GITHUB_OUTPUT\"\n{\n  echo \"release_tag=\"\n  echo \"source_commit=$SOURCE_HEAD\"\n  echo \"tooling_commit=$TOOLING_HEAD\"\n  echo \"sv2_commit=$SV2_HEAD\"\n  echo \"runner=${RUNNER_OS} ${RUNNER_ARCH}\"\n} | tee desktop-release-provenance-linux.txt\n"
+    - name: Require full-v6 wiring in the immutable source
+      run: python3 -B scripts/ci/test_snapshot_wiring.py -v
+    - name: Overlay reviewed Linux packaging helpers
+      run: 'cp "${GITHUB_WORKSPACE}/tooling/packaging/linux/build-qt-deb.sh" packaging/linux/
+
+        cp "${GITHUB_WORKSPACE}/tooling/packaging/linux/build-qt-tarball.sh" packaging/linux/
+
+        chmod +x packaging/linux/build-qt-deb.sh packaging/linux/build-qt-tarball.sh
+
+        '
+    - name: Install build and packaging dependencies
+      run: "sudo apt-get update -qq\nsudo apt-get install -y --no-install-recommends \\\n  build-essential cmake ninja-build pkg-config python3 perl curl file patchelf \\\n  libcurl4-openssl-dev libudev-dev libusb-1.0-0-dev libhidapi-dev \\\n  ocl-icd-opencl-dev opencl-headers libfuse2 imagemagick xvfb \\\n  qt6-base-dev qt6-base-dev-tools qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools \\\n  qt6-declarative-dev libqt6websockets6-dev libqt6svg6-dev \\\n  libgl1-mesa-dev libxkbcommon-x11-dev libxcb-cursor0 \\\n  desktop-file-utils xdg-utils\n"
+    - name: Install Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+    - name: Install the source-pinned Orchard compiler
+      run: "python3 - <<'PY_ORCHARD_TOOLCHAIN'\nimport pathlib, re, subprocess\ntext = pathlib.Path('rust/orchard_backend/rust-toolchain.toml').read_text()\npins = re.findall(r'^channel = \"([0-9]+\\.[0-9]+\\.[0-9]+)\"$', text, re.MULTILINE)\nif len(pins) != 1:\n    raise SystemExit('Missing exact Orchard compiler pin')\nsubprocess.run(['rustup', 'toolchain', 'install', pins[0], '--profile', 'minimal'], check=True)\nPY_ORCHARD_TOOLCHAIN\n"
+    - name: Build pinned SV2 miners
+      working-directory: dinero-sv2
+      run: 'git apply ../source/tools/patches/sv2-qt-samples.patch
+
+        cargo build --release --locked
+
+        '
+    - name: Cache vendored prerequisites
+      uses: actions/cache@v4
+      with:
+        path: 'source/third_party/openssl-3.5.7
+
+          source/third_party/bulletproofs_ffi/target
+
+          ~/.cargo/registry
+
+          ~/.cargo/git
+
+          '
+        key: desktop-linux-${{ steps.provenance.outputs.source_head }}-${{ env.SV2_REF }}
+    - name: Build vendored OpenSSL 3.5.7
+      run: bash scripts/build-openssl-vendored.sh
+    - name: Build depends (miniupnpc + libnatpmp, static)
+      run: "cmake -S depends -B depends/build -G Ninja \\\n  -DCMAKE_TOOLCHAIN_FILE=\"$PWD/depends/toolchains/linux-x86_64.cmake\"\ncmake --build depends/build -j\"$(nproc)\"\ngrep '^DINERO_DEPENDS_PREFIX=' depends/current-prefix.env >> \"$GITHUB_ENV\"\n"
+    - name: Configure exact release
+      env:
+        DINERO_SV2_SOURCE_ROOT: ${{ github.workspace }}/dinero-sv2
+      run: "cmake -S . -B build-desktop -G Ninja \\\n  -DCMAKE_BUILD_TYPE=Release \\\n  -DBUILD_TESTING=ON \\\n  -DDINERO_USE_VENDORED_DEPS=ON \\\n  -DDINERO_BUILD_QT=ON \\\n  -DDINERO_BUILD_ORCHARD_BACKEND=ON \\\n  -DDINERO_SWAP_LIGHT_BTC=ON \\\n  -DDIN_ENABLE_ORCHARD_UI=ON \\\n  -DDINERO_BUILD_MINER=ON \\\n  -DDINERO_BUILD_SEEDER=ON \\\n  -DENABLE_GPU_MINING=ON \\\n  -DENABLE_GRPC=OFF \\\n  -DDINERO_ENABLE_PORTMAPPING=ON \\\n  -DDINERO_DEPENDS_PREFIX=\"$DINERO_DEPENDS_PREFIX\" \\\n  -DDINERO_ENABLE_QUIC=ON \\\n  -DDINERO_REQUIRE_REACHABILITY_STACK=ON \\\n  -DDINERO_RELEASE_TAG=${{ steps.provenance.outputs.version }} \\\n  -DDINERO_SV2_SOURCE_ROOT=\"$DINERO_SV2_SOURCE_ROOT\"\n"
+    - name: Build complete desktop stack
+      run: "cmake --build build-desktop -j\"$(nproc)\" --target \\\n  dinerod dinero-cli dinero-swap-tower dinero-qt dinero-miner dinero-stratum-worker \\\n  dinero-wallet-cli dinero-gpu-miner dinero-solo-miner-cli dinero-seeder\n"
+    - name: Verify Qt startup and language catalogs
+      run: 'cmake --build build-desktop --target test_daemon_output test_i18n
+
+        ctest --test-dir build-desktop/qt -R ''^(DaemonOutputBeforeEventLoop|QtI18nChain|QtSeedPhraseNeverTranslated|QtUniversalTermsUntranslated)$'' --output-on-failure
+
+        '
+    - name: Assert OpenSSL policy pin
+      run: bash scripts/ci/check_openssl_version.sh build-desktop 3.5.7
+    - name: Assert reachability stack
+      run: "python3 \"${GITHUB_WORKSPACE}/tooling/scripts/ci/check_reachability_stack.py\" \\\n  --dinerod build-desktop/dinerod --cli build-desktop/dinero-cli\n"
+    - name: Fetch full-v6 primary and exact recovery bases
+      env:
+        SNAPSHOT_PAYLOAD_URL: null
+        SNAPSHOT_MANIFEST_URL: null
+      run: "# Every input comes from the snapshot store named in the catalog.\n# The two URLs are only for a primary that is not in the store yet.\npython3 packaging/snapshot/fetch_desktop_inputs.py \\\n  --primary-payload-url \"$SNAPSHOT_PAYLOAD_URL\" \\\n  --primary-manifest-url \"$SNAPSHOT_MANIFEST_URL\" \\\n  --destination release-inputs\necho \"DINERO_SNAPSHOT_DAT=$PWD/release-inputs/dinero-assumeutxo-216548-v6-full.dat\" >> \"$GITHUB_ENV\"\necho \"DINERO_SNAPSHOT_MANIFEST=$PWD/release-inputs/dinero-assumeutxo-216548-v6-full.dat.manifest.json\" >> \"$GITHUB_ENV\"\necho \"DINERO_SNAPSHOT_RECENT_FALLBACK_DAT=$PWD/release-inputs/dinero-assumeutxo-153051-v6-full.dat\" >> \"$GITHUB_ENV\"\necho \"DINERO_SNAPSHOT_RECENT_FALLBACK_MANIFEST=$PWD/release-inputs/dinero-assumeutxo-153051-v6-full.dat.manifest.json\" >> \"$GITHUB_ENV\"\necho \"DINERO_SNAPSHOT_FALLBACK_DAT=$PWD/release-inputs/dinero-assumeutxo-148375-v5.dat\" >> \"$GITHUB_ENV\"\necho \"DINERO_SNAPSHOT_FALLBACK_MANIFEST=$PWD/release-inputs/dinero-assumeutxo-148375-v5.dat.manifest.json\" >> \"$GITHUB_ENV\"\necho \"DINERO_SNAPSHOT_LEGACY_FALLBACK_DAT=$PWD/release-inputs/dinero-assumeutxo-99677-v4.dat\" >> \"$GITHUB_ENV\"\necho \"DINERO_SNAPSHOT_LEGACY_FALLBACK_MANIFEST=$PWD/release-inputs/dinero-assumeutxo-99677-v4.manifest.json\" >> \"$GITHUB_ENV\"\necho \"DINERO_SNAPSHOT_OLDEST_FALLBACK_DAT=$PWD/release-inputs/utxo-snapshot-65300.dat\" >> \"$GITHUB_ENV\"\necho \"DINERO_SNAPSHOT_OLDEST_FALLBACK_MANIFEST=$PWD/release-inputs/utxo-snapshot-65300.dat.manifest.json\" >> \"$GITHUB_ENV\"\n"
+    - name: Install pinned linuxdeploy tools
+      run: "mkdir -p \"$HOME/bin\"\ncurl -fsSL \\\n  -o \"$HOME/bin/linuxdeploy-x86_64.AppImage\" \\\n  \"https://github.com/linuxdeploy/linuxdeploy/releases/download/${LINUXDEPLOY_TAG}/linuxdeploy-x86_64.AppImage\"\ncurl -fsSL \\\n  -o \"$HOME/bin/linuxdeploy-plugin-qt-x86_64.AppImage\" \\\n  \"https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/${LINUXDEPLOY_QT_TAG}/linuxdeploy-plugin-qt-x86_64.AppImage\"\nprintf '%s  %s\\n' \"$LINUXDEPLOY_SHA256\" \"$HOME/bin/linuxdeploy-x86_64.AppImage\" | sha256sum -c -\nprintf '%s  %s\\n' \"$LINUXDEPLOY_QT_SHA256\" \"$HOME/bin/linuxdeploy-plugin-qt-x86_64.AppImage\" | sha256sum -c -\nchmod +x \"$HOME/bin/linuxdeploy-x86_64.AppImage\" \"$HOME/bin/linuxdeploy-plugin-qt-x86_64.AppImage\"\n"
+    - name: Build AppImage, portable Qt tarball, and desktop deb
+      env:
+        DINERO_SV2_SOURCE_ROOT: ${{ github.workspace }}/dinero-sv2
+      run: "mkdir -p dist\nbash packaging/linux/build-appimage.sh \\\n  \"${{ steps.provenance.outputs.version }}\" \"$PWD/build-desktop\" \"$PWD/dist\"\nbash packaging/linux/build-qt-tarball.sh \\\n  \"${{ steps.provenance.outputs.version }}\" \"$PWD/dist\"\nbash packaging/linux/build-qt-deb.sh \\\n  \"${{ steps.provenance.outputs.version }}\" \"$PWD/build-desktop\" \"$PWD/dist\"\n"
+    - name: Verify Linux desktop artifacts and real Qt daemon launch
+      run: "set -euo pipefail\nV=\"${{ steps.provenance.outputs.version }}\"\nAPPIMAGE=\"dist/dinero-v${V}-linux-x86_64.AppImage\"\nTARBALL=\"dist/dinero-v${V}-linux-x86_64-qt.tar.gz\"\nDEB=\"dist/dinero-qt-desktop_${V}-1_amd64.deb\"\ntest -x \"$APPIMAGE\" && test -s \"$TARBALL\" && test -s \"$DEB\"\n\nEXTRACT=\"$RUNNER_TEMP/appimage-extract\"\nmkdir -p \"$EXTRACT\"\n(cd \"$EXTRACT\" && \"$GITHUB_WORKSPACE/source/$APPIMAGE\" --appimage-extract >/dev/null)\nfor bin in dinerod dinero-cli dinero-swap-tower dinero-qt dinero-seeder dinero-miner \\\n           dinero-solo-miner dinero-gpu-miner dinero-stratum-worker \\\n           dinero-wallet-cli dinero-sv2-miner dinero-sv2-gpu-miner; do\n  test -x \"$EXTRACT/squashfs-root/usr/bin/$bin\" || {\n    echo \"::error::missing AppImage binary: $bin\"; exit 1;\n  }\n  if ldd \"$EXTRACT/squashfs-root/usr/bin/$bin\" 2>&1 | grep -q 'not found'; then\n    echo \"::error::$bin has unresolved dynamic dependencies\"; exit 1\n  fi\ndone\nif objdump -p \"$EXTRACT/squashfs-root/usr/bin/dinerod\" | grep -q 'NEEDED.*libOpenCL'; then\n  find \"$EXTRACT/squashfs-root\" -type f -name 'libOpenCL.so*' | grep -q . || {\n    echo \"::error::AppImage dinerod needs libOpenCL but the loader was not bundled\"; exit 1;\n  }\nfi\n\npython3 scripts/verify-swap-tower-binary.py \"$EXTRACT/squashfs-root/usr/bin/dinero-swap-tower\"\npython3 scripts/verify-orchard-package.py --daemon \"$EXTRACT/squashfs-root/usr/bin/dinerod\" --qt \"$EXTRACT/squashfs-root/usr/bin/dinero-qt\"\n\nTEST_HOME=$(mktemp -d)\nexport HOME=\"$TEST_HOME\"\nexport XDG_CONFIG_HOME=\"$TEST_HOME/config\"\nexport XDG_DATA_HOME=\"$TEST_HOME/data\"\nxvfb-run -a \"$EXTRACT/squashfs-root/AppRun\" >\"$TEST_HOME/qt.log\" 2>&1 &\nLAUNCHER_PID=$!\nDAEMON_PIDS=\"\"\nfor _ in $(seq 1 90); do\n  DAEMON_PIDS=$(pgrep -f \"$EXTRACT/squashfs-root/usr/bin/dinerod( |$)\" || true)\n  [ -n \"$DAEMON_PIDS\" ] && break\n  kill -0 \"$LAUNCHER_PID\" 2>/dev/null || { cat \"$TEST_HOME/qt.log\"; exit 1; }\n  sleep 1\ndone\n[ -n \"$DAEMON_PIDS\" ] || { cat \"$TEST_HOME/qt.log\"; echo \"::error::Qt did not start bundled dinerod\"; exit 1; }\nsleep 5\nCOUNT=$(pgrep -f \"$EXTRACT/squashfs-root/usr/bin/dinerod( |$)\" | wc -l)\n[ \"$COUNT\" -eq 1 ] || { cat \"$TEST_HOME/qt.log\"; echo \"::error::expected one daemon child, got $COUNT\"; exit 1; }\nkill \"$LAUNCHER_PID\" 2>/dev/null || true\nprintf '%s\\n' \"$DAEMON_PIDS\" | xargs kill 2>/dev/null || true\nwait \"$LAUNCHER_PID\" 2>/dev/null || true\n\nTAR_TMP=$(mktemp -d)\ntar -xzf \"$TARBALL\" -C \"$TAR_TMP\"\n(cd \"$TAR_TMP/dinero-v${V}-linux-x86_64-qt\" && sha256sum -c SHA256SUMS.txt)\npython3 scripts/verify-swap-tower-binary.py \"$TAR_TMP/dinero-v${V}-linux-x86_64-qt/usr/bin/dinero-swap-tower\"\npython3 scripts/verify-orchard-package.py --daemon \"$TAR_TMP/dinero-v${V}-linux-x86_64-qt/usr/bin/dinerod\" --qt \"$TAR_TMP/dinero-v${V}-linux-x86_64-qt/usr/bin/dinero-qt\"\nDEB_TMP=$(mktemp -d)\ndpkg-deb -x \"$DEB\" \"$DEB_TMP\"\nfor bin in dinerod dinero-cli dinero-swap-tower dinero-qt dinero-seeder dinero-miner \\\n           dinero-solo-miner dinero-gpu-miner dinero-stratum-worker \\\n           dinero-wallet-cli dinero-sv2-miner dinero-sv2-gpu-miner; do\n  test -x \"$DEB_TMP/opt/dinero-qt-desktop/bin/$bin\" || {\n    echo \"::error::missing deb binary: $bin\"; exit 1;\n  }\ndone\npython3 scripts/verify-swap-tower-binary.py \"$DEB_TMP/opt/dinero-qt-desktop/bin/dinero-swap-tower\"\npython3 scripts/verify-orchard-package.py --daemon \"$DEB_TMP/opt/dinero-qt-desktop/bin/dinerod\" --qt \"$DEB_TMP/opt/dinero-qt-desktop/bin/dinero-qt\"\ndpkg-deb --info \"$DEB\" >/dev/null\n"
+    - name: Write desktop checksums
+      id: package
+      run: "V=\"${{ steps.provenance.outputs.version }}\"\nSUMS=\"dist/SHA256SUMS-linux-x86_64-desktop-${V}\"\n(cd dist && sha256sum \\\n  \"dinero-v${V}-linux-x86_64.AppImage\" \\\n  \"dinero-v${V}-linux-x86_64-qt.tar.gz\" \\\n  \"dinero-qt-desktop_${V}-1_amd64.deb\" \\\n  > \"$(basename \"$SUMS\")\")\ncat \"$SUMS\"\necho \"checksums=$SUMS\" >> \"$GITHUB_OUTPUT\"\n"
+    - name: Upload verified Linux desktop assets
+      uses: actions/upload-artifact@v4
+      with:
+        name: dinero-linux-desktop-${{ steps.provenance.outputs.version }}
+        path: 'source/dist/dinero-v${{ steps.provenance.outputs.version }}-linux-x86_64.AppImage
+
+          source/dist/dinero-v${{ steps.provenance.outputs.version }}-linux-x86_64-qt.tar.gz
+
+          source/dist/dinero-qt-desktop_${{ steps.provenance.outputs.version }}-1_amd64.deb
+
+          source/dist/SHA256SUMS-linux-x86_64-desktop-${{ steps.provenance.outputs.version }}
+
+          source/desktop-release-provenance-linux.txt
+
+          source/release-inputs/*publisher.*
+
+          '
+        if-no-files-found: error
+        retention-days: 14
