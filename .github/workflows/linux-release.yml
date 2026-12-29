@@ -356,6 +356,13 @@ jobs:
           test ! -L rust/owned_sources/materialized
           rm -rf -- rust/owned_sources/materialized
           test ! -e rust/owned_sources/materialized
+          # dh_clean deletes every *.orig file, including Cargo.toml.orig in the
+          # prepared Dinero shielded sources. A kept copy then no longer matches
+          # its record, so CMake prepares it again from the same archive.
+          test -d rust/shielded_fork/build
+          test ! -L rust/shielded_fork/build
+          rm -rf -- rust/shielded_fork/build
+          test ! -e rust/shielded_fork/build
 
       - name: Build and verify packaged-service Debian artifact
         env:
