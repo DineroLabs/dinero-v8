@@ -23,6 +23,8 @@ jobs:
           python3 -m unittest discover -s scripts/ci -p test_snapshot_freshness.py
           python3 -m unittest discover -s scripts/ci -p test_desktop_inputs.py
           python3 -m unittest discover -s scripts/ci -p test_snapshot_wiring.py
+      - name: Check the source tree the Debian package build starts from
+        run: python3 -m unittest discover -s scripts/ci -p test_linux_debian_source_tree.py -v
       - name: Exercise desktop snapshot selection
         run: |
           cmake -S tests/packaging/snapshot_selection -B build-snapshot-selection -DCMAKE_BUILD_TYPE=Release
