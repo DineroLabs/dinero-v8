@@ -1,4 +1,5 @@
 #include "transactiontracker.h"
+#include "paymentfinality.h"
 #include "rpcclient.h"
 #include <QDir>
 #include <QFile>
@@ -35,6 +36,22 @@ static TxStatus statusFromString(const QString& s) {
 static bool isTerminal(TxStatus s) {
     return s == TxStatus::Finalized || s == TxStatus::Replaced ||
            s == TxStatus::Evicted || s == TxStatus::Failed;
+}
+
+// A final payment is watched on: its block can still be replaced.
+static bool isWatched(const TrackedTransaction& tx) {
+    return !isTerminal(tx.status) ||
+           (tx.status == TxStatus::Finalized && tx.confirmations < PaymentFinality::kWatchedBlocks);
+}
+
+static int confirmationsNeeded(const TrackedTransaction& tx) {
+    return PaymentFinality::confirmationsNeeded(tx.amountUna > 0 ? std::optional(tx.amountUna) : std::nullopt);
+}
+
+// The replies about one payment carry the round that asked and its ID. So an error can
+// be matched too, and a late answer is not taken for the one to a newer question.
+static QString txReply(quint64 round) {
+    return QStringLiteral("tracker.transaction:%1:").arg(round);
 }
 
 // ── Constructor ────────────────────────────────────────────────────
@@ -78,6 +95,7 @@ QString TransactionTracker::legacyFilePath() const {
 void TransactionTracker::resetRuntimeState() {
     stopPolling();
     pollInFlight_ = false;
+    ticksInFlight_ = 0;
     pollGeneration_++;
     activePollGeneration_ = 0;
     pollPhase_ = Idle;
@@ -106,7 +124,7 @@ void TransactionTracker::load() {
         }
     }
 
-    if (loaded && hasUnfinalizedTransactions()) {
+    if (loaded && hasWatchedTransactions()) {
         startPolling();
     }
 
@@ -219,7 +237,7 @@ void TransactionTracker::trackSend(const TrackedTransaction& tx) {
     Q_EMIT transactionUpdated(tx.txid, tx.status);
     Q_EMIT pendingCountChanged(pendingCount());
 
-    // Start polling if we have unfinalized transactions
+    // Start polling if there is a payment to watch
     if (!pollTimer_->isActive())
         startPolling();
 }
@@ -232,7 +250,7 @@ int TransactionTracker::pendingCount() const {
 }
 
 void TransactionTracker::startPolling() {
-    if (hasUnfinalizedTransactions())
+    if (hasWatchedTransactions())
         pollTimer_->start();
 }
 
@@ -240,9 +258,9 @@ void TransactionTracker::stopPolling() {
     pollTimer_->stop();
 }
 
-bool TransactionTracker::hasUnfinalizedTransactions() const {
+bool TransactionTracker::hasWatchedTransactions() const {
     for (const auto& tx : transactions_)
-        if (!isTerminal(tx.status)) return true;
+        if (isWatched(tx)) return true;
     return false;
 }
 
@@ -255,8 +273,9 @@ TrackedTransaction* TransactionTracker::findByTxid(const QString& txid) {
 // ── Polling state machine ──────────────────────────────────────────
 
 void TransactionTracker::onPollTick() {
-    if (pollInFlight_) return;  // Non-overlapping guard
-    if (!hasUnfinalizedTransactions()) {
+    if (pollInFlight_ && ++ticksInFlight_ < TICKS_BEFORE_ASKING_AGAIN) return;  // Non-overlapping guard
+    ticksInFlight_ = 0;
+    if (!hasWatchedTransactions()) {
         stopPolling();
         return;
     }
@@ -288,24 +307,40 @@ void TransactionTracker::onPollRpcResult(const QString& method, const QJsonValue
         }
         processRawMempool(txids);
     }
-    else if (method == "getrawtransaction" && pollPhase_ == WaitingTxDetails) {
-        if (result.isObject()) {
-            QJsonObject txData = result.toObject();
-            QString txid = txData["txid"].toString();
-            if (!txid.isEmpty())
-                processRawTransaction(txid, txData);
-        }
-        pendingTxQueries_--;
-        if (pendingTxQueries_ <= 0) {
-            // All tx queries complete — poll cycle done
-            pollInFlight_ = false;
-            pollPhase_ = Idle;
-            save();
-
-            if (!hasUnfinalizedTransactions())
-                stopPolling();
-        }
+    else if (const QString reply = txReply(pollGeneration_);
+             method.startsWith(reply) && pollPhase_ == WaitingTxDetails) {
+        const int confirmations = result.toObject()["confirmations"].toInt(0);
+        if (confirmations > 0)
+            processConfirmations(method.mid(reply.size()), confirmations);
+        finishTxQuery();
     }
+}
+
+void TransactionTracker::onPollRpcError(const QString& method, int /*code*/, const QString& message) {
+    if (activePollGeneration_ != pollGeneration_) return;
+
+    if (const QString reply = txReply(pollGeneration_);
+        method.startsWith(reply) && pollPhase_ == WaitingTxDetails) {
+        // The node's word for "in no block". Any other error says nothing about the payment.
+        if (message.contains(QLatin1String("Transaction not found")))
+            processConfirmations(method.mid(reply.size()), 0);
+        finishTxQuery();
+    } else if ((method == "getblockcount" && pollPhase_ == WaitingBlockCount) ||
+               (method == "getrawmempool" && pollPhase_ == WaitingMempool)) {
+        pollInFlight_ = false;  // the next tick starts over
+        pollPhase_ = Idle;
+    }
+}
+
+void TransactionTracker::finishTxQuery() {
+    if (--pendingTxQueries_ > 0) return;
+    // All tx queries complete — poll cycle done
+    pollInFlight_ = false;
+    pollPhase_ = Idle;
+    save();
+
+    if (!hasWatchedTransactions())
+        stopPolling();
 }
 
 void TransactionTracker::processBlockCount(int height) {
@@ -321,10 +356,10 @@ void TransactionTracker::processRawMempool(const QJsonArray& txids) {
     for (const auto& v : txids)
         mempoolTxids_.insert(v.toString());
 
-    // Step 3: query each unfinalized tx
+    // Step 3: query each watched tx
     pendingTxQueries_ = 0;
     for (auto& tx : transactions_) {
-        if (isTerminal(tx.status)) continue;
+        if (!isWatched(tx)) continue;
 
         if (mempoolTxids_.contains(tx.txid)) {
             // Tx is in mempool
@@ -338,16 +373,13 @@ void TransactionTracker::processRawMempool(const QJsonArray& txids) {
             tx.mempoolMissingPolls++;
         }
 
-        // Query getrawtransaction for confirmation count
+        // Ask the chain how deep it is (getrawtransaction does not say).
         pendingTxQueries_++;
-        QJsonArray params;
-        params.append(tx.txid);
-        params.append(true); // verbose
-        rpc_->call("getrawtransaction", params);
+        rpc_->callAs("blockchain.gettransaction", QJsonArray{tx.txid}, txReply(pollGeneration_) + tx.txid);
     }
 
     if (pendingTxQueries_ == 0) {
-        // No unfinalized transactions needed querying
+        // No watched transactions needed querying
         pollInFlight_ = false;
         pollPhase_ = Idle;
     } else {
@@ -355,23 +387,24 @@ void TransactionTracker::processRawMempool(const QJsonArray& txids) {
     }
 }
 
-void TransactionTracker::processRawTransaction(const QString& txid, const QJsonObject& txData) {
+void TransactionTracker::processConfirmations(const QString& txid, int confirmations) {
     auto* tx = findByTxid(txid);
     if (!tx) return;
 
-    int confirmations = txData["confirmations"].toInt(0);
     tx->confirmations = confirmations;
 
     if (confirmations > 0) {
         tx->mempoolMissingPolls = 0;
-        if (confirmations >= FINALIZATION_CONFIRMATIONS) {
-            transitionTo(*tx, TxStatus::Finalized);
-        } else if (tx->status != TxStatus::Confirmed) {
-            transitionTo(*tx, TxStatus::Confirmed);
+        const TxStatus status = confirmations >= confirmationsNeeded(*tx) ? TxStatus::Finalized : TxStatus::Confirmed;
+        if (tx->status != status) {
+            transitionTo(*tx, status);
         } else {
-            // Already Confirmed, just update count — emit for UI
+            // Same status, just update count — emit for UI
             Q_EMIT transactionUpdated(tx->txid, tx->status);
         }
+    } else if (mempoolTxids_.contains(tx->txid)) {
+        // Its block was replaced, and it waits for the next one.
+        transitionTo(*tx, TxStatus::Mempool);
     } else if (tx->mempoolMissingPolls >= MISSING_POLLS_BEFORE_EVICTION &&
                tx->status != TxStatus::Pending) {
         // Was in mempool, now gone for 2+ polls — check replacement, then evict
@@ -442,13 +475,8 @@ void TransactionTracker::transitionTo(TrackedTransaction& tx, TxStatus newStatus
         Q_EMIT terminalEvent(event);
     }
 
-    // Finalization — stop tracking actively
-    if (newStatus == TxStatus::Finalized) {
-        Q_EMIT pendingCountChanged(pendingCount());
-    }
-
-    // Any terminal state — update pending count
-    if (isTerminal(newStatus) && !isTerminal(oldStatus)) {
+    // Into or out of a terminal state — update pending count
+    if (isTerminal(newStatus) != isTerminal(oldStatus)) {
         Q_EMIT pendingCountChanged(pendingCount());
     }
 }

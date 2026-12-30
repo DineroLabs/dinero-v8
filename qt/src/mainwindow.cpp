@@ -44,6 +44,7 @@
 #include <QStandardItemModel>
 #include "changeaddressmanager.h"
 #include "transactiontracker.h"
+#include "paymentfinality.h"
 #include "advisorybanner.h"
 #include "walletwizard.h"
 #include "qrcodegen.h"
@@ -2213,6 +2214,7 @@ MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
   // Connect RPC signals (legacy - will be phased out)
   connect(rpc_, &RpcClient::rpcResult, this, &MainWindow::onRpcResult);
   connect(rpc_, &RpcClient::rpcResult, txTracker_, &TransactionTracker::onPollRpcResult);
+  connect(rpc_, &RpcClient::rpcError, txTracker_, &TransactionTracker::onPollRpcError);
 
   // Phase 4: Release change reservation on terminal events (evicted/failed/replaced)
   connect(txTracker_, &TransactionTracker::terminalEvent, this,
@@ -9771,6 +9773,8 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
     handlePayoutCheck(method, {});
     return;
   }
+  // A payment that waits is in no block yet, and the node calls that an error.
+  if (method.startsWith(QLatin1String("tracker."))) return;
   // The restore status is optional (older daemons do not have it): never an error bar.
   if (method == QStringLiteral("wallet.getrestorestatus")) return;
   if (method == "wallet.sendtoaddress" || method == "sendtoaddress" || method == "wallet.covenant.ctvfund")
@@ -13597,14 +13601,17 @@ void MainWindow::updateTransactionTable(const QJsonArray& transactions) {
     }
     
     // Confirmation status
+    const int confirmationsNeeded = uiTypeKey == "mined" ? PaymentFinality::kRewardConfirmations
+        : amountHidden || !tx["amount"].isDouble() ? PaymentFinality::kMostConfirmations
+        : PaymentFinality::confirmationsNeededForListed(amount);
     QString confirmStatus;
     if (tx.value("status").toString() == "Expired") {
       // Signed before the shielded switch and never mined: its coins are free.
       confirmStatus = "✖ Expired, not sent";
     } else if (confirmations == 0) {
       confirmStatus = "⏳ Pending";
-    } else if (confirmations < 6) {
-      confirmStatus = QString("🔄 %1/6").arg(confirmations);
+    } else if (confirmations < confirmationsNeeded) {
+      confirmStatus = QString("🔄 %1/%2").arg(confirmations).arg(confirmationsNeeded);
     } else {
       confirmStatus = QString("✅ %1").arg(confirmations);
     }
@@ -13739,7 +13746,8 @@ void MainWindow::updateUTXOTable(const QJsonArray& utxos) {
     QString confirmStatus;
     if (confirmations == 0) {
       confirmStatus = "⏳ 0";
-    } else if (confirmations < 6) {
+    } else if (confirmations < (isCoinbase ? PaymentFinality::kRewardConfirmations
+                                           : PaymentFinality::confirmationsNeededForListed(amount))) {
       confirmStatus = QString("🔄 %1").arg(confirmations);
     } else {
       confirmStatus = QString("✅ %1").arg(confirmations);
@@ -13952,13 +13960,15 @@ void MainWindow::updateContractsTable(const QJsonValue& txList) {
     tblContracts_->setItem(row, 3, new QTableWidgetItem(created));
 
     // Status column
+    const int confirmationsNeeded = version >= 3 || !tx.value("amount").isDouble()
+        ? PaymentFinality::kMostConfirmations : PaymentFinality::confirmationsNeededForListed(amount);
     QString status, displayStatus;
     if (confirmations == 0) {
       status = "Pending";
       displayStatus = tr("Pending");
-    } else if (confirmations < 6) {
+    } else if (confirmations < confirmationsNeeded) {
       status = "Confirming";
-      displayStatus = tr("Confirming (%1/6)").arg(confirmations);
+      displayStatus = tr("Confirming (%1/%2)").arg(confirmations).arg(confirmationsNeeded);
     } else {
       bool spent = tx.value("spent").toBool(false);
       if (spent) {

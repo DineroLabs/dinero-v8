@@ -6398,8 +6398,8 @@ Szacowana suma %3 DIN</translation>
         <translation>Niepotwierdzone</translation>
     </message>
     <message>
-        <source>Confirming (%1/6)</source>
-        <translation>Potwierdzanie (%1/6)</translation>
+        <source>Confirming (%1/%2)</source>
+        <translation>Potwierdzanie (%1/%2)</translation>
     </message>
     <message>
         <source>Spent</source>

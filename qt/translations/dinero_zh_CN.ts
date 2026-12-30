@@ -6398,8 +6398,8 @@ Estimated total  %3 DIN</source>
         <translation>未确认</translation>
     </message>
     <message>
-        <source>Confirming (%1/6)</source>
-        <translation>确认中（%1/6）</translation>
+        <source>Confirming (%1/%2)</source>
+        <translation>确认中（%1/%2）</translation>
     </message>
     <message>
         <source>Spent</source>

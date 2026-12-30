@@ -6398,8 +6398,8 @@ Estimated total  %3 DIN</source>
         <translation>Не подтверждено</translation>
     </message>
     <message>
-        <source>Confirming (%1/6)</source>
-        <translation>Подтверждается (%1/6)</translation>
+        <source>Confirming (%1/%2)</source>
+        <translation>Подтверждается (%1/%2)</translation>
     </message>
     <message>
         <source>Spent</source>

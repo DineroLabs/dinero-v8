@@ -6398,8 +6398,8 @@ Geschätzte Gesamtsumme %3 DIN</translation>
         <translation>Unbestätigt</translation>
     </message>
     <message>
-        <source>Confirming (%1/6)</source>
-        <translation>Bestätigung läuft (%1/6)</translation>
+        <source>Confirming (%1/%2)</source>
+        <translation>Bestätigung läuft (%1/%2)</translation>
     </message>
     <message>
         <source>Spent</source>

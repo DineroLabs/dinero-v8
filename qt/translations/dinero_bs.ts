@@ -6398,8 +6398,8 @@ Procijenjeni ukupni iznos %3 DIN</translation>
         <translation>Nepotvrđeno</translation>
     </message>
     <message>
-        <source>Confirming (%1/6)</source>
-        <translation>Potvrđivanje (%1/6)</translation>
+        <source>Confirming (%1/%2)</source>
+        <translation>Potvrđivanje (%1/%2)</translation>
     </message>
     <message>
         <source>Spent</source>

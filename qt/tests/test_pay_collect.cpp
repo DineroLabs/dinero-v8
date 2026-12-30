@@ -262,6 +262,37 @@ private Q_SLOTS:
         QCOMPARE(pay->text(), QString("Pay this invoice"));
         QCOMPARE(handoff.count(), 2);
     }
+
+    void aLargerPaymentWaitsForMoreBlocks() {
+        RpcClient rpc;
+        DpiWidget widget(&rpc);
+        const auto shows = [&widget](const QString& text) {
+            for (auto* label : widget.findChildren<QLabel*>())
+                if (label->text().contains(text)) return true;
+            return false;
+        };
+        // What the wallet lists: 60 DIN and the fee sent, 10 DIN received.
+        const auto blocks = [&rpc](int paid, int collected) {
+            Q_EMIT rpc.rpcResult("wallet.listtransactions", QJsonArray{
+                QJsonObject{{"txid", "paid"}, {"amount", -60.00000154}, {"confirmations", paid}},
+                QJsonObject{{"txid", "collected"}, {"amount", 10.0}, {"confirmations", collected}}});
+        };
+        Q_EMIT rpc.rpcResult("dpi.payinvoice", QJsonObject{{"txid", "paid"}, {"package", "cGtn"}});
+        Q_EMIT rpc.rpcResult("dpi.verifypackage", QJsonObject{{"tier", "T1"}, {"txid", "collected"}, {"checks", QJsonObject{}}});
+        QVERIFY(shows("waiting for a block"));
+        blocks(2, 0);
+        QVERIFY(shows("Confirmed · 2 of 3 confirmations"));
+        QVERIFY(shows("waiting for a block"));
+        blocks(3, 1);
+        QVERIFY(shows("Final · 3 confirmations"));
+        QVERIFY(shows("Final · 1 confirmation"));
+        QVERIFY(!shows("waiting for a block"));
+        // The last block was replaced.
+        blocks(2, 0);
+        QVERIFY(shows("Confirmed · 2 of 3 confirmations"));
+        QVERIFY(shows("waiting for a block"));
+        QVERIFY(!shows("Final"));
+    }
 };
 QTEST_MAIN(PayCollectTest)
 #include "test_pay_collect.moc"

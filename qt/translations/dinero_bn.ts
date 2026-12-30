@@ -3781,8 +3781,8 @@ Label,Address</translation>
         <translation>এখনও নিশ্চিত হয়নি</translation>
     </message>
     <message>
-        <source>Confirming (%1/6)</source>
-        <translation>নিশ্চিত হচ্ছে (%1/6)</translation>
+        <source>Confirming (%1/%2)</source>
+        <translation>নিশ্চিত হচ্ছে (%1/%2)</translation>
     </message>
     <message>
         <source>Spent</source>

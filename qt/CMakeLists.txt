@@ -1907,6 +1907,14 @@ if(BUILD_TESTING)
   target_compile_definitions(test_wallet_scoped_state PRIVATE QT_NO_KEYWORDS)
   add_test(NAME WalletScopedState COMMAND test_wallet_scoped_state)
 
+  add_executable(test_payment_tracker tests/test_payment_tracker.cpp src/transactiontracker.cpp
+    src/transactiontracker.h src/rpcclient.cpp src/rpcclient.h src/walletnameutils.cpp)
+  target_include_directories(test_payment_tracker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_payment_tracker PRIVATE Qt6::Core Qt6::Network Qt6::Test)
+  target_compile_definitions(test_payment_tracker PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME PaymentTracker COMMAND test_payment_tracker)
+  set_tests_properties(PaymentTracker PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 120)
+
   add_executable(test_rpc_error_envelope tests/test_rpc_error_envelope.cpp src/rpcclient.cpp src/rpcclient.h)
   target_include_directories(test_rpc_error_envelope PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_link_libraries(test_rpc_error_envelope PRIVATE Qt6::Core Qt6::Network Qt6::Test)

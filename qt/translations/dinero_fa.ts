@@ -3781,8 +3781,8 @@ Label,Address</translation>
         <translation>تأییدنشده</translation>
     </message>
     <message>
-        <source>Confirming (%1/6)</source>
-        <translation>در حال تأیید (&#x2066;%1/6&#x2069;)</translation>
+        <source>Confirming (%1/%2)</source>
+        <translation>در حال تأیید (&#x2066;%1/%2&#x2069;)</translation>
     </message>
     <message>
         <source>Spent</source>

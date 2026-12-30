@@ -18,8 +18,8 @@ class RpcClient;
 enum class TxStatus {
     Pending,     // Broadcast but not yet seen in mempool
     Mempool,     // Seen in mempool
-    Confirmed,   // 1-5 confirmations
-    Finalized,   // 6+ confirmations
+    Confirmed,   // In a block, not final yet for its amount
+    Finalized,   // Final for its amount (PaymentFinality)
     Replaced,    // Outpoint-overlap replacement detected
     Evicted,     // Disappeared from mempool without confirmation
     Failed       // Rejected by node
@@ -103,6 +103,7 @@ Q_SIGNALS:
 
 public Q_SLOTS:
     void onPollRpcResult(const QString& method, const QJsonValue& result);
+    void onPollRpcError(const QString& method, int code, const QString& message);
 
 private Q_SLOTS:
     void onPollTick();
@@ -114,11 +115,12 @@ private:
     void resetRuntimeState();
     void processBlockCount(int height);
     void processRawMempool(const QJsonArray& txids);
-    void processRawTransaction(const QString& txid, const QJsonObject& txData);
+    void processConfirmations(const QString& txid, int confirmations);
+    void finishTxQuery();
     void detectReplacement(TrackedTransaction& tx);
     void transitionTo(TrackedTransaction& tx, TxStatus newStatus, const QString& reason = {});
     TrackedTransaction* findByTxid(const QString& txid);
-    bool hasUnfinalizedTransactions() const;
+    bool hasWatchedTransactions() const;
 
     QString filePath() const;
     QString legacyFilePath() const;
@@ -132,6 +134,7 @@ private:
 
     // Non-overlapping poll guard
     bool pollInFlight_ = false;
+    int ticksInFlight_ = 0;
     quint64 pollGeneration_ = 0;
     quint64 activePollGeneration_ = 0;
 
@@ -143,8 +146,8 @@ private:
     int pendingTxQueries_ = 0;
 
     static constexpr int POLL_INTERVAL_MS = 2000;
+    static constexpr int TICKS_BEFORE_ASKING_AGAIN = 15;  // an answer can be lost, e.g. while the node restarts
     static constexpr int MISSING_POLLS_BEFORE_EVICTION = 2;
-    static constexpr int FINALIZATION_CONFIRMATIONS = 6;
     static constexpr int SCHEMA_VERSION = 1;
 };
 
