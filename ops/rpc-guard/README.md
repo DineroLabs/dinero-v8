@@ -1,37 +1,52 @@
-# Public RPC bridge guard
+# Public RPC guard
 
-The public seed host uses nginx for TLS, Basic Auth and rate limiting. Nginx
-forwards JSON-RPC to the loopback guard on port 20990. The guard is the only
-public-path process with the daemon RPC credential and forwards only the
-methods in `ALLOWED_METHODS`. A new daemon method is unavailable until reviewed
-and explicitly added here.
+The DineroDPI phone and Mac apps read balances and hand in signed payments
+through a few public hosts. On those hosts nginx handles TLS and a first rate
+limit, then forwards JSON-RPC to this guard on `127.0.0.1:20990`. The guard is
+the only process on the public path with the node's RPC login.
 
-The guard closes each client connection after one request, limits active
-workers to 32, and returns HTTP 503 with `Retry-After: 1` when saturated.
-The nginx rate limit remains the first defense against abusive request rates.
+**What is public.** Only the methods in `ALLOWED`. They read the chain and the
+waiting payments, or hand in a payment that is already signed. Everything else
+is refused, including methods added to the node later. Names are compared
+exactly, and one refused call refuses its whole batch.
 
-`wallet.snapshot` has a second condition: every request must name at least one
-address. Without that condition the daemon would read its own loaded wallet,
-including its address and transaction history. `sendrawtransaction` is allowed
-solely so mobile wallets can broadcast an already signed transaction; all
-wallet creation, signing, key export and admin methods are denied.
+**`wallet.snapshot`** must name 1 to 100 addresses. The guard rebuilds its
+parameters and passes on only the fields it knows.
 
-Run the local tests with:
+**Signed payments** sent with `sendrawtransaction` go to the node's
+`mempool.sendrawtransaction`. That call looks at the payment alone and has
+nothing to do with a wallet on the host.
+
+**Pacing.** A client that asks fast waits for its turn, up to five seconds, and
+then gets HTTP 429. The guard also paces all clients together so that the node
+is not overloaded. Searches have a limit of their own.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `RPC_AUTH` | required | `user:password` of the node, from a file only root can read |
+| `GUARD_PORT` | 20990 | port the guard listens on |
+| `UPSTREAM_HOST`, `UPSTREAM_PORT` | 127.0.0.1, 20998 | the node |
+| `CLIENT_PER_SECOND` | 20 | requests per second for one client |
+| `NODE_PER_SECOND` | 40 | requests per second for the node |
+| `SEARCHES_PER_MINUTE` | 600 | searches per minute for one client |
+
+nginx must pass the client's address in `X-Real-IP` and use a
+`proxy_read_timeout` of 50 seconds.
+
+## Tests
 
 ```sh
 python3 -m unittest discover -s ops/rpc-guard -p 'test_*.py' -v
 ```
 
-Before replacing a live guard, compare the last day's logged method names on
-SJ, NA and EU1 with this list. The 2026-12-01 sample contained `initialize`,
-`logs.recent`, unscoped wallet methods and other calls this guard will reject.
-Determine whether any owner monitoring uses those calls, then move it to a
-host-local authenticated RPC channel. Do not silently widen the public list.
+They use a stand-in for the node and take about 20 seconds.
 
-Deploy one bridge at a time with a backup of its current script and service
-configuration. Confirm the running script hash, successful phone balance and
-header reads, a scoped `wallet.snapshot`, transaction broadcast through a safe
-test transaction, and denial of an unknown and a privileged method. Observe
-HTTP 403/429 rates and node health before proceeding to the next bridge.
-The Light v2 methods will answer only after the final Core binary that
-implements them has been installed.
+## Replacing the guard on a host
+
+1. Keep a copy of the running script and its settings.
+2. Replace one host at a time and compare the script's SHA-256.
+3. Check a balance and a signed payment from a phone, and that an unknown and a
+   privileged method are refused.
+4. Watch the 403 and 429 answers and the node before moving to the next host.
+
+Add a method only after checking what it reads, and add a test for it.
