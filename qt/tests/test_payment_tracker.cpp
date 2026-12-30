@@ -7,6 +7,7 @@
 #include <QTcpSocket>
 #include <QTemporaryDir>
 
+#include "paymentfinality.h"
 #include "rpcclient.h"
 #include "transactiontracker.h"
 
@@ -14,7 +15,7 @@
 
 namespace {
 const QString kTxid(64, QLatin1Char('a'));
-constexpr qint64 kDin = 100'000'000;
+using PaymentFinality::kDin;
 
 class FakeNode : public QObject {
 public:
@@ -72,9 +73,8 @@ private:
             refuse("Method not found");
         }
         const QByteArray json = QJsonDocument(body).toJson(QJsonDocument::Compact);
-        s->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: " +
+        s->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
                  QByteArray::number(json.size()) + "\r\n\r\n" + json);
-        s->disconnectFromHost();
     }
 };
 
@@ -112,6 +112,27 @@ struct Watch {
 class PaymentTrackerTest : public QObject {
     Q_OBJECT
 private Q_SLOTS:
+    void theAmountSetsTheConfirmations() {
+        using namespace PaymentFinality;
+        QCOMPARE(confirmationsNeeded(1), 1);
+        QCOMPARE(confirmationsNeeded(10 * kDin), 1);
+        QCOMPARE(confirmationsNeeded(10 * kDin + 1), 2);
+        QCOMPARE(confirmationsNeeded(50 * kDin), 2);
+        QCOMPARE(confirmationsNeeded(50 * kDin + 1), 3);
+        QCOMPARE(confirmationsNeeded(100 * kDin), 3);
+        QCOMPARE(confirmationsNeeded(100 * kDin + 1), 4);
+        QCOMPARE(confirmationsNeeded(1000 * kDin), 4);
+        QCOMPARE(confirmationsNeeded(1000 * kDin + 1), 5);
+        QCOMPARE(confirmationsNeeded(std::nullopt), 5);
+        // As the wallet lists it: received exactly, sent negative and with its fee.
+        QCOMPARE(confirmationsNeededForListed(10.0), 1);
+        QCOMPARE(confirmationsNeededForListed(10.00000001), 2);
+        QCOMPARE(confirmationsNeededForListed(-10.00000154), 1);
+        QCOMPARE(confirmationsNeededForListed(-1000.00000154), 4);
+        QCOMPARE(confirmationsNeededForListed(-10.1), 2);
+        QCOMPARE(confirmationsNeededForListed(-0.00001), 1);
+    }
+
     void aConfirmedPaymentIsNotReportedAsDropped() {
         Watch w(60 * kDin);
         QVERIFY(w.look());
@@ -122,6 +143,65 @@ private Q_SLOTS:
         QCOMPARE(w.payment().status, TxStatus::Confirmed);
         QCOMPARE(w.payment().confirmations, 1);
         QCOMPARE(w.messages.size(), 0);
+    }
+
+    void aFinalPaymentIsWatchedForTenBlocks_data() {
+        QTest::addColumn<qint64>("amount");
+        QTest::addColumn<int>("finalAt");
+        QTest::newRow("10 DIN") << 10 * kDin << 1;
+        QTest::newRow("60 DIN") << 60 * kDin << 3;
+        QTest::newRow("unknown") << qint64(0) << 5;
+    }
+    void aFinalPaymentIsWatchedForTenBlocks() {
+        QFETCH(qint64, amount);
+        QFETCH(int, finalAt);
+        Watch w(amount);
+        QVERIFY(w.look());
+        QCOMPARE(w.tracker.pendingCount(), 1);
+        w.node.waiting = false;
+        for (int depth = 1; depth <= 10; ++depth) {
+            w.node.confirmations = depth;
+            QVERIFY2(w.look(), qPrintable(QString("not watched at %1").arg(depth)));
+            QCOMPARE(w.payment().confirmations, depth);
+            QCOMPARE(w.payment().status, depth < finalAt ? TxStatus::Confirmed : TxStatus::Finalized);
+            QCOMPARE(w.tracker.pendingCount(), depth < finalAt ? 1 : 0);
+        }
+        QVERIFY(!w.look());
+        QCOMPARE(w.messages.size(), 0);
+    }
+
+    void aReplacedBlockTakesTheFinalPaymentBack() {
+        Watch w(5 * kDin);
+        QVERIFY(w.look());
+        w.node.waiting = false;
+        w.node.confirmations = 1;
+        QVERIFY(w.look());
+        QCOMPARE(w.payment().status, TxStatus::Finalized);
+        w.node.confirmations = 0;
+        w.node.waiting = true;
+        QVERIFY(w.look());
+        QCOMPARE(w.payment().status, TxStatus::Mempool);
+        QCOMPARE(w.payment().confirmations, 0);
+        QCOMPARE(w.tracker.pendingCount(), 1);
+        w.node.waiting = false;
+        w.node.confirmations = 1;
+        QVERIFY(w.look());
+        QCOMPARE(w.payment().status, TxStatus::Finalized);
+        QCOMPARE(w.messages.size(), 0);
+    }
+
+    void aFinalPaymentThatIsUndoneForGoodIsReported() {
+        Watch w(5 * kDin);
+        QVERIFY(w.look());
+        w.node.waiting = false;
+        w.node.confirmations = 1;
+        QVERIFY(w.look());
+        QCOMPARE(w.payment().status, TxStatus::Finalized);
+        w.node.confirmations = 0;
+        QVERIFY(w.look());
+        QVERIFY(w.look());
+        QCOMPARE(w.payment().status, TxStatus::Evicted);
+        QCOMPARE(w.messages.size(), 1);
     }
 
     void aPaymentThatIsGoneIsReportedOnce() {

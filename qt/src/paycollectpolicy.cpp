@@ -19,16 +19,20 @@ QString amountBlocker(const QString& text) {
     return {};
 }
 
-Badge paymentStatus(int tier, int confirmations) {
+int paymentTier(int confirmations, int needed) {
+    return confirmations < 1 ? 1 : confirmations < needed ? 2 : 3;
+}
+
+Badge paymentStatus(int tier, int confirmations, int needed) {
     const QString confs = QString("%1 confirmation%2").arg(confirmations).arg(confirmations == 1 ? "" : "s");
     switch (tier) {
     case 0: return {"Failed", Tone::Bad, "T0: the payment could not be verified"};
     case 1: return {QString::fromUtf8("Verified \xC2\xB7 waiting for a block"), Tone::Warn,
                     "T1: valid and seen by the network, not yet in a block"};
-    case 2: return {QString::fromUtf8("Confirmed \xC2\xB7 ") + confs, Tone::Info,
-                    "T2: included in a block"};
+    case 2: return {QString::fromUtf8("Confirmed \xC2\xB7 %1 of %2 confirmations").arg(confirmations).arg(needed), Tone::Info,
+                    QString("T2: included in a block, final after %1 confirmations").arg(needed)};
     case 3: return {QString::fromUtf8("Final \xC2\xB7 ") + confs, Tone::Good,
-                    "T3: 6 or more confirmations"};
+                    "T3: enough confirmations for this amount"};
     default: return {"Unknown", Tone::Neutral, {}};
     }
 }

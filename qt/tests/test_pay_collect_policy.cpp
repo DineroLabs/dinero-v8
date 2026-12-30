@@ -16,20 +16,27 @@ private Q_SLOTS:
         QCOMPARE(amountBlocker("0.00000001"), QString());
     }
     void paymentStatusInPlainWords() {
-        QCOMPARE(paymentStatus(0, 0).text, QString("Failed"));
-        QCOMPARE(paymentStatus(0, 0).tone, Tone::Bad);
-        QCOMPARE(paymentStatus(1, 0).text, QString("Verified · waiting for a block"));
-        QCOMPARE(paymentStatus(1, 0).tone, Tone::Warn);
-        QCOMPARE(paymentStatus(2, 1).text, QString("Confirmed · 1 confirmation"));
-        QCOMPARE(paymentStatus(2, 3).text, QString("Confirmed · 3 confirmations"));
-        QCOMPARE(paymentStatus(2, 3).tone, Tone::Info);
-        QCOMPARE(paymentStatus(3, 6).text, QString("Final · 6 confirmations"));
-        QCOMPARE(paymentStatus(3, 6).tone, Tone::Good);
+        QCOMPARE(paymentStatus(0, 0, 3).text, QString("Failed"));
+        QCOMPARE(paymentStatus(0, 0, 3).tone, Tone::Bad);
+        QCOMPARE(paymentStatus(1, 0, 3).text, QString("Verified · waiting for a block"));
+        QCOMPARE(paymentStatus(1, 0, 3).tone, Tone::Warn);
+        QCOMPARE(paymentStatus(2, 1, 3).text, QString("Confirmed · 1 of 3 confirmations"));
+        QCOMPARE(paymentStatus(2, 4, 5).text, QString("Confirmed · 4 of 5 confirmations"));
+        QCOMPARE(paymentStatus(2, 4, 5).tone, Tone::Info);
+        QCOMPARE(paymentStatus(3, 1, 1).text, QString("Final · 1 confirmation"));
+        QCOMPARE(paymentStatus(3, 6, 5).tone, Tone::Good);
         for (int tier = 0; tier <= 3; ++tier) {
-            const Badge b = paymentStatus(tier, 2);
+            const Badge b = paymentStatus(tier, 2, 3);
             QVERIFY2(!b.text.contains(QRegularExpression("\\bT[0-3]\\b")), qPrintable(b.text));
             QVERIFY2(b.tooltip.contains(QString("T%1").arg(tier)), qPrintable(b.tooltip));
         }
+    }
+    void theStageFollowsTheBlocks() {
+        QCOMPARE(paymentTier(0, 1), 1);
+        QCOMPARE(paymentTier(1, 1), 3);
+        QCOMPARE(paymentTier(1, 2), 2);
+        QCOMPARE(paymentTier(4, 5), 2);
+        QCOMPARE(paymentTier(5, 5), 3);
     }
     void verifyResultInPlainWords() {
         QCOMPARE(verifyResult("T1").text, QString("Payment verified"));

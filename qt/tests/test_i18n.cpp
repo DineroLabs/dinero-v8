@@ -214,7 +214,7 @@ int main(int argc, char** argv) {
       {"MainWindow", "Estimated fee  %1 DIN at %2 una/vB\nEstimated total  %3 DIN", "una/vB"},
       {"MainWindow", "The wallet, payment, or fee changed. Review the payment again."},
       {"MainWindow", "Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.", "wallet_registry.db"},
-      {"MainWindow", "Confirming (%1/6)"},
+      {"MainWindow", "Confirming (%1/%2)"},
       {"RecoveryWordsPolicy", "Show my recovery words"},
       {"RecoveryWordsPolicy", "I have written down these words and my passphrase"},
       {"MainWindow", "The wallet did not record your backup. Please try again."},

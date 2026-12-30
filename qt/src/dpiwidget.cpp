@@ -4,6 +4,7 @@
 #include "scrollsupport.h"
 #include "chromestyle.h"
 #include "paycollectpolicy.h"
+#include "paymentfinality.h"
 
 #include <QVBoxLayout>
 #include <QHBoxLayout>
@@ -833,25 +834,29 @@ void DpiWidget::onRpcResult(const QString& method, const QJsonValue& result) {
                 txList = obj["result"].toArray();
         }
 
-        // Build txid -> confirmations map
-        QHash<QString, int> confMap;
+        // Build txid -> confirmations map, and how many each payment needs
+        QHash<QString, int> confMap, neededMap;
         for (const auto& val : txList) {
             auto tx = val.toObject();
             QString txid = tx["txid"].toString();
             int conf = tx["confirmations"].toInt(0);
             if (!txid.isEmpty()) {
                 confMap[txid] = conf;
+                const auto amount = tx["amount"];
+                const int needed = amount.isDouble() && !tx["amount_hidden"].toBool()
+                    ? PaymentFinality::confirmationsNeededForListed(amount.toDouble()) : PaymentFinality::kMostConfirmations;
+                neededMap[txid] = qMax(neededMap.value(txid), needed);
             }
         }
 
-        // Update pay tier (T1=verified+mempool, T2=1 conf, T3=6+ conf)
+        // Update pay tier (T1=verified+mempool, T2=in a block, T3=final for its
+        // amount). Back to T1 when that block was replaced.
         if (!trackedPayTxid_.isEmpty() && confMap.contains(trackedPayTxid_)) {
             int conf = confMap[trackedPayTxid_];
             payConfirmations_ = conf;
-            if (conf >= 6) payTier_ = 3;
-            else if (conf >= 1) payTier_ = 2;
-            else if (payTier_ < 1) payTier_ = 1;
-            updateTierBadge(payTierBadge_, payTier_, payConfirmations_);
+            const int needed = neededMap[trackedPayTxid_];
+            payTier_ = PayCollectPolicy::paymentTier(conf, needed);
+            updateTierBadge(payTierBadge_, payTier_, payConfirmations_, needed);
         } else if (!trackedPayTxid_.isEmpty() && payTier_ < 1) {
             // Not in wallet list yet — might still be propagating
         }
@@ -860,10 +865,9 @@ void DpiWidget::onRpcResult(const QString& method, const QJsonValue& result) {
         if (!trackedCollectTxid_.isEmpty() && confMap.contains(trackedCollectTxid_)) {
             int conf = confMap[trackedCollectTxid_];
             collectConfirmations_ = conf;
-            if (conf >= 6) collectTier_ = 3;
-            else if (conf >= 1) collectTier_ = 2;
-            else if (collectTier_ < 1) collectTier_ = 1;
-            updateTierBadge(collectTierBadge_, collectTier_, collectConfirmations_);
+            const int needed = neededMap[trackedCollectTxid_];
+            collectTier_ = PayCollectPolicy::paymentTier(conf, needed);
+            updateTierBadge(collectTierBadge_, collectTier_, collectConfirmations_, needed);
         }
     }
 }
@@ -913,26 +917,17 @@ void DpiWidget::startTierTracking(const QString& txid) {
     }
 }
 
-void DpiWidget::updateTierBadge(QLabel* badge, int tier, int confirmations) {
-    const auto status = PayCollectPolicy::paymentStatus(tier, confirmations);
+void DpiWidget::updateTierBadge(QLabel* badge, int tier, int confirmations, int needed) {
+    const auto status = PayCollectPolicy::paymentStatus(tier, confirmations, needed);
     badge->setText(PayCollectPolicy::badgeHtml(status));
     badge->setToolTip(status.tooltip);
 }
 
 void DpiWidget::onTierPollTick() {
     // Poll wallet.listtransactions for confirmation updates
-    bool anyActive = false;
-
-    if (!trackedPayTxid_.isEmpty() && payTier_ < 3) {
-        anyActive = true;
-    } else if (!trackedPayTxid_.isEmpty() && payConfirmations_ < 6) {
-        anyActive = true;
-    }
-    if (!trackedCollectTxid_.isEmpty() && collectTier_ < 3) {
-        anyActive = true;
-    } else if (!trackedCollectTxid_.isEmpty() && collectConfirmations_ < 6) {
-        anyActive = true;
-    }
+    const bool anyActive =
+        (!trackedPayTxid_.isEmpty() && payConfirmations_ < PaymentFinality::kWatchedBlocks) ||
+        (!trackedCollectTxid_.isEmpty() && collectConfirmations_ < PaymentFinality::kWatchedBlocks);
 
     if (!anyActive) {
         tierPollTimer_->stop();

@@ -3781,8 +3781,8 @@ Label,Address</translation>
         <translation>Belum disahkan</translation>
     </message>
     <message>
-        <source>Confirming (%1/6)</source>
-        <translation>Mengesahkan (%1/6)</translation>
+        <source>Confirming (%1/%2)</source>
+        <translation>Mengesahkan (%1/%2)</translation>
     </message>
     <message>
         <source>Spent</source>

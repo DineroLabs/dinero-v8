@@ -11,7 +11,9 @@ struct Badge {
     QString tooltip;
 };
 QString amountBlocker(const QString& text);
-Badge paymentStatus(int tier, int confirmations);
+// The stage of a payment that was seen: 1 waiting, 2 in a block, 3 final.
+int paymentTier(int confirmations, int needed);
+Badge paymentStatus(int tier, int confirmations, int needed);
 Badge verifyResult(const QString& tier);
 QString toneColor(Tone tone);
 QString pillStyle(Tone tone);

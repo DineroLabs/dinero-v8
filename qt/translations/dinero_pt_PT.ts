@@ -3781,8 +3781,8 @@ Label,Address</translation>
         <translation>Não confirmado</translation>
     </message>
     <message>
-        <source>Confirming (%1/6)</source>
-        <translation>A confirmar (%1/6)</translation>
+        <source>Confirming (%1/%2)</source>
+        <translation>A confirmar (%1/%2)</translation>
     </message>
     <message>
         <source>Spent</source>

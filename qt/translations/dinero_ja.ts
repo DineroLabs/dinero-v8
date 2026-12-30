@@ -3781,8 +3781,8 @@ Label,Address</translation>
         <translation>未承認</translation>
     </message>
     <message>
-        <source>Confirming (%1/6)</source>
-        <translation>承認中（%1/6）</translation>
+        <source>Confirming (%1/%2)</source>
+        <translation>承認中（%1/%2）</translation>
     </message>
     <message>
         <source>Spent</source>

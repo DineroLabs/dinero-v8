@@ -52,7 +52,7 @@ private:
     void setupCollectTab();
     void setupPayTab();
     void startTierTracking(const QString& txid);
-    void updateTierBadge(QLabel* badge, int tier, int confirmations);
+    void updateTierBadge(QLabel* badge, int tier, int confirmations, int needed = 0);  // needed: once in a block
     QLabel* makeHint(const char* objectName);
 
     RpcClient* rpc_;

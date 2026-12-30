@@ -3781,8 +3781,8 @@ Label,Address</translation>
         <translation>ያልተረጋገጠ</translation>
     </message>
     <message>
-        <source>Confirming (%1/6)</source>
-        <translation>በማረጋገጥ ላይ (%1/6)</translation>
+        <source>Confirming (%1/%2)</source>
+        <translation>በማረጋገጥ ላይ (%1/%2)</translation>
     </message>
     <message>
         <source>Spent</source>
