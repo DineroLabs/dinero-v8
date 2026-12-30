@@ -129,7 +129,9 @@ def log(line):
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"
+    # One request for each connection, as nginx asks by default. What follows a refused
+    # request must not be read as the next one.
+    protocol_version = "HTTP/1.0"
 
     def log_message(self, fmt, *args):
         pass

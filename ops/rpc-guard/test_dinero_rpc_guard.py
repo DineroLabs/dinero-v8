@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import socket
 import threading
 import time
 import unittest
@@ -139,6 +140,25 @@ class PolicyTests(GuardTest):
         connection.putheader("Content-Length", str(guard.MAX_BODY + 1))
         connection.endheaders()
         self.assertEqual(connection.getresponse().status, 413)
+        self.assertEqual(self.daemon.seen, [])
+
+    def test_a_connection_carries_one_request(self):
+        inner = b'{"method":"getblockcount"}'
+        second = b"POST / HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n%s" % (len(inner), inner)
+        for name, length, status in (
+            ("nothing announced", 0, b"413"), ("too large", guard.MAX_BODY + 1, b"413"),
+        ):
+            with self.subTest(name):
+                with socket.create_connection(("127.0.0.1", self.bridge.server_port), timeout=20) as client:
+                    client.sendall(b"POST / HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n" % length + second)
+                    answer = b""
+                    try:
+                        while part := client.recv(4096):
+                            answer += part
+                    except ConnectionResetError:  # closed with the rest unread
+                        pass
+                self.assertEqual(answer.count(b"HTTP/1."), 1)
+                self.assertEqual(answer.split()[1], status)
         self.assertEqual(self.daemon.seen, [])
 
     def test_the_node_sees_what_was_checked(self):
