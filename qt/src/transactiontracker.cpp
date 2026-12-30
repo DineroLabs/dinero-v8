@@ -48,8 +48,11 @@ static int confirmationsNeeded(const TrackedTransaction& tx) {
     return PaymentFinality::confirmationsNeeded(tx.amountUna > 0 ? std::optional(tx.amountUna) : std::nullopt);
 }
 
-// The replies about one payment carry its ID, so that an error can be matched too.
-static const QString kTxReply = QStringLiteral("tracker.transaction:");
+// The replies about one payment carry the round that asked and its ID. So an error can
+// be matched too, and a late answer is not taken for the one to a newer question.
+static QString txReply(quint64 round) {
+    return QStringLiteral("tracker.transaction:%1:").arg(round);
+}
 
 // ── Constructor ────────────────────────────────────────────────────
 
@@ -304,10 +307,11 @@ void TransactionTracker::onPollRpcResult(const QString& method, const QJsonValue
         }
         processRawMempool(txids);
     }
-    else if (method.startsWith(kTxReply) && pollPhase_ == WaitingTxDetails) {
+    else if (const QString reply = txReply(pollGeneration_);
+             method.startsWith(reply) && pollPhase_ == WaitingTxDetails) {
         const int confirmations = result.toObject()["confirmations"].toInt(0);
         if (confirmations > 0)
-            processConfirmations(method.mid(kTxReply.size()), confirmations);
+            processConfirmations(method.mid(reply.size()), confirmations);
         finishTxQuery();
     }
 }
@@ -315,10 +319,11 @@ void TransactionTracker::onPollRpcResult(const QString& method, const QJsonValue
 void TransactionTracker::onPollRpcError(const QString& method, int /*code*/, const QString& message) {
     if (activePollGeneration_ != pollGeneration_) return;
 
-    if (method.startsWith(kTxReply) && pollPhase_ == WaitingTxDetails) {
+    if (const QString reply = txReply(pollGeneration_);
+        method.startsWith(reply) && pollPhase_ == WaitingTxDetails) {
         // The node's word for "in no block". Any other error says nothing about the payment.
         if (message.contains(QLatin1String("Transaction not found")))
-            processConfirmations(method.mid(kTxReply.size()), 0);
+            processConfirmations(method.mid(reply.size()), 0);
         finishTxQuery();
     } else if ((method == "getblockcount" && pollPhase_ == WaitingBlockCount) ||
                (method == "getrawmempool" && pollPhase_ == WaitingMempool)) {
@@ -370,7 +375,7 @@ void TransactionTracker::processRawMempool(const QJsonArray& txids) {
 
         // Ask the chain how deep it is (getrawtransaction does not say).
         pendingTxQueries_++;
-        rpc_->callAs("blockchain.gettransaction", QJsonArray{tx.txid}, kTxReply + tx.txid);
+        rpc_->callAs("blockchain.gettransaction", QJsonArray{tx.txid}, txReply(pollGeneration_) + tx.txid);
     }
 
     if (pendingTxQueries_ == 0) {

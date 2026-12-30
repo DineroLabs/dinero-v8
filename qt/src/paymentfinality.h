@@ -23,9 +23,11 @@ constexpr int confirmationsNeeded(std::optional<qint64> amountUna) {
 }
 
 // The same for an amount from the wallet's lists. What was sent is negative
-// there and includes the network fee, which must not lift 10 DIN above 10.
+// there and includes the network fee, which must not lift 10 DIN above 10. The
+// lists don't say how much the fee was: 0.0000015 DIN as a rule, and below this
+// room even for a payment put together from 1,000 coins.
 inline int confirmationsNeededForListed(double din) {
-    constexpr qint64 kFeeRoom = kDin / 100;
+    constexpr qint64 kFeeRoom = kDin / 1'000;
     const qint64 una = std::llround(std::abs(din) * double(kDin));
     return confirmationsNeeded(din < 0 ? una - kFeeRoom : una);
 }

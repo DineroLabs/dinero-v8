@@ -2,6 +2,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <QSignalSpy>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -24,6 +25,8 @@ public:
     int confirmations = 0;     // 0: not in a block
     const char* trouble = nullptr;  // why the node cannot say
     bool silent = false;       // the answer never comes
+    bool slow = false;         // the answer waits in `late`
+    QList<std::function<void()>> late;
     int asked = 0;             // questions about the payment
 
     FakeNode() {
@@ -73,8 +76,12 @@ private:
             refuse("Method not found");
         }
         const QByteArray json = QJsonDocument(body).toJson(QJsonDocument::Compact);
-        s->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
-                 QByteArray::number(json.size()) + "\r\n\r\n" + json);
+        const auto send = [s = QPointer<QTcpSocket>(s), json] {
+            if (s) s->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " +
+                            QByteArray::number(json.size()) + "\r\n\r\n" + json);
+        };
+        if (slow && method == "blockchain.gettransaction") late.push_back(send);
+        else send();
     }
 };
 
@@ -95,6 +102,15 @@ struct Watch {
         tx.amountUna = amountUna;
         tx.createdAt = QDateTime::currentDateTimeUtc();
         tracker.trackSend(tx);
+    }
+    // Ticks until the watcher gives up on an answer and asks again.
+    bool askAgain() {
+        for (int i = 0; i < 20; ++i) {
+            const int before = node.asked;
+            tick();
+            if (QTest::qWaitFor([&] { return node.asked > before; }, 100)) return true;
+        }
+        return false;
     }
     void tick() { QMetaObject::invokeMethod(&tracker, "onPollTick", Qt::DirectConnection); }
     // One complete look at the node; false when the watcher did not ask about the payment.
@@ -129,7 +145,8 @@ private Q_SLOTS:
         QCOMPARE(confirmationsNeededForListed(10.00000001), 2);
         QCOMPARE(confirmationsNeededForListed(-10.00000154), 1);
         QCOMPARE(confirmationsNeededForListed(-1000.00000154), 4);
-        QCOMPARE(confirmationsNeededForListed(-10.1), 2);
+        QCOMPARE(confirmationsNeededForListed(-10.0006), 1);  // 10 DIN put together from 1,000 coins
+        QCOMPARE(confirmationsNeededForListed(-10.00500154), 2);
         QCOMPARE(confirmationsNeededForListed(-0.00001), 1);
     }
 
@@ -242,14 +259,27 @@ private Q_SLOTS:
         QVERIFY(w.look());
         w.node.silent = false;
         QVERIFY(!w.look());  // it still waits for that answer
-        bool asked = false;
-        for (int i = 0; i < 20 && !asked; ++i) {
-            const int before = w.node.asked;
-            w.tick();
-            asked = QTest::qWaitFor([&] { return w.node.asked > before; }, 100);
-        }
-        QVERIFY(asked);
+        QVERIFY(w.askAgain());
         QTRY_COMPARE(w.payment().status, TxStatus::Confirmed);
+        QCOMPARE(w.messages.size(), 0);
+    }
+
+    void aLateAnswerIsNotTakenForTheNewOne() {
+        Watch w(60 * kDin);
+        QVERIFY(w.look());
+        w.node.waiting = false;
+        w.node.slow = true;
+        QVERIFY(w.look());  // "not found", on its way for a long time
+        w.node.confirmations = 1;
+        QVERIFY(w.askAgain());
+        QTRY_COMPARE(w.node.late.size(), 2);
+        w.node.late[0]();
+        QTest::qWait(100);
+        QCOMPARE(w.messages.size(), 0);
+        QCOMPARE(w.payment().status, TxStatus::Mempool);
+        w.node.late[1]();
+        QTRY_COMPARE(w.payment().status, TxStatus::Confirmed);
+        QCOMPARE(w.payment().confirmations, 1);
         QCOMPARE(w.messages.size(), 0);
     }
 };
