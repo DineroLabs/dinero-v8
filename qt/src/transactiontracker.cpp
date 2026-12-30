@@ -37,6 +37,9 @@ static bool isTerminal(TxStatus s) {
            s == TxStatus::Evicted || s == TxStatus::Failed;
 }
 
+// The replies about one payment carry its ID, so that an error can be matched too.
+static const QString kTxReply = QStringLiteral("tracker.transaction:");
+
 // ── Constructor ────────────────────────────────────────────────────
 
 TransactionTracker::TransactionTracker(const QString& dataDir, RpcClient* rpc, QObject* parent)
@@ -78,6 +81,7 @@ QString TransactionTracker::legacyFilePath() const {
 void TransactionTracker::resetRuntimeState() {
     stopPolling();
     pollInFlight_ = false;
+    ticksInFlight_ = 0;
     pollGeneration_++;
     activePollGeneration_ = 0;
     pollPhase_ = Idle;
@@ -255,7 +259,8 @@ TrackedTransaction* TransactionTracker::findByTxid(const QString& txid) {
 // ── Polling state machine ──────────────────────────────────────────
 
 void TransactionTracker::onPollTick() {
-    if (pollInFlight_) return;  // Non-overlapping guard
+    if (pollInFlight_ && ++ticksInFlight_ < TICKS_BEFORE_ASKING_AGAIN) return;  // Non-overlapping guard
+    ticksInFlight_ = 0;
     if (!hasUnfinalizedTransactions()) {
         stopPolling();
         return;
@@ -288,24 +293,38 @@ void TransactionTracker::onPollRpcResult(const QString& method, const QJsonValue
         }
         processRawMempool(txids);
     }
-    else if (method == "getrawtransaction" && pollPhase_ == WaitingTxDetails) {
-        if (result.isObject()) {
-            QJsonObject txData = result.toObject();
-            QString txid = txData["txid"].toString();
-            if (!txid.isEmpty())
-                processRawTransaction(txid, txData);
-        }
-        pendingTxQueries_--;
-        if (pendingTxQueries_ <= 0) {
-            // All tx queries complete — poll cycle done
-            pollInFlight_ = false;
-            pollPhase_ = Idle;
-            save();
-
-            if (!hasUnfinalizedTransactions())
-                stopPolling();
-        }
+    else if (method.startsWith(kTxReply) && pollPhase_ == WaitingTxDetails) {
+        const int confirmations = result.toObject()["confirmations"].toInt(0);
+        if (confirmations > 0)
+            processConfirmations(method.mid(kTxReply.size()), confirmations);
+        finishTxQuery();
     }
+}
+
+void TransactionTracker::onPollRpcError(const QString& method, int /*code*/, const QString& message) {
+    if (activePollGeneration_ != pollGeneration_) return;
+
+    if (method.startsWith(kTxReply) && pollPhase_ == WaitingTxDetails) {
+        // The node's word for "in no block". Any other error says nothing about the payment.
+        if (message.contains(QLatin1String("Transaction not found")))
+            processConfirmations(method.mid(kTxReply.size()), 0);
+        finishTxQuery();
+    } else if ((method == "getblockcount" && pollPhase_ == WaitingBlockCount) ||
+               (method == "getrawmempool" && pollPhase_ == WaitingMempool)) {
+        pollInFlight_ = false;  // the next tick starts over
+        pollPhase_ = Idle;
+    }
+}
+
+void TransactionTracker::finishTxQuery() {
+    if (--pendingTxQueries_ > 0) return;
+    // All tx queries complete — poll cycle done
+    pollInFlight_ = false;
+    pollPhase_ = Idle;
+    save();
+
+    if (!hasUnfinalizedTransactions())
+        stopPolling();
 }
 
 void TransactionTracker::processBlockCount(int height) {
@@ -338,12 +357,9 @@ void TransactionTracker::processRawMempool(const QJsonArray& txids) {
             tx.mempoolMissingPolls++;
         }
 
-        // Query getrawtransaction for confirmation count
+        // Ask the chain how deep it is (getrawtransaction does not say).
         pendingTxQueries_++;
-        QJsonArray params;
-        params.append(tx.txid);
-        params.append(true); // verbose
-        rpc_->call("getrawtransaction", params);
+        rpc_->callAs("blockchain.gettransaction", QJsonArray{tx.txid}, kTxReply + tx.txid);
     }
 
     if (pendingTxQueries_ == 0) {
@@ -355,11 +371,10 @@ void TransactionTracker::processRawMempool(const QJsonArray& txids) {
     }
 }
 
-void TransactionTracker::processRawTransaction(const QString& txid, const QJsonObject& txData) {
+void TransactionTracker::processConfirmations(const QString& txid, int confirmations) {
     auto* tx = findByTxid(txid);
     if (!tx) return;
 
-    int confirmations = txData["confirmations"].toInt(0);
     tx->confirmations = confirmations;
 
     if (confirmations > 0) {

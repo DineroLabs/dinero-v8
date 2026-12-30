@@ -2213,6 +2213,7 @@ MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
   // Connect RPC signals (legacy - will be phased out)
   connect(rpc_, &RpcClient::rpcResult, this, &MainWindow::onRpcResult);
   connect(rpc_, &RpcClient::rpcResult, txTracker_, &TransactionTracker::onPollRpcResult);
+  connect(rpc_, &RpcClient::rpcError, txTracker_, &TransactionTracker::onPollRpcError);
 
   // Phase 4: Release change reservation on terminal events (evicted/failed/replaced)
   connect(txTracker_, &TransactionTracker::terminalEvent, this,
@@ -9771,6 +9772,8 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
     handlePayoutCheck(method, {});
     return;
   }
+  // A payment that waits is in no block yet, and the node calls that an error.
+  if (method.startsWith(QLatin1String("tracker."))) return;
   // The restore status is optional (older daemons do not have it): never an error bar.
   if (method == QStringLiteral("wallet.getrestorestatus")) return;
   if (method == "wallet.sendtoaddress" || method == "sendtoaddress" || method == "wallet.covenant.ctvfund")
