@@ -47,7 +47,8 @@ jobs:
           cmake --build build-qt-pages --parallel 4 --target \
             test_orchard_tab test_wallet_layout test_wallet_navigation test_i18n test_port_map_policy \
             test_wallet_scoped_state test_wallet_name_utils test_recovery_folder_path \
-            test_orchard_flow test_wallet_startup
+            test_orchard_flow test_wallet_startup \
+            test_payment_tracker test_pay_collect test_pay_collect_policy test_desktop_shell
       - name: Run them
         env:
           QT_QPA_PLATFORM: offscreen
@@ -57,7 +58,7 @@ jobs:
         run: |
           set -o pipefail
           ctest --test-dir build-qt-pages --output-on-failure --no-tests=error \
-            -R '^(OrchardTab|WalletLayout|WalletNavigation|QtI18nChain|QtRecoveryFolderPath|QtSeedPhraseNeverTranslated|QtUniversalTermsUntranslated|PortMapPolicy|WalletScopedState|WalletNameUtils|OrchardFlow|DesktopWalletStartup)$' | tee qt-wallet-pages.txt
-          # All twelve must have run: a renamed or dropped test is a failure,
+            -R '^(OrchardTab|WalletLayout|WalletNavigation|QtI18nChain|QtRecoveryFolderPath|QtSeedPhraseNeverTranslated|QtUniversalTermsUntranslated|PortMapPolicy|WalletScopedState|WalletNameUtils|OrchardFlow|DesktopWalletStartup|PaymentTracker|PayCollect|PayCollectPolicy|DesktopShell)$' | tee qt-wallet-pages.txt
+          # All sixteen must have run: a renamed or dropped test is a failure,
           # not a quiet pass.
-          grep -Eq '100% tests passed, 0 tests failed out of 12$' qt-wallet-pages.txt
+          grep -Eq '100% tests passed, 0 tests failed out of 16$' qt-wallet-pages.txt
