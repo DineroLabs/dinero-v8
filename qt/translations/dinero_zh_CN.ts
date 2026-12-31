@@ -5629,14 +5629,6 @@ Recovery key, time lock and custom scripts are coming soon</source>
         <translation>已就绪。点击“创建合约”后，发送前还会要求您最终确认。</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>透明余额已恢复 · 可公开转账 · 无法使用 Orchard 和隐私操作</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>在完成 Orchard 注册前，恢复的钱包将继续使用现有地址。</translation>
-    </message>
-    <message>
         <source>Mining Address Unavailable</source>
         <translation>挖矿地址不可用</translation>
     </message>
@@ -6560,6 +6552,18 @@ Enter destination address:</source>
         <source>Peer details</source>
         <translation>对等节点详情</translation>
     </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>创建带有隐私地址的新钱包…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>这个较早的钱包只能存放和发送公开币。</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>这个较早的钱包保留现有地址。如需新地址，请用余额下方的按钮从它创建一个新钱包。</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -6799,6 +6803,81 @@ Enter destination address:</source>
         <location filename="../src/marketplacewidget.cpp" line="946"/>
         <source>Accept Offer</source>
         <translation>接受报价</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>带有隐私地址的新钱包</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1”是较早的钱包，只能存放公开币。Dinero 可以用同一个密钥创建一个新钱包。它显示相同的公开币，并且还有一个隐私地址。
+
+不会发送任何内容，您的旧钱包保持不变。</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>新钱包的名称</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>旧钱包的密码</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>如果没有密码，请留空</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>新钱包使用相同的密码。</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>创建新钱包</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>已有同名的钱包。请选择其他名称。</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>正在创建新钱包…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>密码错误。未做任何更改。</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>新钱包未创建：%1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1”已就绪并已打开。您的节点正在为它读取区块链，这可能需要一些时间。之后它会显示与“%2”相同的公开币，您还可以用它接收隐私币。</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>从现在起请只使用新钱包：从其中一个付款也会花掉另一个的币。请保留旧钱包，不要删除。</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>旧钱包的恢复词同样适用于新钱包。</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>旧钱包没有恢复词，因此新钱包也没有。请备份它的文件（%1）。</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN 只留在旧钱包中：它们属于后来添加到旧钱包的密钥或合约。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>取消</translation>
     </message>
 </context>
 <context>

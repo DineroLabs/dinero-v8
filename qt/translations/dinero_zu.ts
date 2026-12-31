@@ -804,6 +804,81 @@
     </message>
 </context>
 <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Isikhwama esisha esinekheli eliyimfihlo</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” yisikhwama esidala futhi singagcina izinhlamvu zomphakathi kuphela. I-Dinero ingenza isikhwama esisha ngokhiye ofanayo. Sibonisa izinhlamvu zomphakathi ezifanayo futhi sinekheli eliyimfihlo.
+
+Akukho okuthunyelwayo, futhi isikhwama sakho esidala sihlala sinjalo.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Igama lesikhwama esisha</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Iphasiwedi yesikhwama esidala</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Shiya kungenalutho uma singenayo iphasiwedi</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Isikhwama esisha sithola iphasiwedi efanayo.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Yenza isikhwama esisha</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Isikhwama esinalelo gama sesivele sikhona. Khetha elinye igama.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Kwenziwa isikhwama esisha…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Iphasiwedi ayilungile. Akukho okushintshiwe.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Isikhwama esisha asenziwanga: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” silungile futhi sivuliwe. I-node yakho manje isifundela uchungechunge, okungathatha isikhathi. Ngemva kwalokho sibonisa izinhlamvu zomphakathi ezifana neze-“%2”, futhi ungathola kuso izinhlamvu eziyimfihlo.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Kusukela manje sebenzisa isikhwama esisha kuphela: inkokhelo evela kwesinye sazo isebenzisa nezinhlamvu zesinye. Gcina isikhwama esidala, ungasisusi.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Amagama okubuyisela esikhwama esidala ayasebenza nakwesisha.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Isikhwama esidala asinawo amagama okubuyisela, ngakho nesisha asinawo. Gcina isipele sefayela laso (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN zisala esikhwameni esidala kuphela: ngezokhiye noma izinkontileka ezengezwe kuso.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Khansela</translation>
+    </message>
+</context>
+<context>
     <name>dinero::DebugConsole</name>
     <message>
         <source>Clear</source>
@@ -2275,16 +2350,8 @@ Amakheli okwamukela afanele iselula avela ebinzaneni elifanayo le-BIP39.</transl
         <translation>Kulungile. Okuthi Yakha inkontileka kubonisa isiqinisekiso sokugcina ngaphambi kokuthumela noma yini.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Ibhalansi esobala ebuyisiwe · Ukuthumela ngokusobala kuyasekelwa · Imisebenzi ye-Orchard/yangasese ayitholakali</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Lesi sikhwama esibuyisiwe sisebenzisa amakheli aso akhona kuze kuqedwe ukubhalisa ku-Orchard.</translation>
     </message>
     <message>
         <source>Generating...</source>
@@ -4469,6 +4536,18 @@ Faka ikheli lalapho iya khona:</translation>
     <message>
         <source>Peer details</source>
         <translation>Imininingwane yamanye ama-node</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Yenza isikhwama esisha esinekheli eliyimfihlo…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Lesi sikhwama esidala singagcina futhi sithumele izinhlamvu zomphakathi kuphela.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Lesi sikhwama esidala sigcina amakheli esinawo. Ukuze uthole amasha, yenza isikhwama esisha ngaso ngenkinobho engaphansi kwebhalansi yaso.</translation>
     </message>
 </context>
 <context>

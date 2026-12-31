@@ -804,6 +804,81 @@
     </message>
 </context>
 <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Nouveau portefeuille avec une adresse privée</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>« %1 » est un ancien portefeuille et ne peut contenir que des pièces publiques. Dinero peut créer un nouveau portefeuille à partir de la même clé. Il affiche les mêmes pièces publiques et possède aussi une adresse privée.
+
+Rien n’est envoyé, et votre ancien portefeuille reste tel quel.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Nom du nouveau portefeuille</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Mot de passe de l’ancien portefeuille</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Laissez vide s’il n’a pas de mot de passe</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Le nouveau portefeuille reçoit le même mot de passe.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Créer le nouveau portefeuille</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Un portefeuille porte déjà ce nom. Choisissez un autre nom.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Création du nouveau portefeuille…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Le mot de passe est incorrect. Rien n’a été modifié.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Le nouveau portefeuille n’a pas été créé : %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>« %1 » est prêt et ouvert. Votre nœud lit maintenant la chaîne pour lui, ce qui peut prendre un moment. Ensuite, il affiche les mêmes pièces publiques que « %2 » et vous pouvez y recevoir des pièces privées.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Désormais, utilisez uniquement le nouveau portefeuille : un paiement depuis l’un des deux dépense aussi les pièces de l’autre. Conservez l’ancien portefeuille, ne le supprimez pas.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Les mots de récupération de l’ancien portefeuille sont aussi valables pour le nouveau.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>L’ancien portefeuille n’a pas de mots de récupération, le nouveau n’en a donc pas non plus. Sauvegardez son fichier (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN restent uniquement dans l’ancien portefeuille : ils appartiennent à des clés ou à des contrats qui y ont été ajoutés.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuler</translation>
+    </message>
+</context>
+<context>
     <name>dinero::DebugConsole</name>
     <message>
         <source>Clear</source>
@@ -2275,16 +2350,8 @@ Les adresses de réception adaptées aux mobiles dérivent de la même phrase BI
         <translation>Prêt. Créer le contrat affiche une confirmation finale avant tout envoi.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Solde transparent récupéré · Envois publics possibles · Opérations Orchard/privées indisponibles</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Ce portefeuille restauré utilise ses adresses existantes jusqu’à la fin de l’inscription à Orchard.</translation>
     </message>
     <message>
         <source>Generating...</source>
@@ -4469,6 +4536,18 @@ Saisissez l’adresse de destination :</translation>
     <message>
         <source>Peer details</source>
         <translation>Détails des pairs</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Créer un nouveau portefeuille avec une adresse privée…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Cet ancien portefeuille ne peut contenir et envoyer que des pièces publiques.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Cet ancien portefeuille garde ses adresses actuelles. Pour en avoir de nouvelles, créez un nouveau portefeuille à partir de lui avec le bouton sous son solde.</translation>
     </message>
 </context>
 <context>

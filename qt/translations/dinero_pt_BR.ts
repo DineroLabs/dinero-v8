@@ -5629,14 +5629,6 @@ Em breve haverá chave de recuperação, bloqueio temporal e scripts personaliza
         <translation>Pronto. Ao criar o contrato, você verá uma confirmação final antes do envio.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Saldo transparente recuperado · Envios públicos disponíveis · Orchard e operações privadas indisponíveis</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>A carteira restaurada usa os endereços atuais até concluir o cadastro no Orchard.</translation>
-    </message>
-    <message>
         <source>Mining Address Unavailable</source>
         <translation>Endereço de mineração indisponível</translation>
     </message>
@@ -6560,6 +6552,18 @@ Insira o endereço de destino:</translation>
         <source>Peer details</source>
         <translation>Detalhes dos pares</translation>
     </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Criar uma nova carteira com endereço privado…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Esta carteira antiga só pode guardar e enviar moedas públicas.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Esta carteira antiga mantém os endereços que tem. Para ter novos, crie uma nova carteira a partir dela com o botão abaixo do saldo.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -6799,6 +6803,81 @@ Insira o endereço de destino:</translation>
         <location filename="../src/marketplacewidget.cpp" line="946"/>
         <source>Accept Offer</source>
         <translation>Aceitar oferta</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Nova carteira com endereço privado</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” é uma carteira antiga e só pode guardar moedas públicas. O Dinero pode criar uma nova carteira a partir da mesma chave. Ela mostra as mesmas moedas públicas e tem também um endereço privado.
+
+Nada é enviado, e sua carteira antiga fica como está.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Nome da nova carteira</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Senha da carteira antiga</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Deixe vazio se ela não tiver senha</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>A nova carteira recebe a mesma senha.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Criar nova carteira</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Já existe uma carteira com esse nome. Escolha outro nome.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Criando a nova carteira…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>A senha está errada. Nada foi alterado.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>A nova carteira não foi criada: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” está pronta e aberta. Agora seu nó lê a cadeia para ela, o que pode demorar um pouco. Depois ela mostra as mesmas moedas públicas que “%2”, e você pode receber moedas privadas nela.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>De agora em diante, use só a nova carteira: um pagamento de uma das duas também gasta as moedas da outra. Guarde a carteira antiga, não a exclua.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>As palavras de recuperação da carteira antiga valem também para a nova.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>A carteira antiga não tem palavras de recuperação, então a nova também não tem. Faça uma cópia do arquivo dela (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN ficam só na carteira antiga: pertencem a chaves ou contratos que foram adicionados a ela.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
     </message>
 </context>
 <context>

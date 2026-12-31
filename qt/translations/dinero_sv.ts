@@ -5629,14 +5629,6 @@ Massbetalning — flera mottagare (CTV)
         <translation>Klart. När du skapar kontraktet visas en sista bekräftelse innan något skickas.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Öppet saldo återställt · Offentliga överföringar tillgängliga · Orchard och privata åtgärder saknas</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Den återställda plånboken använder befintliga adresser tills registreringen i Orchard är klar.</translation>
-    </message>
-    <message>
         <source>Mining Address Unavailable</source>
         <translation>Miningadress saknas</translation>
     </message>
@@ -6560,6 +6552,18 @@ Ange destinationsadress:</translation>
         <source>Peer details</source>
         <translation>Detaljer om peers</translation>
     </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Skapa en ny plånbok med en privat adress…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Den här äldre plånboken kan bara innehålla och skicka offentliga mynt.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Den här äldre plånboken behåller de adresser den har. Skapa en ny plånbok från den med knappen under saldot om du vill ha nya.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -6799,6 +6803,81 @@ Ange destinationsadress:</translation>
         <location filename="../src/marketplacewidget.cpp" line="946"/>
         <source>Accept Offer</source>
         <translation>Acceptera erbjudandet</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Ny plånbok med en privat adress</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>”%1” är en äldre plånbok och kan bara innehålla offentliga mynt. Dinero kan skapa en ny plånbok från samma nyckel. Den visar samma offentliga mynt och har även en privat adress.
+
+Inget skickas, och din gamla plånbok förblir som den är.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Namn på den nya plånboken</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Lösenord för den gamla plånboken</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Lämna tomt om den inte har något lösenord</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Den nya plånboken får samma lösenord.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Skapa ny plånbok</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>En plånbok med det namnet finns redan. Välj ett annat namn.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Skapar den nya plånboken…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Lösenordet är fel. Inget har ändrats.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Den nya plånboken skapades inte: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>”%1” är klar och öppen. Din nod läser nu kedjan för den, vilket kan ta en stund. Därefter visar den samma offentliga mynt som ”%2”, och du kan ta emot privata mynt i den.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Använd bara den nya plånboken från och med nu: en betalning från den ena spenderar även den andras mynt. Behåll den gamla plånboken, ta inte bort den.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Den gamla plånbokens återställningsord gäller även för den nya.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Den gamla plånboken har inga återställningsord, så den nya har inte heller några. Säkerhetskopiera dess fil (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN stannar bara i den gamla plånboken: de hör till nycklar eller kontrakt som har lagts till i den.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Avbryt</translation>
     </message>
 </context>
 <context>

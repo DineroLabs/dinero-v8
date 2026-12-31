@@ -5629,14 +5629,6 @@ Recovery key, time lock and custom scripts are coming soon</source>
         <translation>Готово. После нажатия «Создать контракт» появится последнее подтверждение перед отправкой.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Публичный баланс восстановлен · Публичные переводы доступны · Orchard и приватные операции недоступны</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>До завершения регистрации в Orchard восстановленный кошелёк использует существующие адреса.</translation>
-    </message>
-    <message>
         <source>Mining Address Unavailable</source>
         <translation>Адрес майнинга недоступен</translation>
     </message>
@@ -6560,6 +6552,18 @@ Enter destination address:</source>
         <source>Peer details</source>
         <translation>Подробнее о пирах</translation>
     </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Создать новый кошелёк с приватным адресом…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Этот старый кошелёк может хранить и отправлять только публичные монеты.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>У этого старого кошелька остаются его прежние адреса. Чтобы получить новые, создайте из него новый кошелёк кнопкой под балансом.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -6799,6 +6803,81 @@ Enter destination address:</source>
         <location filename="../src/marketplacewidget.cpp" line="946"/>
         <source>Accept Offer</source>
         <translation>Принять предложение</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Новый кошелёк с приватным адресом</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>«%1» — старый кошелёк, в нём могут быть только публичные монеты. Dinero может создать новый кошелёк из того же ключа. Он показывает те же публичные монеты и имеет ещё и приватный адрес.
+
+Ничего не отправляется, а старый кошелёк остаётся как есть.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Имя нового кошелька</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Пароль старого кошелька</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Оставьте пустым, если пароля нет</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Новый кошелёк получит тот же пароль.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Создать новый кошелёк</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Кошелёк с таким именем уже существует. Выберите другое имя.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Создаётся новый кошелёк…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Пароль неверный. Ничего не изменено.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Новый кошелёк не создан: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>«%1» готов и открыт. Теперь ваш узел читает для него цепочку, это может занять время. После этого он покажет те же публичные монеты, что и «%2», и вы сможете получать в него приватные монеты.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Теперь пользуйтесь только новым кошельком: платёж из одного из них тратит и монеты другого. Сохраните старый кошелёк, не удаляйте его.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Слова восстановления старого кошелька подходят и для нового.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>У старого кошелька нет слов восстановления, поэтому их нет и у нового. Сделайте резервную копию его файла (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN остаются только в старом кошельке: они относятся к ключам или контрактам, которые были в него добавлены.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Отмена</translation>
     </message>
 </context>
 <context>

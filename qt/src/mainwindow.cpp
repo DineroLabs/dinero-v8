@@ -17,6 +17,7 @@
 #include <QSignalBlocker>
 #include "walletnameutils.h"
 #include "walletrename.h"
+#include "oldwalletcopy.h"
 #include "bordercomet.h"
 #include "desktopstyle.h"
 #include "desktopshell.h"
@@ -3498,6 +3499,13 @@ void MainWindow::setupUI() {
     lblBalanceScope_->setStyleSheet("QLabel { color: #f0b429; font-weight: 600; }");
     lblBalanceScope_->setVisible(false);
     balanceLayout->addWidget(lblBalanceScope_);
+
+    btnCopyOldWallet_ = new QPushButton(tr("Make a new wallet with a private address…"));
+    btnCopyOldWallet_->setObjectName("walletCopyOld");
+    btnCopyOldWallet_->setStyleSheet(chromeButtonStyle());
+    btnCopyOldWallet_->setVisible(false);
+    connect(btnCopyOldWallet_, &QPushButton::clicked, this, &MainWindow::onCopyOldWallet);
+    balanceLayout->addWidget(btnCopyOldWallet_, 0, Qt::AlignHCenter);
 
     // Total label (used for combined balance updates)
     lblTotalWalletBalance_ = new QLabel(tr("Loading..."));
@@ -7131,6 +7139,7 @@ void MainWindow::updateCovenantReview() {
 }
 
 void MainWindow::updateWalletBalanceDisplay() {
+  if (btnCopyOldWallet_) btnCopyOldWallet_->setVisible(walletIsOld_);
   if (lblBalanceScope_) {
     const bool stale = walletBalanceAccepted_ && walletBalanceUnavailable_;
     const bool limited = walletBalanceAccepted_ &&
@@ -7149,8 +7158,7 @@ void MainWindow::updateWalletBalanceDisplay() {
           : QString("Last verified %1 · waiting for current wallet balance · Sending paused")
                 .arg(verifiedAt));
     } else if (walletTransparentV3SendReady_) {
-      lblBalanceScope_->setText(tr(
-          "Recovered transparent balance · Public sends supported · Orchard/private actions unavailable"));
+      lblBalanceScope_->setText(tr("This older wallet can hold and send public coins only."));
     } else if (limited) {
       lblBalanceScope_->setText("Balance observed · Sending paused: " + walletSendUnavailableReason_);
     }
@@ -7399,7 +7407,7 @@ void MainWindow::refreshConfidentialWalletState() {
 void MainWindow::onNewAddress() {
   if (walletTransparentV3SendReady_) {
     if (txtValidation_) txtValidation_->setText(tr(
-        "This recovered wallet uses its existing addresses until Orchard enrollment is complete."));
+        "This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance."));
     return;
   }
 
@@ -7970,6 +7978,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
           (sendReady.isBool() && sendReady.toBool());
       walletTransparentV3SendReady_ = walletSendReady_ &&
           obj.value("send_scope").toString() == "transparent_recovered_v3";
+      walletIsOld_ = obj.value("wallet_scope").toString() == "legacy_transparent_only";
       const QString sendScope = obj.value("send_scope").toString();
       const bool nativeOrTransparentOnly =
           sendScope == "transparent_native_v3" ||
@@ -9853,6 +9862,7 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
   if (method.startsWith(QLatin1String("tracker."))) return;
   // The restore status is optional (older daemons do not have it): never an error bar.
   if (method == QStringLiteral("wallet.getrestorestatus")) return;
+  if (method == QStringLiteral("wallet.copyopen")) return;  // OldWalletCopyDialog shows it
   if (method == "wallet.sendtoaddress" || method == "sendtoaddress" || method == "wallet.covenant.ctvfund")
     sendSubmissionPending_ = false;
   if (!rpc_) return;  // Guard: shutting down
@@ -15526,6 +15536,16 @@ void MainWindow::onWalletCreated(const QString& walletName, const QString& finge
            action,
            fingerprint));
 
+  adoptOpenWallet(walletName, fingerprint);
+
+  // Critical UX fix: after restore, trigger a one-time rescan so historical
+  // UTXOs are discovered without requiring manual CLI commands.
+  if (restored) {
+    startWalletRescan("Restored wallet: scanning blockchain for funds...");
+  }
+}
+
+void MainWindow::adoptOpenWallet(const QString& walletName, const QString& fingerprint) {
   if (!walletName.isEmpty()) {
     currentWalletName_ = walletName;
     lblWalletName_->setText(QString("Wallet: %1").arg(walletName));
@@ -15566,12 +15586,24 @@ void MainWindow::onWalletCreated(const QString& walletName, const QString& finge
 
   // Primary addresses are now computed by the daemon on open/unlock
   // and returned via wallet.getinfo. No separate RPC call needed.
+}
 
-  // Critical UX fix: after restore, trigger a one-time rescan so historical
-  // UTXOs are discovered without requiring manual CLI commands.
-  if (restored) {
-    startWalletRescan("Restored wallet: scanning blockchain for funds...");
+void MainWindow::onCopyOldWallet() {
+  if (currentWalletName_.isEmpty() || walletSwitchInFlight_) return;
+  if (!activeReservationId_.isEmpty() || sendSubmissionPending_ || (privateCovenantWidget_ && privateCovenantWidget_->submissionPending())) {
+    QMessageBox::warning(this, tr("Send In Progress"),
+      tr("A send is in progress. Wait for it to finish before creating or restoring another wallet."));
+    return;
   }
+  QStringList wallets{currentWalletName_};
+  for (int i = 0; cmbWalletSelector_ && i < cmbWalletSelector_->count(); ++i) wallets << cmbWalletSelector_->itemText(i);
+  const QString oldWallet = currentWalletName_;
+  OldWalletCopyDialog dialog(rpc_, oldWallet, wallets, this);
+  if (dialog.exec() != QDialog::Accepted) return;
+  // The node has the new wallet open now.
+  adoptOpenWallet(dialog.made().value("wallet_name").toString(), dialog.made().value("fingerprint").toString());
+  if (!dialog.password().isEmpty()) unlockWallet(dialog.password(), true);
+  QMessageBox::information(this, dialog.windowTitle(), OldWalletCopyDialog::readyText(oldWallet, dialog.made()));
 }
 
 bool MainWindow::isRescanSafeModeError(const QString& errorText) const {
@@ -16515,8 +16547,11 @@ void MainWindow::onUnlockWallet() {
   bool ok;
   QString password = QInputDialog::getText(this, "Unlock Wallet",
     "Enter wallet password:", QLineEdit::Password, "", &ok);
+  if (ok) unlockWallet(password);
+}
 
-  if (ok && !password.isEmpty()) {
+void MainWindow::unlockWallet(const QString& password, bool quiet) {
+  if (!password.isEmpty()) {
     auto isNotEncryptedError = [](const QString& rawError) -> bool {
       QString error = rawError.trimmed();
       const QString failedPrefix = "failed to unlock wallet:";
@@ -16560,7 +16595,7 @@ void MainWindow::onUnlockWallet() {
     // Wait for wallet.unlock response only. Do not use SingleShotConnection:
     // unrelated RPC calls can arrive first and consume the callback.
     *resultConn = connect(rpc_, &RpcClient::rpcResult, this,
-      [this, isNotEncryptedError, buildUnlockErrorMessage, resultConn, errorConn](const QString& method, const QJsonValue& result) {
+      [this, quiet, isNotEncryptedError, buildUnlockErrorMessage, resultConn, errorConn](const QString& method, const QJsonValue& result) {
         if (method != "wallet.unlock") return;
         QObject::disconnect(*resultConn);
         QObject::disconnect(*errorConn);
@@ -16617,7 +16652,7 @@ void MainWindow::onUnlockWallet() {
           // Update all wallet-dependent UI
           updateWalletUIState();
 
-          QMessageBox::information(this, tr("Success"), restoringHistory
+          if (!quiet) QMessageBox::information(this, tr("Success"), restoringHistory
             ? "Wallet unlocked. History recovery is continuing. Sending will resume when the balance is current."
             : "Wallet unlocked successfully!\n\n"
               "• Taproot signing is now enabled\n"
@@ -16967,6 +17002,7 @@ void MainWindow::clearWalletScopedUiState() {
   walletBalanceVerifiedAtMs_ = 0;
   walletSendReady_ = false;
   walletTransparentV3SendReady_ = false;
+  walletIsOld_ = false;
   legacyShieldedBalanceUnsupported_ = false;
   walletSendUnavailableReason_ = "Waiting for the selected wallet balance";
   if (recoveryReminder_) recoveryReminder_->setVisible(false);
@@ -17629,7 +17665,7 @@ void MainWindow::onEncryptWallet() {
 void MainWindow::onDeriveNewAddress() {
   if (walletTransparentV3SendReady_) {
     QMessageBox::information(this, tr("Address Derivation Unavailable"),
-      tr("This recovered wallet uses its existing addresses until Orchard enrollment is complete."));
+      tr("This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance."));
     return;
   }
   if (!walletUnlocked_) {

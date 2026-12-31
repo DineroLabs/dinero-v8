@@ -5629,14 +5629,6 @@ Wiederherstellungsschlüssel, Zeitsperre und eigene Skripte folgen demnächst</t
         <translation>Bereit. „Vertrag erstellen“ zeigt vor dem Senden eine letzte Bestätigung.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Transparentes Guthaben wiederhergestellt · Öffentliches Senden möglich · Orchard und private Vorgänge nicht verfügbar</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Die wiederhergestellte Wallet nutzt bis zum Abschluss der Orchard-Einrichtung bestehende Adressen.</translation>
-    </message>
-    <message>
         <source>Mining Address Unavailable</source>
         <translation>Mining-Adresse nicht verfügbar</translation>
     </message>
@@ -6560,6 +6552,18 @@ Zieladresse eingeben:</translation>
         <source>Peer details</source>
         <translation>Peer-Details</translation>
     </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Neue Wallet mit privater Adresse erstellen…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Diese ältere Wallet kann nur öffentliche Münzen aufnehmen und senden.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Diese ältere Wallet behält ihre vorhandenen Adressen. Für neue erstellen Sie mit der Schaltfläche unter dem Guthaben eine neue Wallet daraus.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -6799,6 +6803,81 @@ Zieladresse eingeben:</translation>
         <location filename="../src/marketplacewidget.cpp" line="946"/>
         <source>Accept Offer</source>
         <translation>Angebot annehmen</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Neue Wallet mit privater Adresse</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>„%1“ ist eine ältere Wallet und kann nur öffentliche Münzen aufnehmen. Dinero kann aus demselben Schlüssel eine neue Wallet erstellen. Sie zeigt dieselben öffentlichen Münzen und hat zusätzlich eine private Adresse.
+
+Es wird nichts gesendet, und Ihre alte Wallet bleibt, wie sie ist.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Name der neuen Wallet</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Passwort der alten Wallet</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Leer lassen, wenn sie kein Passwort hat</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Die neue Wallet bekommt dasselbe Passwort.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Neue Wallet erstellen</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Eine Wallet mit diesem Namen ist vorhanden. Wählen Sie einen anderen Namen.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Die neue Wallet wird erstellt…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Das Passwort ist falsch. Nichts wurde geändert.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Die neue Wallet wurde nicht erstellt: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>„%1“ ist fertig und geöffnet. Ihre Node liest jetzt die Chain für sie, das kann eine Weile dauern. Danach zeigt sie dieselben öffentlichen Münzen wie „%2“, und Sie können darin private Münzen empfangen.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Verwenden Sie ab jetzt nur noch die neue Wallet: Eine Zahlung aus einer der beiden gibt auch die Münzen der anderen aus. Behalten Sie die alte Wallet, löschen Sie sie nicht.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Die Wiederherstellungswörter der alten Wallet gelten auch für die neue.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Die alte Wallet hat keine Wiederherstellungswörter, also hat die neue auch keine. Sichern Sie ihre Datei (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN bleiben nur in der alten Wallet: Sie gehören zu Schlüsseln oder Verträgen, die ihr hinzugefügt wurden.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
     </message>
 </context>
 <context>

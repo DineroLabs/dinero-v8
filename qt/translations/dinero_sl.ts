@@ -4888,15 +4888,7 @@ Kmalu bodo na voljo obnovitveni ključ, časovni zaklep in skripti po meri</tran
             <source>Ready. Create Contract shows a final confirmation before anything is sent.</source>
             <translation>Pripravljeno. Po kliku na »Ustvari pogodbo« sledi končna potrditev pred pošiljanjem.</translation>
         </message>
-        <message>
-            <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-            <translation>Javno stanje obnovljeno · Javno pošiljanje je možno · Orchard in zasebna dejanja niso na voljo</translation>
-        </message>
-        <message>
-            <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-            <translation>Do zaključka vpisa v Orchard obnovljena denarnica uporablja obstoječe naslove.</translation>
-        </message>
-        <message>
+                <message>
             <source>Mining Address Unavailable</source>
             <translation>Naslov za rudarjenje ni na voljo</translation>
         </message>
@@ -5820,10 +5812,97 @@ Vnesite ciljni naslov:</translation>
         <source>Peer details</source>
         <translation>Podrobnosti o vrstnikih</translation>
     </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Ustvari novo denarnico z zasebnim naslovom…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Ta starejša denarnica lahko hrani in pošilja samo javne kovance.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Ta starejša denarnica obdrži naslove, ki jih ima. Za nove iz nje ustvarite novo denarnico z gumbom pod stanjem.</translation>
+    </message>
 </context>
 
 
     <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Nova denarnica z zasebnim naslovom</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>»%1« je starejša denarnica in lahko hrani samo javne kovance. Dinero lahko iz istega ključa ustvari novo denarnico. Ta prikazuje iste javne kovance in ima tudi zasebni naslov.
+
+Nič se ne pošlje, stara denarnica pa ostane, kot je.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Ime nove denarnice</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Geslo stare denarnice</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Pustite prazno, če nima gesla</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Nova denarnica dobi isto geslo.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Ustvari novo denarnico</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Denarnica s tem imenom že obstaja. Izberite drugo ime.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Ustvarjanje nove denarnice…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Geslo je napačno. Nič se ni spremenilo.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Nova denarnica ni bila ustvarjena: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>»%1« je pripravljena in odprta. Vaše vozlišče zdaj bere verigo zanjo, kar lahko nekaj časa traja. Nato prikazuje iste javne kovance kot »%2« in vanjo lahko prejemate zasebne kovance.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Odslej uporabljajte samo novo denarnico: plačilo iz ene porabi tudi kovance druge. Staro denarnico obdržite, ne izbrišite je.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Obnovitvene besede stare denarnice veljajo tudi za novo.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Stara denarnica nima obnovitvenih besed, zato jih nima niti nova. Varnostno kopirajte njeno datoteko (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN ostane samo v stari denarnici: pripadajo ključem ali pogodbam, ki so ji bili dodani.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Prekliči</translation>
+    </message>
+</context>
+<context>
         <name>PoolPanel</name>
         <message>
             <location filename="../src/poolpanel.cpp" line="120" />

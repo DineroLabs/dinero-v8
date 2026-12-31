@@ -804,6 +804,81 @@
     </message>
 </context>
 <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Uusi lompakko, jossa on yksityinen osoite</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>”%1” on vanhempi lompakko, ja siinä voi olla vain julkisia kolikoita. Dinero voi luoda samasta avaimesta uuden lompakon. Se näyttää samat julkiset kolikot, ja siinä on myös yksityinen osoite.
+
+Mitään ei lähetetä, ja vanha lompakkosi pysyy ennallaan.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Uuden lompakon nimi</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Vanhan lompakon salasana</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Jätä tyhjäksi, jos sillä ei ole salasanaa</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Uusi lompakko saa saman salasanan.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Luo uusi lompakko</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Tämänniminen lompakko on jo olemassa. Valitse toinen nimi.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Luodaan uutta lompakkoa…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Salasana on väärä. Mitään ei muutettu.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Uutta lompakkoa ei luotu: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>”%1” on valmis ja avattu. Solmusi lukee nyt ketjun sitä varten, mikä voi kestää hetken. Sen jälkeen se näyttää samat julkiset kolikot kuin ”%2”, ja voit vastaanottaa siihen yksityisiä kolikoita.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Käytä tästä lähtien vain uutta lompakkoa: maksu toisesta käyttää myös toisen kolikot. Säilytä vanha lompakko, älä poista sitä.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Vanhan lompakon palautussanat kelpaavat myös uuteen.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Vanhalla lompakolla ei ole palautussanoja, joten uudellakaan ei ole niitä. Varmuuskopioi sen tiedosto (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN jää vain vanhaan lompakkoon: ne kuuluvat siihen lisättyihin avaimiin tai sopimuksiin.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Peruuta</translation>
+    </message>
+</context>
+<context>
     <name>dinero::DebugConsole</name>
     <message>
         <source>Clear</source>
@@ -2275,16 +2350,8 @@ Mobiilikäyttöön sopivat vastaanotto-osoitteet johdetaan samasta BIP39-palautu
         <translation>Valmis. Luo sopimus pyytää lopullisen vahvistuksen ennen kuin mitään lähetetään.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Palautettu läpinäkyvä saldo · Julkiset lähetykset tuettu · Orchard ja yksityistoiminnot eivät ole käytettävissä</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Tämä palautettu lompakko käyttää nykyisiä osoitteitaan, kunnes Orchard-rekisteröinti on valmis.</translation>
     </message>
     <message>
         <source>Generating...</source>
@@ -4469,6 +4536,18 @@ Anna kohdeosoite:</translation>
     <message>
         <source>Peer details</source>
         <translation>Vertaisten tiedot</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Luo uusi lompakko, jossa on yksityinen osoite…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Tässä vanhemmassa lompakossa voi olla vain julkisia kolikoita, ja siitä voi lähettää vain niitä.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Tämä vanhempi lompakko pitää nykyiset osoitteensa. Jos haluat uusia, luo siitä uusi lompakko saldon alla olevalla painikkeella.</translation>
     </message>
 </context>
 <context>

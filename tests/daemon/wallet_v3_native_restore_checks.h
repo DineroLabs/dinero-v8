@@ -510,4 +510,257 @@ TEST(OrchardAccount0Recovery, AutomaticRecoveryStaysWithItsWallet) {
     }
 }
 
+
+namespace {
+// wallet.restore with from_open_wallet: a new wallet from the open one's seed.
+din::Json CopyOpenWallet(CanonicalRecoveryFixture& f,const char* name,const char* password="canonical-fixture-pass") {
+    ExecutionContext ctx;ctx.daemon=&f.context;
+    din::Json params;params["name"]=name;params["from_open_wallet"]=true;params["password"]=password;
+    return rpc_context_wallet_restore(ctx,params);
+}
+void OpenWallet(CanonicalRecoveryFixture& f,const char* name,const char* password) {
+    WalletService::AcquireWalletUse(f.wallet)->Wallet().open(name);
+    (void)f.wallet->EnsureRuntimeWalletBindings();
+    WalletService::AcquireWalletUse(f.wallet)->Wallet().unlockWallet(password,0);
+}
+// The open wallet becomes one from before private accounts, followed by this node.
+void BecomeOldWallet(CanonicalRecoveryFixture& f) {
+    std::string error;
+    f.DowngradeToPreIdentityTransparentWallet();
+    OrchardAdmissionFixture::Require(f.wallet->RecoverActiveWalletFromCanonicalSource(&error)==
+        WalletService::CanonicalRecovery::AppliedPrefix);
+    OrchardAdmissionFixture::Require(LegacyStateOf(f)==WalletManager::LegacyTransparentState::Complete);
+}
+// All the wallet's rows, to see that nothing in it was changed.
+std::string WalletRows(CanonicalRecoveryFixture& f) {
+    auto use=WalletService::AcquireWalletUse(f.wallet);auto lease=use->Wallet().AcquireDatabaseLease();
+    const auto list=[&](const std::string& sql,const auto& each) {
+        sqlite3_stmt* q=nullptr;
+        OrchardAdmissionFixture::Require(sqlite3_prepare_v2(lease->Database(),sql.c_str(),-1,&q,nullptr)==SQLITE_OK);
+        while(sqlite3_step(q)==SQLITE_ROW)each(q);
+        sqlite3_finalize(q);
+    };
+    std::vector<std::string> tables;std::string rows;
+    list("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",[&](sqlite3_stmt* q){
+        tables.emplace_back(reinterpret_cast<const char*>(sqlite3_column_text(q,0)));});
+    for(const auto& table:tables) {
+        rows+="\n"+table;
+        list("SELECT * FROM \""+table+"\"",[&](sqlite3_stmt* q){
+            rows+="\n";
+            for(int i=0;i<sqlite3_column_count(q);++i) {
+                const auto* bytes=static_cast<const char*>(sqlite3_column_blob(q,i));
+                rows+="|"+(bytes?std::string(bytes,size_t(sqlite3_column_bytes(q,i))):std::string("-"));
+            }
+        });
+    }
+    return rows;
+}
+void ExpectPrivateAccount(CanonicalRecoveryFixture& f,const char* name) {
+    EXPECT_FALSE(WalletService::AcquireWalletUse(f.wallet)->Wallet().getSetting("orchard_account_catalog_v1").empty());
+    ExecutionContext ctx;ctx.daemon=&f.context;ctx.walletName=name;
+    din::Json account;account["account"]=Json::UInt64(0);
+    const auto shown=rpc_context_wallet_orchard_getbalance(ctx,account);
+    ASSERT_FALSE(shown.isMember("error")) << shown.toStyledString();
+    EXPECT_EQ(shown["confirmed_una"].asUInt64(),0u) << shown.toStyledString();
+}
+} // namespace
+
+// A wallet from before private accounts cannot be given one. A new wallet from
+// the same seed shows the same public coins and has the private account. The
+// old one stays as it was and keeps being followed.
+TEST(WalletV3NativeRestore, OldWalletIsCopiedToOneWithAPrivateAccount) {
+    CanonicalRecoveryFixture f(true,true);
+    (void)f.PrepareFundedHistoricalWallet();
+    uint64_t mined=f.MineToWallet();
+    NativeV3IndexScope v3(f,"v3-copy-old-index");
+    BecomeOldWallet(f);
+    ASSERT_EQ(LegacyBalanceReply(f)["wallet_scope"].asString(),"legacy_transparent_only");
+    const double total=RestoredTotal(f,"canonical-recovery");
+    ASSERT_NEAR(total,0.01+double(mined)/1e8,1e-8);
+    const auto before=WalletRows(f);
+
+    // The password is enough: the old wallet can stay locked.
+    WalletService::AcquireWalletUse(f.wallet)->Wallet().lockWallet();
+    const char* name="copy-of-old";
+    const auto copied=CopyOpenWallet(f,name);
+    ExpectRestoredOnV3(f,copied,name);
+    EXPECT_EQ(copied["copied_from"].asString(),"canonical-recovery");
+    EXPECT_EQ(copied["coins_not_copied"].asDouble(),0.0);
+    EXPECT_TRUE(copied["encrypted"].asBool());
+    EXPECT_TRUE(copied["mnemonic_exportable"].asBool()) << "the words came along";
+    EXPECT_EQ(copied["first_address"].asString(),f.f.funding_address);
+    EXPECT_TRUE(WalletService::AcquireWalletUse(f.wallet)->Wallet().isWalletLocked());
+    WalletService::AcquireWalletUse(f.wallet)->Wallet().unlockWallet("canonical-fixture-pass",0);
+    EXPECT_EQ(WalletService::AcquireWalletUse(f.wallet)->Wallet().loadAuthoritativeBip39Mnemonic()->mnemonic,
+        kV3RestoreMnemonic);
+    (void)FinishRestore(f,name);
+    EXPECT_NEAR(RestoredTotal(f,name),total,1e-8);
+    ExpectPrivateAccount(f,name);
+
+    // The old wallet: every row as before, and both are followed from here on.
+    OpenWallet(f,"canonical-recovery","canonical-fixture-pass");
+    EXPECT_EQ(WalletRows(f),before);
+    EXPECT_EQ(LegacyBalanceReply(f)["wallet_scope"].asString(),"legacy_transparent_only");
+    mined+=f.MineToWallet();
+    std::string error;
+    ASSERT_EQ(f.wallet->RecoverActiveWalletFromCanonicalSource(&error),
+        WalletService::CanonicalRecovery::AppliedPrefix) << error;
+    EXPECT_NEAR(RestoredTotal(f,"canonical-recovery"),0.01+double(mined)/1e8,1e-8);
+    OpenWallet(f,name,"canonical-fixture-pass");
+    (void)FinishRestore(f,name);
+    EXPECT_NEAR(RestoredTotal(f,name),0.01+double(mined)/1e8,1e-8);
+    f.wallet->Stop();
+}
+
+// Many old wallets have no words at all: their seed is copied itself. The copy
+// knows every address that the old one gave out, however far apart the paid
+// ones are.
+TEST(WalletV3NativeRestore, OldWalletWithoutWordsIsCopiedWithAllItsAddresses) {
+    CanonicalRecoveryFixture f(false,false);
+    std::string receive,change;
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        ASSERT_FALSE(use->Wallet().loadAuthoritativeBip39Mnemonic());
+        for(int i=0;i<160;++i)receive=use->Wallet().getNewAddress();
+        for(int i=0;i<150;++i)change=use->Wallet().getNewChangeAddress();
+    }
+    uint64_t mined=0;
+    for(const auto& address:{receive,change}){f.receive_address=address;mined+=f.MineToWallet();}
+    NativeV3IndexScope v3(f,"v3-copy-seed-index");
+    BecomeOldWallet(f);
+    ASSERT_NEAR(RestoredTotal(f,"canonical-recovery"),double(mined)/1e8,1e-8);
+    const char* name="copy-without-words";
+    EXPECT_EQ(CopyOpenWallet(f,name,"typed-by-mistake")["error_code"].asString(),"wallet_has_no_password");
+    const auto copied=CopyOpenWallet(f,name,"");
+    ExpectRestoredOnV3(f,copied,name);
+    EXPECT_EQ(copied["coins_not_copied"].asDouble(),0.0);
+    EXPECT_FALSE(copied["encrypted"].asBool());
+    EXPECT_FALSE(copied["mnemonic_exportable"].asBool());
+    EXPECT_FALSE(copied["backup_required"].asBool()) << "there are no words to write down";
+    EXPECT_TRUE(WalletService::AcquireWalletUse(f.wallet)->Wallet().isAddressMine(receive));
+    EXPECT_TRUE(WalletService::AcquireWalletUse(f.wallet)->Wallet().isAddressMine(change));
+    (void)FinishRestore(f,name);
+    EXPECT_NEAR(RestoredTotal(f,name),double(mined)/1e8,1e-8);
+    ExpectPrivateAccount(f,name);
+    f.wallet->Stop();
+}
+
+// Coins that the seed does not give (imported keys, contracts) stay in the old
+// wallet, and the reply says how much that is.
+TEST(WalletV3NativeRestore, CoinsThatTheSeedDoesNotGiveAreReported) {
+    CanonicalRecoveryFixture f(true,true);
+    (void)f.PrepareFundedHistoricalWallet();
+    (void)f.MineToWallet();
+    NativeV3IndexScope v3(f,"v3-copy-foreign-index");
+    BecomeOldWallet(f);
+    const auto first=CopyOpenWallet(f,"copy-first");
+    ASSERT_TRUE(first["success"].asBool()) << first.toStyledString();
+    WalletService::AcquireWalletUse(f.wallet)->Wallet().unlockWallet("canonical-fixture-pass",0);
+    (void)FinishRestore(f,"copy-first");
+    std::string quantum;
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);auto lease=use->Wallet().AcquireDatabaseLease();
+        sqlite3_stmt* q=nullptr;
+        ASSERT_EQ(sqlite3_prepare_v2(lease->Database(),
+            "SELECT address FROM native_v3_p2mr_pool WHERE idx=7",-1,&q,nullptr),SQLITE_OK);
+        ASSERT_EQ(sqlite3_step(q),SQLITE_ROW);
+        const auto decoded=DecodeWitnessAddress(reinterpret_cast<const char*>(sqlite3_column_text(q,0)),"rdin");
+        sqlite3_finalize(q);
+        ASSERT_TRUE(decoded.is_valid);quantum=util::hex(decoded.script_pubkey);
+    }
+    ASSERT_TRUE(quantum.starts_with("5320")) << quantum;
+    OpenWallet(f,"canonical-recovery","canonical-fixture-pass");
+    const auto add=[&](char id,const std::string& script,int64_t amount) {
+        LegacyWalletSql(f,"INSERT INTO utxos(wallet_id,txid,vout,address,amount,script_pubkey,height,is_coinbase,is_spent) "
+            "SELECT wallet_id,'"+std::string(64,id)+"',0,address,"+std::to_string(amount)+",'"+script+"',101,0,0 "
+            "FROM utxos ORDER BY id LIMIT 1");
+    };
+    add('a',quantum,400000000);                          // the seed's own P2MR address
+    add('b',"5120"+std::string(64,'c'),250000000);       // an imported key
+    add('c',"5320"+std::string(64,'d'),50000000);        // a P2MR contract
+    const auto second=CopyOpenWallet(f,"copy-second");
+    ASSERT_TRUE(second["success"].asBool()) << second.toStyledString();
+    EXPECT_NEAR(second["coins_not_copied"].asDouble(),3.0,1e-9);
+    f.wallet->Stop();
+}
+
+// What cannot be copied is refused before anything changes.
+TEST(WalletV3NativeRestore, RefusedCopyChangesNothing) {
+    CanonicalRecoveryFixture f(true,true);
+    (void)f.PrepareFundedHistoricalWallet();
+    (void)f.MineToWallet();
+    NativeV3IndexScope v3(f,"v3-copy-refused-index");
+    const auto refused=[&](const din::Json& reply,const char* code) {
+        EXPECT_FALSE(reply["success"].asBool()) << reply.toStyledString();
+        EXPECT_FALSE(reply["error"].asString().empty()) << reply.toStyledString();
+        if(*code)EXPECT_EQ(reply["error_code"].asString(),code) << reply.toStyledString();
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        EXPECT_EQ(use->Wallet().current(),"canonical-recovery");
+        EXPECT_EQ(use->Wallet().listWallets().size(),1u);
+    };
+    refused(CopyOpenWallet(f,"copy"),"wallet_copy_not_needed");
+    BecomeOldWallet(f);
+    const auto before=WalletRows(f);
+    refused(CopyOpenWallet(f,"copy","not-the-password"),"wallet_password_wrong");
+    refused(CopyOpenWallet(f,"copy",""),"wallet_password_wrong");
+    refused(CopyOpenWallet(f,"canonical-recovery"),"");
+    {
+        ExecutionContext ctx;ctx.daemon=&f.context;
+        din::Json params;params["name"]="copy";params["from_open_wallet"]=true;
+        params["mnemonic"]=kV3RestoreMnemonic;params["password"]="canonical-fixture-pass";
+        refused(rpc_context_wallet_restore(ctx,params),"wallet_copy_with_words");
+    }
+    // A wallet file under that name that the list does not know stays as it is.
+    const auto unlisted=f.f.path/"wallet-runtime"/"wallets"/"wallet_copy.db";
+    ASSERT_FALSE(std::filesystem::exists(unlisted));
+    std::ofstream(unlisted) << "another wallet";
+    WalletService::AcquireWalletUse(f.wallet)->Wallet().unlockWallet("canonical-fixture-pass",0);
+    refused(CopyOpenWallet(f,"copy"),"");
+    EXPECT_FALSE(WalletService::AcquireWalletUse(f.wallet)->Wallet().isWalletLocked());
+    std::stringstream kept;kept << std::ifstream(unlisted).rdbuf();
+    EXPECT_EQ(kept.str(),"another wallet");
+    std::filesystem::remove(unlisted);
+    EXPECT_EQ(WalletRows(f),before);
+    // An old wallet whose addresses belong to another seed.
+    LegacyWalletSql(f,"UPDATE addresses SET address='rdin1other' WHERE account=0 AND change=0 AND idx=0");
+    refused(CopyOpenWallet(f,"copy"),"wallet_copy_other_addresses");
+    f.wallet->Stop();
+}
+
+// A copy that fails half-way is taken away again, and the old wallet is open.
+TEST(WalletV3NativeRestore, UnfinishedCopyIsTakenAway) {
+    CanonicalRecoveryFixture f(true,true);
+    (void)f.PrepareFundedHistoricalWallet();
+    (void)f.MineToWallet();
+    NativeV3IndexScope v3(f,"v3-copy-unfinished-index");
+    BecomeOldWallet(f);
+    const double total=RestoredTotal(f,"canonical-recovery");
+    // New wallets get a schema in which the sixth change address fails.
+    const auto folder=f.f.path/"wallet-runtime";
+    ASSERT_TRUE(std::filesystem::exists(folder/"wallets"/"wallet_canonical-recovery.db"));
+    const auto schema=std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()/
+        "resources"/"schema"/"wallet_schema.sql";
+    std::filesystem::create_directories(folder/"schema");
+    std::filesystem::copy_file(schema,folder/"schema"/"wallet_schema.sql");
+    std::ofstream(folder/"schema"/"wallet_schema.sql",std::ios::app)
+        << "\nCREATE TRIGGER copy_fails BEFORE INSERT ON addresses WHEN NEW.change=1 AND NEW.idx=5 "
+           "BEGIN SELECT RAISE(ABORT,'test: no more addresses'); END;\n";
+    const auto failed=CopyOpenWallet(f,"half-copy");
+    EXPECT_FALSE(failed["success"].asBool()) << failed.toStyledString();
+    EXPECT_NE(failed["error"].asString().find("change address 5 is unavailable"),std::string::npos) << failed.toStyledString();
+    {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        EXPECT_EQ(use->Wallet().current(),"canonical-recovery");
+        EXPECT_EQ(use->Wallet().listWallets().size(),1u);
+        use->Wallet().unlockWallet("canonical-fixture-pass",0);
+    }
+    for(const auto& file:std::filesystem::directory_iterator(folder/"wallets"))
+        EXPECT_EQ(file.path().filename().string().find("half-copy"),std::string::npos) << file.path();
+    EXPECT_NEAR(RestoredTotal(f,"canonical-recovery"),total,1e-8);
+    std::filesystem::remove(folder/"schema"/"wallet_schema.sql");
+    const auto copied=CopyOpenWallet(f,"half-copy");
+    EXPECT_TRUE(copied["success"].asBool()) << "the name is free again: " << copied.toStyledString();
+    f.wallet->Stop();
+}
+
 } // namespace dinero

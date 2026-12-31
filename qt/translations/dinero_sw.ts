@@ -804,6 +804,81 @@
     </message>
 </context>
 <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Pochi mpya yenye anwani ya faragha</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” ni pochi ya zamani na inaweza kuwa na sarafu za umma tu. Dinero inaweza kutengeneza pochi mpya kutoka kwa ufunguo uleule. Inaonyesha sarafu zilezile za umma na pia ina anwani ya faragha.
+
+Hakuna kinachotumwa, na pochi yako ya zamani inabaki ilivyo.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Jina la pochi mpya</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Nenosiri la pochi ya zamani</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Acha wazi ikiwa haina nenosiri</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Pochi mpya inapata nenosiri lilelile.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Tengeneza pochi mpya</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Pochi yenye jina hilo tayari ipo. Chagua jina lingine.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Pochi mpya inatengenezwa…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Nenosiri si sahihi. Hakuna kilichobadilishwa.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Pochi mpya haikutengenezwa: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” iko tayari na imefunguliwa. Nodi yako sasa inasoma mnyororo kwa ajili yake, na inaweza kuchukua muda. Baada ya hapo inaonyesha sarafu zilezile za umma kama “%2”, na unaweza kupokea sarafu za faragha ndani yake.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Kuanzia sasa tumia pochi mpya tu: malipo kutoka kwa moja kati ya hizo mbili hutumia pia sarafu za nyingine. Hifadhi pochi ya zamani, usiifute.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Maneno ya urejeshaji ya pochi ya zamani yanafaa pia kwa mpya.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Pochi ya zamani haina maneno ya urejeshaji, kwa hiyo mpya pia haina. Weka nakala ya faili yake (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN zinabaki kwenye pochi ya zamani tu: ni za funguo au mikataba iliyoongezwa kwake.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Ghairi</translation>
+    </message>
+</context>
+<context>
     <name>dinero::DebugConsole</name>
     <message>
         <source>Clear</source>
@@ -2275,16 +2350,8 @@ Anwani za kupokea zinazofaa kwa simu hutokana na maneno yale yale ya BIP39.</tra
         <translation>Tayari. Unda mkataba huomba uthibitisho wa mwisho kabla ya kutuma chochote.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Salio la wazi limerejeshwa · Utumaji wa umma unaruhusiwa · Vitendo vya Orchard/faragha havipatikani</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Pochi hii iliyorejeshwa hutumia anwani zake zilizopo hadi usajili wa Orchard ukamilike.</translation>
     </message>
     <message>
         <source>Generating...</source>
@@ -4469,6 +4536,18 @@ Weka anwani lengwa:</translation>
     <message>
         <source>Peer details</source>
         <translation>Maelezo ya nodi rika</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Tengeneza pochi mpya yenye anwani ya faragha…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Pochi hii ya zamani inaweza kuwa na kutuma sarafu za umma tu.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Pochi hii ya zamani inabaki na anwani ilizo nazo. Kwa anwani mpya, tengeneza pochi mpya kutoka kwake kwa kitufe kilicho chini ya salio lake.</translation>
     </message>
 </context>
 <context>

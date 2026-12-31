@@ -804,6 +804,81 @@
     </message>
 </context>
 <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>የግል አድራሻ ያለው አዲስ ቦርሳ</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” የቆየ ቦርሳ ነው፤ ይፋዊ ሳንቲሞችን ብቻ መያዝ ይችላል። Dinero ከተመሳሳይ ቁልፍ አዲስ ቦርሳ መፍጠር ይችላል። እሱም ተመሳሳይ ይፋዊ ሳንቲሞችን ያሳያል፤ የግል አድራሻም አለው።
+
+ምንም አይላክም፤ የቆየው ቦርሳዎም እንዳለ ይቆያል።</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>የአዲሱ ቦርሳ ስም</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>የቆየው ቦርሳ የይለፍ ቃል</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>የይለፍ ቃል ከሌለው ባዶ ይተዉት</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>አዲሱ ቦርሳ ተመሳሳይ የይለፍ ቃል ያገኛል።</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>አዲስ ቦርሳ ፍጠር</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>በዚህ ስም ቦርሳ አስቀድሞ አለ። ሌላ ስም ይምረጡ።</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>አዲሱ ቦርሳ እየተፈጠረ ነው…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>የይለፍ ቃሉ ትክክል አይደለም። ምንም አልተለወጠም።</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>አዲሱ ቦርሳ አልተፈጠረም፦ %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” ዝግጁ ነው፤ ተከፍቷልም። ኖድዎ አሁን ሰንሰለቱን ለእሱ እያነበበ ነው፤ ይህም ጊዜ ሊወስድ ይችላል። ከዚያ በኋላ ከ“%2” ጋር ተመሳሳይ ይፋዊ ሳንቲሞችን ያሳያል፤ በእሱም የግል ሳንቲሞችን መቀበል ይችላሉ።</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>ከአሁን ጀምሮ አዲሱን ቦርሳ ብቻ ይጠቀሙ፦ ከሁለቱ በአንዱ የሚደረግ ክፍያ የሌላውንም ሳንቲሞች ያወጣል። የቆየውን ቦርሳ ያስቀምጡ፤ አይሰርዙት።</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>የቆየው ቦርሳ የመልሶ ማግኛ ቃላት ለአዲሱም ያገለግላሉ።</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>የቆየው ቦርሳ የመልሶ ማግኛ ቃላት የሉትም፤ ስለዚህ አዲሱም የለውም። የፋይሉን ምትኬ ያስቀምጡ (%1)።</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN በቆየው ቦርሳ ውስጥ ብቻ ይቀራል፦ ወደ እሱ የተጨመሩ ቁልፎች ወይም ውሎች ናቸው።</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ሰርዝ</translation>
+    </message>
+</context>
+<context>
     <name>dinero::DebugConsole</name>
     <message>
         <source>Clear</source>
@@ -2275,16 +2350,8 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>ዝግጁ። ውል ፍጠር ምንም ከመላኩ በፊት የመጨረሻ ማረጋገጫ ያሳያል።</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>የተመለሰ ግልጽ ቀሪ ሂሳብ · በይፋ መላክ ይደገፋል · Orchard/የግል ተግባራት አይገኙም</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>ይህ የተመለሰ ቦርሳ የ Orchard ምዝገባ እስኪያልቅ ነባር አድራሻዎቹን ይጠቀማል።</translation>
     </message>
     <message>
         <source>Generating...</source>
@@ -4469,6 +4536,18 @@ Enter destination address:</source>
     <message>
         <source>Peer details</source>
         <translation>የአቻ ዝርዝሮች</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>የግል አድራሻ ያለው አዲስ ቦርሳ ፍጠር…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>ይህ የቆየ ቦርሳ ይፋዊ ሳንቲሞችን ብቻ መያዝና መላክ ይችላል።</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>ይህ የቆየ ቦርሳ ያሉትን አድራሻዎች ይዞ ይቆያል። ለአዲስ አድራሻ ከቀሪ ሒሳቡ በታች ባለው አዝራር ከእሱ አዲስ ቦርሳ ይፍጠሩ።</translation>
     </message>
 </context>
 <context>

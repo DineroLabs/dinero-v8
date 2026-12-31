@@ -804,6 +804,81 @@
     </message>
 </context>
 <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Dompet baharu dengan alamat peribadi</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” ialah dompet lama dan hanya boleh menyimpan syiling awam. Dinero boleh membuat dompet baharu daripada kunci yang sama. Dompet itu menunjukkan syiling awam yang sama dan juga mempunyai alamat peribadi.
+
+Tiada apa-apa dihantar, dan dompet lama anda kekal seperti sedia ada.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Nama dompet baharu</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Kata laluan dompet lama</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Biarkan kosong jika tiada kata laluan</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Dompet baharu mendapat kata laluan yang sama.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Buat dompet baharu</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Dompet dengan nama itu sudah wujud. Pilih nama lain.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Membuat dompet baharu…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Kata laluan salah. Tiada apa-apa diubah.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Dompet baharu tidak dibuat: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” sudah sedia dan dibuka. Nod anda kini membaca rantaian untuknya, dan ini boleh mengambil masa. Selepas itu dompet ini menunjukkan syiling awam yang sama seperti “%2”, dan anda boleh menerima syiling peribadi di dalamnya.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Mulai sekarang gunakan dompet baharu sahaja: bayaran daripada salah satunya turut membelanjakan syiling yang satu lagi. Simpan dompet lama, jangan padamkannya.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Perkataan pemulihan dompet lama juga sah untuk yang baharu.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Dompet lama tiada perkataan pemulihan, jadi yang baharu juga tiada. Buat sandaran failnya (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN kekal dalam dompet lama sahaja: syiling itu milik kunci atau kontrak yang ditambahkan kepadanya.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Batal</translation>
+    </message>
+</context>
+<context>
     <name>dinero::DebugConsole</name>
     <message>
         <source>Clear</source>
@@ -2275,16 +2350,8 @@ Alamat penerimaan mesra mudah alih diterbitkan daripada benih BIP39 yang sama.</
         <translation>Sedia. Cipta kontrak memaparkan pengesahan akhir sebelum sebarang penghantaran.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Baki telus dipulihkan · Penghantaran awam disokong · Tindakan Orchard/peribadi tidak tersedia</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Dompet yang dipulihkan ini menggunakan alamat sedia ada sehingga pendaftaran Orchard selesai.</translation>
     </message>
     <message>
         <source>Generating...</source>
@@ -4469,6 +4536,18 @@ Masukkan alamat destinasi:</translation>
     <message>
         <source>Peer details</source>
         <translation>Butiran rakan setara</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Buat dompet baharu dengan alamat peribadi…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Dompet lama ini hanya boleh menyimpan dan menghantar syiling awam.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Dompet lama ini mengekalkan alamat yang ada. Untuk alamat baharu, buat dompet baharu daripadanya dengan butang di bawah bakinya.</translation>
     </message>
 </context>
 <context>

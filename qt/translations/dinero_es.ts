@@ -5636,14 +5636,6 @@ Próximamente habrá clave de recuperación, bloqueo temporal y scripts personal
         <translation>Listo. Al crear el contrato verás una confirmación final antes del envío.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Saldo transparente recuperado · Envíos públicos disponibles · Orchard y operaciones privadas no disponibles</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>La billetera restaurada usa las direcciones existentes hasta completar el registro en Orchard.</translation>
-    </message>
-    <message>
         <source>Mining Address Unavailable</source>
         <translation>Dirección de minería no disponible</translation>
     </message>
@@ -6567,6 +6559,18 @@ Introduce la dirección de destino:</translation>
         <source>Peer details</source>
         <translation>Detalles de los pares</translation>
     </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Crear una billetera nueva con dirección privada…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Esta billetera antigua solo puede guardar y enviar monedas públicas.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Esta billetera antigua conserva las direcciones que tiene. Para tener otras nuevas, cree a partir de ella una billetera nueva con el botón debajo del saldo.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -6806,6 +6810,81 @@ Introduce la dirección de destino:</translation>
         <location filename="../src/marketplacewidget.cpp" line="946"/>
         <source>Accept Offer</source>
         <translation>Aceptar la oferta</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Nueva billetera con dirección privada</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>«%1» es una billetera antigua y solo puede guardar monedas públicas. Dinero puede crear una billetera nueva a partir de la misma clave. Muestra las mismas monedas públicas y tiene además una dirección privada.
+
+No se envía nada y su billetera antigua queda como está.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Nombre de la billetera nueva</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Contraseña de la billetera antigua</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Déjelo vacío si no tiene contraseña</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>La billetera nueva recibe la misma contraseña.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Crear billetera nueva</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Ya hay una billetera con ese nombre. Elija otro nombre.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Creando la billetera nueva…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>La contraseña es incorrecta. No se cambió nada.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>No se creó la billetera nueva: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>«%1» está lista y abierta. Su nodo lee ahora la cadena para ella, lo que puede tardar un rato. Después muestra las mismas monedas públicas que «%2» y usted puede recibir en ella monedas privadas.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>A partir de ahora use solo la billetera nueva: un pago desde una de las dos gasta también las monedas de la otra. Conserve la billetera antigua, no la elimine.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Las palabras de recuperación de la billetera antigua sirven también para la nueva.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>La billetera antigua no tiene palabras de recuperación, así que la nueva tampoco. Haga una copia de su archivo (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN se quedan solo en la billetera antigua: pertenecen a claves o contratos que se le añadieron.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
     </message>
 </context>
 <context>

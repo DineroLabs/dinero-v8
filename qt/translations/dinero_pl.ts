@@ -5629,14 +5629,6 @@ Wkrótce klucz odzyskiwania, blokada czasowa i własne skrypty</translation>
         <translation>Gotowe. Po wybraniu tworzenia umowy zobaczysz ostatnie potwierdzenie przed wysłaniem.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Przywrócone saldo jawne · Wysyłka publiczna dostępna · Orchard i operacje prywatne niedostępne</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Do zakończenia rejestracji w Orchard przywrócony portfel używa dotychczasowych adresów.</translation>
-    </message>
-    <message>
         <source>Mining Address Unavailable</source>
         <translation>Adres do kopania niedostępny</translation>
     </message>
@@ -6560,6 +6552,18 @@ Wpisz adres docelowy:</translation>
         <source>Peer details</source>
         <translation>Szczegóły peerów</translation>
     </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Utwórz nowy portfel z adresem prywatnym…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Ten starszy portfel może przechowywać i wysyłać tylko publiczne monety.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Ten starszy portfel zachowuje swoje adresy. Aby mieć nowe, utwórz z niego nowy portfel przyciskiem pod saldem.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -6799,6 +6803,81 @@ Wpisz adres docelowy:</translation>
         <location filename="../src/marketplacewidget.cpp" line="946"/>
         <source>Accept Offer</source>
         <translation>Przyjmij ofertę</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Nowy portfel z adresem prywatnym</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>„%1” to starszy portfel i może przechowywać tylko publiczne monety. Dinero może utworzyć nowy portfel z tego samego klucza. Pokazuje on te same publiczne monety i ma też adres prywatny.
+
+Nic nie jest wysyłane, a stary portfel pozostaje bez zmian.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Nazwa nowego portfela</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Hasło starego portfela</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Zostaw puste, jeśli nie ma hasła</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Nowy portfel otrzymuje to samo hasło.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Utwórz nowy portfel</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Portfel o tej nazwie już istnieje. Wybierz inną nazwę.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Tworzenie nowego portfela…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Hasło jest nieprawidłowe. Nic nie zmieniono.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Nowy portfel nie został utworzony: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>„%1” jest gotowy i otwarty. Twój węzeł czyta teraz dla niego łańcuch, co może chwilę potrwać. Potem pokaże te same publiczne monety co „%2”, a Ty możesz odbierać w nim prywatne monety.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Od teraz używaj tylko nowego portfela: płatność z jednego z nich wydaje też monety drugiego. Zachowaj stary portfel, nie usuwaj go.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Słowa odzyskiwania starego portfela działają też dla nowego.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Stary portfel nie ma słów odzyskiwania, więc nowy też ich nie ma. Zrób kopię zapasową jego pliku (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN pozostaje tylko w starym portfelu: należą do kluczy lub kontraktów, które do niego dodano.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Anuluj</translation>
     </message>
 </context>
 <context>
