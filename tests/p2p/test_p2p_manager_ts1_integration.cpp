@@ -886,6 +886,11 @@ TEST(P2PManager_TS1_Integration, NetworkDisableRefusesPeerThatIsStillHandshaking
     ASSERT_GE(pending, 0);
     manager.set_network_active(false);
     EXPECT_EQ(manager.get_peer_count(), 0u);
+    // The connection that was up is over when the call returns, not a second
+    // later: the same peer may come back at once.
+    bool over = false;
+    for (char wire[4096]; !over && readable(control, 0);) over = recv(control, wire, sizeof(wire), 0) <= 0;
+    EXPECT_TRUE(over) << "the handler of a closed connection was still running";
     ASSERT_TRUE(send_all(pending, P2PMessage::create_verack()));
     EXPECT_TRUE(closed_by_manager(pending))
         << "a handshake that ended after the network was turned off stayed connected";

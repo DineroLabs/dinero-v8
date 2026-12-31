@@ -209,6 +209,8 @@ struct PeerInfo : PeerSharedState {
     // Ring 3 Phase 4c: Thread-Safe Lifetime Tracking
     // ========================================================================
     std::atomic<PeerLifetimeState> lifetime_state{PeerLifetimeState::ALLOCATED};
+    // True from the start of this peer's handler thread to its very end.
+    std::atomic<bool> handler_running{false};
 
     // Per-peer send mutex: serializes send() calls on this peer's socket
     // to prevent TCP stream interleaving from concurrent threads.

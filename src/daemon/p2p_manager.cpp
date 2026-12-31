@@ -6644,8 +6644,15 @@ bool P2PManager::start_peer_handler_thread(std::shared_ptr<PeerInfo> peer) {
     if (shutdown_requested_.load(std::memory_order_acquire)) {
         return false;
     }
-    return spawn_peer_thread_locked(
-        [this, peer = std::move(peer)]() mutable { peer_handler_loop(std::move(peer)); });
+    peer->handler_running.store(true, std::memory_order_release);
+    if (spawn_peer_thread_locked([this, peer]() {
+            peer_handler_loop(peer);
+            peer->handler_running.store(false, std::memory_order_release);
+        })) {
+        return true;
+    }
+    peer->handler_running.store(false, std::memory_order_release);
+    return false;
 }
 
 bool P2PManager::spawn_peer_thread_locked(std::function<void()> fn) {
@@ -7387,18 +7394,29 @@ void P2PManager::set_network_active(bool active) {
     }
 
     if (!active) {
-        std::vector<std::string> peers_to_disconnect;
+        std::vector<std::pair<std::string, std::shared_ptr<PeerInfo>>> peers_to_disconnect;
         {
             std::lock_guard<std::mutex> lock(peers_mutex_);
             peers_to_disconnect.reserve(connected_peers_.size());
             for (const auto& [peer_address, peer] : connected_peers_) {
                 if (peer->is_connected) {
-                    peers_to_disconnect.push_back(peer_address);
+                    peers_to_disconnect.emplace_back(peer_address, peer);
                 }
             }
         }
-        for (const auto& peer_address : peers_to_disconnect) {
+        for (const auto& [peer_address, peer] : peers_to_disconnect) {
             disconnect_peer(peer_address);
+        }
+        // A handler notices the closed socket within a second, and its last
+        // act is a clean-up by address. Wait for that, so that the same peers
+        // can be connected to as soon as the network is on again. One that is
+        // busy with a long message is not waited for.
+        const auto give_up = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        for (const auto& [peer_address, peer] : peers_to_disconnect) {
+            while (peer->handler_running.load(std::memory_order_acquire) &&
+                   std::chrono::steady_clock::now() < give_up) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
         }
     }
 
