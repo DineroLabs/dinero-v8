@@ -292,7 +292,7 @@ int main(int argc, char** argv) {
         alice.store.Save(make_session(Role::DinSeller));
         bob.store.Save(make_session(Role::BtcSeller));
 
-        DiscoveredTowers towers;
+        TowerClient towers;
         if (failover) towers = dinero::swap::test::LocalTowers(dir, std::stoi(argv[10]), std::stoi(argv[11]));
         // (Re)build a party from its store file only, as after a crash.
         auto boot = [&](Party& p) {

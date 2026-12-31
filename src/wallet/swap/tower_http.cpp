@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
 namespace dinero::swap {
 namespace {
@@ -138,28 +139,52 @@ std::function<bool(const std::string&, const std::string&)> MakeHttpTowerAck(std
     };
 }
 
-TowerPair MakeHttpTowerPair(std::string first, BtcHttp primary, std::string second, BtcHttp backup) {
-    if (!TowerUrlProblem(first).empty() || !TowerUrlProblem(second).empty() ||
-        WithoutTrailingSlash(first) == WithoutTrailingSlash(second)) {
-        throw std::invalid_argument("two distinct watchtowers are required");
-    }
-    auto put_a = MakeHttpTowerSink(first, primary);
-    auto put_b = MakeHttpTowerSink(second, backup);
-    auto ack_a = MakeHttpTowerAck(first, primary);
-    auto ack_b = MakeHttpTowerAck(second, backup);
-    TowerPair pair;
-    pair.store = [put_a, put_b](const std::string& package) {
+TowerClient MakeTowerClient(std::vector<TowerRecipient> recipients) {
+    if (recipients.empty() || recipients.size() > 2 ||
+        (recipients.size() == 2 && recipients[0].target == recipients[1].target))
+        throw std::invalid_argument("choose one or two distinct watchtowers");
+
+    TowerClient client;
+    client.deliver = [recipients](const std::string& package, const std::string& retry) {
         bool stored = false;
-        // The numeric backup goes first, even if the primary resolver is stuck.
-        try { put_b(package); stored = true; } catch (const std::exception&) {}
-        try { put_a(package); stored = true; } catch (const std::exception&) {}
-        if (!stored) throw std::runtime_error("neither watchtower confirmed this package");
+        std::string missing;
+        for (const auto& recipient : recipients) {
+            if (!retry.empty() && retry != recipient.target) continue;
+            try {
+                recipient.store(package);
+                stored = true;
+            } catch (const std::exception&) {
+                missing = recipient.target;
+            }
+        }
+        if (!stored) throw std::runtime_error("no approved watchtower confirmed this package");
+        return missing;
     };
-    pair.armed = [ack_a, ack_b](const std::string& id, const std::string& hash) {
-        try { if (ack_b(id, hash)) return true; } catch (const std::exception&) {}
-        try { return ack_a(id, hash); } catch (const std::exception&) { return false; }
+    client.armed = [recipients = std::move(recipients)](const std::string& id, const std::string& hash) {
+        for (const auto& recipient : recipients) {
+            try {
+                if (recipient.armed(id, hash)) return true;
+            } catch (const std::exception&) { /* try the other approved service */ }
+        }
+        return false;
     };
-    return pair;
+    return client;
+}
+
+TowerClient MakeHttpTowerPair(std::string first, BtcHttp primary, std::string second, BtcHttp backup,
+                              const std::string& backup_pin) {
+    if (!TowerUrlProblem(first).empty() || !TowerUrlProblem(second).empty() ||
+        WithoutTrailingSlash(first) == WithoutTrailingSlash(second) || backup_pin.empty()) {
+        throw std::invalid_argument("two distinct watchtowers and a backup pin are required");
+    }
+    // Include the backup pin so a key change cannot redirect a pending package.
+    // The URL parser rejects newlines. Store only the fingerprint in the session.
+    auto recipient = [](const std::string& url, const BtcHttp& http, const std::string& pin) {
+        const auto target = TowerPackageHash("dinero-watchtower-url-v1:" + WithoutTrailingSlash(url) + "\n" + pin);
+        return TowerRecipient{target, MakeHttpTowerSink(url, http), MakeHttpTowerAck(url, http)};
+    };
+    // Contact the backup first in case the primary resolver stalls.
+    return MakeTowerClient({recipient(second, backup, backup_pin), recipient(first, primary, {})});
 }
 
 }  // namespace dinero::swap

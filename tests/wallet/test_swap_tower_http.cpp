@@ -132,8 +132,9 @@ TEST(SwapTowerHttp, TheTwoTowersReceiveIdenticalPackagesAndEitherCanSurvive) {
     Tower a("swap_tower_http_a"), b("swap_tower_http_b");
     const auto package = GoldenPackage();
     const auto hash = TowerPackageHash(package);
-    auto both = MakeHttpTowerPair("https://a.example", a.Http(), "https://192.0.2.1", b.Http());
-    both.store(package);
+    const std::string pin = "sha256//u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7s=";
+    auto both = MakeHttpTowerPair("https://a.example", a.Http(), "https://192.0.2.1", b.Http(), pin);
+    EXPECT_TRUE(both.deliver(package, {}).empty());
     EXPECT_EQ(a.posts, 1);
     EXPECT_EQ(b.posts, 1);
     EXPECT_FALSE(both.armed("id", hash));
@@ -143,18 +144,18 @@ TEST(SwapTowerHttp, TheTwoTowersReceiveIdenticalPackagesAndEitherCanSurvive) {
     BtcHttp down;
     down.get = [](const std::string&) { return BtcHttpResponse{}; };
     down.post = [](const std::string&, const std::string&) { return BtcHttpResponse{}; };
-    auto only_b = MakeHttpTowerPair("https://a.example", down, "https://192.0.2.1", b.Http());
-    EXPECT_NO_THROW(only_b.store(package));
+    auto only_b = MakeHttpTowerPair("https://a.example", down, "https://192.0.2.1", b.Http(), pin);
+    EXPECT_TRUE(IsTowerPackageHash(only_b.deliver(package, {})));
     EXPECT_TRUE(only_b.armed("id", hash));
     b.now += 121;
     EXPECT_FALSE(only_b.armed("id", hash));
     MarkTowerArmed(a.dir, hash, hash, kNow);
     EXPECT_TRUE(both.armed("id", hash));
-    auto only_a = MakeHttpTowerPair("https://a.example", a.Http(), "https://192.0.2.1", down);
-    EXPECT_NO_THROW(only_a.store(package));
+    auto only_a = MakeHttpTowerPair("https://a.example", a.Http(), "https://192.0.2.1", down, pin);
+    EXPECT_TRUE(IsTowerPackageHash(only_a.deliver(package, {})));
     EXPECT_TRUE(only_a.armed("id", hash));
-    auto neither = MakeHttpTowerPair("https://a.example", down, "https://192.0.2.1", down);
-    EXPECT_THROW(neither.store(package), std::runtime_error);
+    auto neither = MakeHttpTowerPair("https://a.example", down, "https://192.0.2.1", down, pin);
+    EXPECT_THROW(neither.deliver(package, {}), std::runtime_error);
     EXPECT_FALSE(neither.armed("id", hash));
 }
 

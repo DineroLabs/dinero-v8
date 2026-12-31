@@ -13,7 +13,7 @@ namespace dinero::swap::test {
 // Two independent signed listings. The test-only transport maps the exact
 // approved routes to the two local regtest intakes. No external HTTP or DNS.
 // SwapBtcHttp separately checks numeric-IP TLS certificates and SPKI pins.
-inline DiscoveredTowers LocalTowers(const std::string& dir, int firstPort, int secondPort) {
+inline TowerClient LocalTowers(const std::string& dir, int firstPort, int secondPort) {
     using namespace dinero::p2p;
     daemon::NodeIdentity a, b;
     const auto directory = std::make_shared<ServiceDirectory>();

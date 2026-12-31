@@ -5,6 +5,8 @@
 
 #include <openssl/evp.h>
 #include <stdexcept>
+#include <utility>
+#include <vector>
 
 namespace dinero::swap {
 namespace {
@@ -19,10 +21,10 @@ std::string CurlPin(const p2p::ServiceApproval &approval) {
 }
 } // namespace
 
-DiscoveredTowers MakeDiscoveredTowers(std::shared_ptr<const p2p::ServiceDirectory> directory,
-                                      const std::string &approvals,
-                                      std::function<BtcHttp(const std::string &)> pinned_http,
-                                      std::function<uint32_t()> clock) {
+TowerClient MakeDiscoveredTowers(std::shared_ptr<const p2p::ServiceDirectory> directory,
+                                 const std::string &approvals,
+                                 std::function<BtcHttp(const std::string &)> pinned_http,
+                                 std::function<uint32_t()> clock) {
     if (!directory || !pinned_http || !clock)
         throw std::invalid_argument("tower discovery is unavailable");
     const auto comma = approvals.find(',');
@@ -37,46 +39,23 @@ DiscoveredTowers MakeDiscoveredTowers(std::shared_ptr<const p2p::ServiceDirector
     }
     // Resolve again for each request, even if the last POST succeeded.
     // A local receipt never substitutes for a current armed response.
-    std::vector<std::function<std::optional<TowerPair>()>> routes;
-    std::vector<std::string> targets;
+    std::vector<TowerRecipient> recipients;
     for (const auto &id : approved) {
         // Bind retry to the original node AND service key. Allow address changes.
-        targets.push_back(TowerPackageHash("dinero-watchtower-v1:" + id.node + ":" + id.key));
+        const auto target = TowerPackageHash("dinero-watchtower-v1:" + id.node + ":" + id.key);
         const auto http = pinned_http(CurlPin(id));
-        routes.push_back([directory, id, clock, http]() -> std::optional<TowerPair> {
+        auto url = [directory, id, clock]() {
             auto route = directory->Resolve(p2p::ServiceKind::Tower, id, clock());
-            if (!route) return {};
-            const auto url = "https://" + route->endpoint();
-            return TowerPair{MakeHttpTowerSink(url, http), MakeHttpTowerAck(url, http)};
-        });
+            if (!route) throw std::runtime_error("no current route to the approved watchtower");
+            return "https://" + route->endpoint();
+        };
+        recipients.push_back({
+            target,
+            [url, http](const std::string &text) { MakeHttpTowerSink(url(), http)(text); },
+            [url, http](const std::string &swap, const std::string &hash) {
+                return MakeHttpTowerAck(url(), http)(swap, hash);
+            }});
     }
-    DiscoveredTowers out;
-    out.deliver = [routes, targets](const std::string &text, const std::string &retry) {
-        bool stored = false;
-        std::string missing;
-        for (size_t i = 0; i < routes.size(); ++i) {
-            if (!retry.empty() && retry != targets[i]) continue;
-            try {
-                if (auto route = routes[i]()) {
-                    route->store(text);
-                    stored = true;
-                    continue;
-                }
-            } catch (const std::exception &) { /* try the other approved service */ }
-            missing = targets[i];
-        }
-        if (!stored) throw std::runtime_error("no approved watchtower confirmed this package");
-        return missing;
-    };
-    out.armed = [routes](const std::string &id, const std::string &hash) {
-        for (const auto &lookup : routes) {
-            try {
-                if (auto route = lookup(); route && route->armed(id, hash)) return true;
-            } catch (const std::exception &) { /* try the other approved service */
-            }
-        }
-        return false;
-    };
-    return out;
+    return MakeTowerClient(std::move(recipients));
 }
 } // namespace dinero::swap

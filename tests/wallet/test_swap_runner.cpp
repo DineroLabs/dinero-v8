@@ -179,7 +179,7 @@ struct FakeChains : SwapChainIo {
     std::optional<bool> prepared_unsent{true};
     std::optional<bool> PreparedFundingUnsent(const std::vector<uint8_t>&) override { return prepared_unsent; }
     std::string acked_hash;
-    DiscoveredTowers towers;
+    TowerClient towers;
     bool TowerAcknowledged(const std::string& id, const std::string& hash) override {
         acked_hash = hash;
         if (towers.armed) return towers.armed(id, hash);
@@ -633,6 +633,59 @@ TEST(SwapRunner, EitherDiscoveredTowerCanProtectFundingAndTheOtherCatchesUpAfter
             EXPECT_EQ(chains.btc_broadcasts.size(), 1u);
             EXPECT_EQ(missing.posts, attempts + 1);
         }
+    }
+}
+
+TEST(SwapRunner, ManualTowersRetryOnlyTheOriginalMissingRecipientAfterRestart) {
+    constexpr auto now = kNow + kHour;
+    const std::string pin = "sha256//qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqo=";
+    for (const bool firstDown : {false, true}) {
+        SCOPED_TRACE(firstDown);
+        dinero::swap::test::Tower a("swap_manual_a"), b("swap_manual_b");
+        auto& missing = firstDown ? a : b;
+        auto& survivor = firstDown ? b : a;
+        Log log;
+        FakeStore store(log);
+        FakeChains chains(log);
+        auto session = MakeSession(Role::BtcSeller);
+        BothLocksSeen(chains, session);
+        chains.btc = BtcWatchReport{};
+        chains.btc.ok = true;
+        chains.btc.mtp_unix = kNow;
+        auto config = Config();
+        config.use_tower = config.require_tower = true;
+        chains.towers = MakeHttpTowerPair("https://a.example", a.Http(), "https://b.example", b.Http(), pin);
+        missing.offline = true;
+        SwapRunner buyer(session, kBobKeys, config, chains, store);
+        buyer.Tick(now);
+        ASSERT_TRUE(store.saved);
+        const auto saved = DecodeSession(EncodeSession(*store.saved));
+        ASSERT_TRUE(IsTowerPackageHash(saved.pending_tower));
+        EXPECT_TRUE(chains.btc_broadcasts.empty());
+        ASSERT_EQ(survivor.posts, 1);
+        ASSERT_EQ(missing.posts, 1);
+
+        // No delivery to a replacement host or to the same backup with a different key.
+        ASSERT_EQ(chains.armed.size(), 1u);
+        missing.offline = false;
+        const std::string other_pin = "sha256//u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7s=";
+        auto changed = MakeHttpTowerPair(firstDown ? "https://other.example" : "https://a.example", a.Http(),
+                                         "https://b.example", b.Http(), firstDown ? pin : other_pin);
+        EXPECT_THROW(changed.deliver(chains.armed.front(), saved.pending_tower), std::runtime_error);
+        EXPECT_EQ(a.posts + b.posts, 2);
+        chains.towers = MakeHttpTowerPair("https://a.example/", a.Http(), "https://b.example/", b.Http(), pin);
+        SwapRunner restarted(saved, kBobKeys, config, chains, store);
+        restarted.Tick(now + 1);
+        EXPECT_TRUE(store.saved->pending_tower.empty());
+        EXPECT_EQ(survivor.posts, 1);
+        EXPECT_EQ(missing.posts, 2);
+        ASSERT_EQ(chains.armed.size(), 2u);
+        EXPECT_EQ(chains.armed.front(), chains.armed.back());
+        EXPECT_TRUE(chains.btc_broadcasts.empty());
+        MarkTowerArmed(missing.dir, saved.tower_package_hash, saved.tower_package_hash, kNow);
+        survivor.offline = true;
+        restarted.Tick(now + 2);
+        EXPECT_EQ(chains.btc_broadcasts.size(), 1u);
     }
 }
 

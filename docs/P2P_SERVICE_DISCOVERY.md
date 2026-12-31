@@ -77,6 +77,12 @@ swap.tower_url=p2p:<node-id>:<spki-hex>,<second-node-id>:<second-spki-hex>
 
 The wallet attempts delivery to every currently resolved approved tower. A storage receipt alone cannot authorize funding. One fresh armed response for that package is sufficient. Two distinct operators and service keys are required for two selections. A service operator can lie, so check operator independence separately.
 
+### Manually configured HTTPS towers
+
+For fixed addresses, use an HTTPS URL in `swap.tower_url` and a different HTTPS URL in `swap.backup_tower_url`. Set `swap.backup_tower_pin` to the backup service's independently verified public key pin in `sha256//<base64>` format. Both services receive the swap package.
+
+When only one tower stores a package, the wallet records which delivery is missing and retries just that delivery while the swap is active, including after a restart. The retry stays bound to the configured URL and, for the backup, the original pin. Finish active swaps before changing these settings.
+
 ## Verify wallet failover on regtest
 
 With Bitcoin Core tools on the path and wallet tests enabled, build the test programs and run the following from the source root. Replace `build` with the build directory.
