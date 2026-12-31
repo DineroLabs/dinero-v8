@@ -704,7 +704,7 @@ QString sv2MinerEnvVar()      { return "DINERO_SV2_MINER_PATH"; }
 
 QString sv2PoolEndpointDefault()       { return "173.249.200.59:4444"; }
 QString sv2PoolServerPubkeyDefault()   {
-  return "3c879d90c9bb430493dfbf02cecbb93c3ae0d9d6c31d0757595e353fbe927417";
+  return "bd234fae178f4622a3d252b7badfd20916a632d5fffe9c8a2540d842f68cdf7c";
 }
 
 QString sv2PoolEndpoint() {
