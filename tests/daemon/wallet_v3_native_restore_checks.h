@@ -757,8 +757,7 @@ TEST(WalletV3NativeRestore, UnfinishedCopyIsTakenAway) {
     // New wallets get a schema in which the sixth change address fails.
     const auto folder=f.f.path/"wallet-runtime";
     ASSERT_TRUE(std::filesystem::exists(folder/"wallets"/"wallet_canonical-recovery.db"));
-    const auto schema=std::filesystem::path(__FILE__).parent_path().parent_path().parent_path()/
-        "resources"/"schema"/"wallet_schema.sql";
+    const auto schema=std::filesystem::path(DINERO_WALLET_RAW_FIXTURES)/"wallet_schema.sql";
     std::filesystem::create_directories(folder/"schema");
     std::filesystem::copy_file(schema,folder/"schema"/"wallet_schema.sql");
     std::ofstream(folder/"schema"/"wallet_schema.sql",std::ios::app)
