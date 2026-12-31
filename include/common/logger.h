@@ -74,6 +74,17 @@ private:
     void reopenLocked_();   // file_mutex_ held: close + reopen log_path_ (append)
 };
 
+// While one exists, the debug and info lines of this thread are left out;
+// warnings and errors are not. For loading a long chain, which would write one
+// line for each of its blocks at every start.
+class QuietInfo {
+public:
+    QuietInfo();
+    ~QuietInfo();
+    QuietInfo(const QuietInfo&) = delete;
+    QuietInfo& operator=(const QuietInfo&) = delete;
+};
+
 // Global logger instance
 extern Logger g_logger;
 

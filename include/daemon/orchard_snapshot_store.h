@@ -161,7 +161,8 @@ private:
         consensus::OrchardSnapshotProfile,const std::vector<uint8_t>& accumulator);
     static consensus::OrchardSnapshotSection Capture(const ChainDB&,
         consensus::OrchardSnapshotProfile,const std::vector<uint8_t>&,
-        std::shared_ptr<const consensus::OrchardSnapshotCatalog>,bool project=false);
+        std::shared_ptr<const consensus::OrchardSnapshotCatalog>,bool project=false,
+        consensus::OrchardSnapshotStop stop = {});
     // Detached, read-only reconstruction of the FIRST Orchard block, even
     // after the selected tip has advanced. Requires retained bodies/catalog
     // nodes and the locally selected buried activation header. Never rolls
@@ -204,16 +205,23 @@ private:
     static Publication Install(AnnotatedRecursiveMutex&,ChainDB&,const ChainWriteToken&,
         BlockStorage&,const consensus::HeaderChainSelector&,const consensus::OrchardSnapshotFile&,
         consensus::OrchardSnapshotStop stop = {});
-    static consensus::OrchardSnapshotSection ReadBaseline(const ChainDB&,consensus::OrchardSnapshotStop stop = {});
+    // Hears how many bytes of the retained proof were read, of how many.
+    using ReadProgress = std::function<void(uint64_t done,uint64_t total)>;
+    static consensus::OrchardSnapshotSection ReadBaseline(const ChainDB&,consensus::OrchardSnapshotStop stop = {},
+        const ReadProgress& progress = {});
     static std::unique_ptr<OrchardBranchReplay> ReplayFromBaseline(const ChainDB&,
         const consensus::HeaderChainSelector&,uint32_t,const uint256&,const arith_uint256&);
     static bool RecoverBaseMarkers(AnnotatedRecursiveMutex&,ChainDB&,const ChainWriteToken&,
         const consensus::HeaderChainSelector&);
     // Re-authenticates retained base and selected state. Does not assert any
     // pre-base transaction history was executed. The suffix audit is separate.
+    // It only reads, so `stop` may end it anywhere: it throws, publishes nothing
+    // and the next start does all of it again.
     static Publication Restore(AnnotatedRecursiveMutex&,const ChainDB&,
-        const consensus::HeaderChainSelector&);
+        const consensus::HeaderChainSelector&,consensus::OrchardSnapshotStop stop = {},
+        const ReadProgress& progress = {});
     static Publication Restore(AnnotatedRecursiveMutex&,const ChainDB&,
-        const consensus::HeaderChainSelector&,const StartupReads&);
+        const consensus::HeaderChainSelector&,const StartupReads&,consensus::OrchardSnapshotStop stop = {},
+        const ReadProgress& progress = {});
 };
 } // namespace dinero

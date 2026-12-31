@@ -1,5 +1,6 @@
 #pragma once
 #include "daemon/iservice.h"
+#include "common/stoppable_wait.h"
 // Phase C: Legacy Mining class removed
 #include "mining/mining_manager_v2.h"  // Phase C: New MiningManager
 #include "primitives/block.h"  // Phase 2: For Block return type
@@ -139,6 +140,7 @@ private:
     // Week 5: Telemetry update thread
     std::unique_ptr<std::thread> telemetry_thread_;
     std::atomic<bool> telemetry_running_{false};
+    StoppableWait telemetry_pause_;
     std::chrono::steady_clock::time_point start_time_;
 
     // Week 5: Update MetricsRegistry with current mining stats

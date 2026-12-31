@@ -1,5 +1,6 @@
 #pragma once
 #include "p2p/start_once_due.h"
+#include "common/stoppable_wait.h"
 #include "daemon/iservice.h"
 #include "p2p/self_reachability.h"
 #include "daemon/p2p_manager.h"
@@ -487,6 +488,7 @@ private:
 
     // Periodic sync loop for headers-first + block scheduler in P2PService mode.
     std::atomic<bool> scheduler_tick_running_{false};
+    StoppableWait scheduler_tick_pause_;
     std::thread scheduler_tick_thread_;
     std::chrono::milliseconds scheduler_tick_interval_{std::chrono::seconds(5)};
     std::chrono::steady_clock::time_point last_reconnect_probe_{};

@@ -180,6 +180,7 @@ bool MiningService::Start() {
     // Week 5: Start telemetry update thread
     start_time_ = std::chrono::steady_clock::now();
     telemetry_running_ = true;
+    telemetry_pause_.Start();
     telemetry_thread_ = std::make_unique<std::thread>(&MiningService::TelemetryUpdateLoop, this);
     logger_interface_->info("[MiningService] Telemetry update thread started");
 
@@ -203,6 +204,7 @@ void MiningService::Stop() {
 
     // Week 5: Stop telemetry update thread
     telemetry_running_ = false;
+    telemetry_pause_.Stop();
     if (telemetry_thread_ && telemetry_thread_->joinable()) {
         telemetry_thread_->join();
         logger_interface_->info("[MiningService] Telemetry update thread stopped");
@@ -334,7 +336,7 @@ void MiningService::UpdateTelemetry() {
 // Week 5: Background thread that periodically updates metrics
 void MiningService::TelemetryUpdateLoop() {
     while (telemetry_running_) {
-        std::this_thread::sleep_for(std::chrono::seconds(5));  // Update every 5 seconds
+        telemetry_pause_.For(std::chrono::seconds(5));  // Update every 5 seconds
 
         if (telemetry_running_ && mining_manager_v2_) {
             UpdateTelemetry();

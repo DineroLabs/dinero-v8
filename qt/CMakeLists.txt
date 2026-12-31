@@ -584,12 +584,14 @@ set(GUI_SOURCES
   src/privatecovenantwidget.h
   src/main.cpp
   src/daemonoutput.cpp
+  src/daemonlifetime.cpp
   src/walletrecoverypolicy.cpp
   src/walletrecoverypending.cpp
   src/walletstartup.cpp
   src/walletstartup.h
   src/walletrecoverypending.h
   src/daemonoutput.h
+  src/daemonlifetime.h
   src/rpcclient.cpp
   src/rpcclient.h
   src/changeaddressmanager.cpp
@@ -1985,6 +1987,14 @@ if(BUILD_TESTING)
   target_compile_definitions(test_daemon_output PRIVATE QT_NO_KEYWORDS)
   add_test(NAME DaemonOutputBeforeEventLoop COMMAND test_daemon_output)
   set_tests_properties(DaemonOutputBeforeEventLoop PROPERTIES TIMEOUT 30)
+
+  add_executable(test_daemon_lifetime tests/test_daemon_lifetime.cpp
+    src/daemonlifetime.cpp src/daemonoutput.cpp)
+  target_include_directories(test_daemon_lifetime PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  target_link_libraries(test_daemon_lifetime PRIVATE Qt6::Core)
+  target_compile_definitions(test_daemon_lifetime PRIVATE QT_NO_KEYWORDS)
+  add_test(NAME DaemonLifetime COMMAND test_daemon_lifetime)
+  set_tests_properties(DaemonLifetime PROPERTIES TIMEOUT 60)
 
   add_executable(test_pool_cockpit ${_wallet_test_sources} tests/test_pool_cockpit.cpp)
   target_link_libraries(test_pool_cockpit PRIVATE

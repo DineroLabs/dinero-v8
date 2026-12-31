@@ -23,6 +23,7 @@
 #include "miningcinema.h"
 #include "miningdropdown.h"
 #include "poolmining.h"
+#include "daemonlifetime.h"
 #include "daemonoutput.h"
 #if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI
 #include "orchardwidget.h"
@@ -2166,17 +2167,22 @@ MainWindow::MainWindow(dinero::qt::DaemonBootstrapOwner daemonBootstrapOwner,
     QObject::connect(hideBtn, &QPushButton::clicked, box, &QDialog::close);
 
     auto elapsed = std::make_shared<int>(0);
-    auto render = [titleLabel, infoLabel](int secs) {
+    const QString startDatadir = rpc_ && !rpc_->datadir().trimmed().isEmpty()
+                                     ? rpc_->datadir() : defaultDineroDataDir();
+    auto render = [titleLabel, infoLabel, startDatadir](int secs) {
       titleLabel->setText(QString("Starting the Dinero node — %1:%2 elapsed")
                               .arg(secs / 60)
                               .arg(secs % 60, 2, 10, QChar('0')));
-      infoLabel->setText(
+      // What the node says it is doing. Each start begins with an empty log.
+      const auto startup = dinero::qt::readDaemonStartup(startDatadir);
+      const QString step = dinero::qt::daemonStartupText(startup.value_or(dinero::qt::DaemonStartup{}));
+      infoLabel->setText(step + QStringLiteral("\n\n") + QString(
           secs < 180
-            ? "Opening your local chain data. Please keep the app open; the wallet "
-              "connects automatically when the node is ready."
-            : "Still waiting for the local node. A large database may take "
-              "several minutes to check, including after a restart. Keep the "
-              "app open; the wallet connects when the node is ready.");
+            ? "Please keep the app open; the wallet connects automatically "
+              "when the node is ready."
+            : "A large database may take several minutes to check, including "
+              "after a restart. Keep the app open; the wallet connects when "
+              "the node is ready."));
     };
     render(*elapsed);
 
@@ -2405,23 +2411,7 @@ MainWindow::~MainWindow() {
   if (daemonProcess_) {
     qDebug() << "Shutting down daemon...";
 
-    // Try graceful shutdown via RPC stop command first
-    rpc_->call("daemon.stop", QJsonArray());
-
-    // Give it 5 seconds to shutdown gracefully
-    if (daemonProcess_->state() == QProcess::Running) {
-      if (!daemonProcess_->waitForFinished(5000)) {
-        qWarning() << "Daemon didn't shutdown gracefully, sending SIGTERM...";
-        daemonProcess_->terminate();
-
-        // Wait 3 more seconds
-        if (!daemonProcess_->waitForFinished(3000)) {
-          qWarning() << "Daemon didn't respond to SIGTERM, force killing...";
-          daemonProcess_->kill();
-          daemonProcess_->waitForFinished(1000);
-        }
-      }
-    }
+    dinero::qt::stopDaemonOrKill(daemonProcess_);
 
     delete daemonProcess_;
     daemonProcess_ = nullptr;
@@ -10285,7 +10275,7 @@ void MainWindow::onRpcError(const QString& method, int code, const QString& mess
         daemonProcess_->setProgram(daemonPath);
         daemonProcess_->setArguments(QStringList()
           << QString("--datadir=%1").arg(datadir)
-          << QString("--embedded-parent-pid=%1").arg(QCoreApplication::applicationPid())
+          << dinero::qt::daemonLifetimeArgs()
           << QStringLiteral("--lightning.oracles.enable=0"));
 
         qDebug() << "🚀 Starting embedded daemon:" << daemonPath
@@ -16043,9 +16033,9 @@ bool MainWindow::startDaemonWithOptions(bool showFeedback, bool openLogWindow) {
 
   QStringList args = {
     QString("--datadir=%1").arg(datadir),
-    QString("--embedded-parent-pid=%1").arg(QCoreApplication::applicationPid()),
     QStringLiteral("--lightning.oracles.enable=0")
   };
+  args << dinero::qt::daemonLifetimeArgs();
   args << "--listen" << "--p2pport" << QString::number(kDineroMainnetP2PPort)
        << "--rpc" << "--rpcport" << "20998";
   if (allowPortMapping) {
@@ -16226,13 +16216,7 @@ void MainWindow::onStopDaemon() {
   connectionMgr_->disconnectFromDaemon();
 
   // Stop GUI-managed wrapper process (if any)
-  if (daemonProcess_ && daemonProcess_->state() == QProcess::Running) {
-    daemonProcess_->terminate();
-    if (!daemonProcess_->waitForFinished(10000)) {
-      daemonProcess_->kill();
-      daemonProcess_->waitForFinished(2000);
-    }
-  }
+  dinero::qt::stopDaemonOrKill(daemonProcess_);
 
   // Update GUI state
   btnStartDaemon_->setVisible(true);

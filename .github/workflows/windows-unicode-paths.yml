@@ -106,6 +106,18 @@ jobs:
           if (-not (Select-String -Path unicode.log -SimpleMatch 'ALL 6 UNICODE DATA FOLDERS PASSED' -Quiet)) { throw 'the summary line is missing' }
           if (@(Select-String -Path unicode.log -SimpleMatch 'PASS unicode data folder').Count -ne 6) { throw 'not every data folder case passed' }
 
+      # The desktop app cannot send a signal to the node on Windows. It closes
+      # the pipe to it instead, which has to work at every step of the start.
+      - name: Ask the node to stop at every step of its start
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: |
+          $daemon = @(Get-ChildItem -Path 'build-msvc-unicode' -Recurse -Filter 'dinerod.exe')
+          if ($daemon.Count -ne 1) { throw "expected one dinerod.exe, found $($daemon.Count)" }
+          python -B tests/integration/test_start_stop.py $daemon[0].FullName 2>&1 | Tee-Object startstop.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Select-String -Path startstop.log -SimpleMatch 'ALL START AND STOP CHECKS PASSED' -Quiet)) { throw 'the summary line is missing' }
+
       - name: Both programs carry the UTF-8 code page setting
         if: ${{ !cancelled() }}
         shell: powershell

@@ -19049,6 +19049,12 @@ if(UNIX AND TARGET dinerod)
     ${CMAKE_SOURCE_DIR}/tests/integration/test_address_history_legacy.py $<TARGET_FILE:dinerod>)
   set_tests_properties(AddressHistoryCoverage PROPERTIES
     TIMEOUT 300 RUN_SERIAL TRUE LABELS "rpc;wallet;regression;mandatory")
+  # Asked to stop at every step of the start: the node ends by itself and the
+  # next start finds its chain and wallet again.
+  add_test(NAME NodeStartStop COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_start_stop.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(NodeStartStop PROPERTIES
+    TIMEOUT 900 RUN_SERIAL TRUE LABELS "daemon;storage;regression;mandatory")
   add_test(NAME WalletSyncRpcConcurrency COMMAND python3
     ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_sync_rpc_concurrency.py $<TARGET_FILE:dinerod>)
   set_tests_properties(WalletSyncRpcConcurrency PROPERTIES
