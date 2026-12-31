@@ -235,6 +235,29 @@ bool InstallTowerUrl(swap::SwapManager& manager, const ConfigService& config) {
     }
     swap::BtcHttpOptions options;
     options.max_body_bytes = 4096;  // the tower's answers are a line of JSON
+    // An independent service is opt-in. A Dinero peer is never a trusted watchtower
+    // just because it advertised an address or offered a block.
+    const auto backup = config.GetString("swap.backup_tower_url", "");
+    const auto pin = config.GetString("swap.backup_tower_pin", "");
+    if (!backup.empty() || !pin.empty()) {
+        if (backup.rfind("https://", 0) != 0 || !swap::TowerUrlProblem(backup).empty() ||
+            pin.rfind("sha256//", 0) != 0 || pin.size() != 52 || pin.back() != '=' ||
+            pin.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", 8) != 51) {
+            return SwapService::Refuse("set an independent HTTPS swap.backup_tower_url and its sha256// SPKI pin");
+        }
+        options.connect_timeout_seconds = 4;
+        options.total_timeout_seconds = 8;
+        const auto primary = swap::MakeBtcHttp(options);
+        options.pinned_public_key = pin;
+        try {
+            auto pair = swap::MakeHttpTowerPair(url, primary, backup, swap::MakeBtcHttp(options));
+            manager.SetTowerSink(std::move(pair.store));
+            manager.SetTowerAck(std::move(pair.armed));
+        } catch (const std::invalid_argument& error) {
+            return SwapService::Refuse(error.what());
+        }
+        return true;
+    }
     const swap::BtcHttp http = swap::MakeBtcHttp(options);
     manager.SetTowerSink(swap::MakeHttpTowerSink(url, http));
     manager.SetTowerAck(swap::MakeHttpTowerAck(url, http));

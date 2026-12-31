@@ -152,3 +152,42 @@ TEST(SwapTowerHttp, OnlyAnHttpsAddressOrThisMachine) {
     EXPECT_NE(TowerUrlProblem("https://tower.example/?x=1"), "");
     EXPECT_NE(TowerUrlProblem("https://tower.example/a b"), "");
 }
+
+TEST(SwapTowerHttp, TheTwoTowersReceiveIdenticalPackagesAndEitherCanSurvive) {
+    Tower a("swap_tower_http_a"), b("swap_tower_http_b");
+    const auto package = GoldenPackage();
+    const auto hash = TowerPackageHash(package);
+    auto both = MakeHttpTowerPair("https://a.example", a.Http(), "https://192.0.2.1", b.Http());
+    both.store(package);
+    EXPECT_EQ(a.posts, 1);
+    EXPECT_EQ(b.posts, 1);
+    EXPECT_FALSE(both.armed("id", hash));
+    MarkTowerArmed(b.dir, hash, hash, kNow);
+    EXPECT_TRUE(both.armed("id", hash));
+    EXPECT_FALSE(both.armed("id", std::string(64, '0')));
+    BtcHttp down;
+    down.get = [](const std::string&) { return BtcHttpResponse{}; };
+    down.post = [](const std::string&, const std::string&) { return BtcHttpResponse{}; };
+    auto only_b = MakeHttpTowerPair("https://a.example", down, "https://192.0.2.1", b.Http());
+    EXPECT_NO_THROW(only_b.store(package));
+    EXPECT_TRUE(only_b.armed("id", hash));
+    b.now += 121;
+    EXPECT_FALSE(only_b.armed("id", hash));
+    MarkTowerArmed(a.dir, hash, hash, kNow);
+    EXPECT_TRUE(both.armed("id", hash));
+    auto only_a = MakeHttpTowerPair("https://a.example", a.Http(), "https://192.0.2.1", down);
+    EXPECT_NO_THROW(only_a.store(package));
+    EXPECT_TRUE(only_a.armed("id", hash));
+    auto neither = MakeHttpTowerPair("https://a.example", down, "https://192.0.2.1", down);
+    EXPECT_THROW(neither.store(package), std::runtime_error);
+    EXPECT_FALSE(neither.armed("id", hash));
+}
+
+TEST(SwapTowerHttp, MissingOrStaleRemoteAgeNeverAuthorizesFunding) {
+    for (const auto& body : {R"({"armed":true})", R"({"armed":true,"age":-1})",
+                             R"({"armed":true,"age":121})", R"({"armed":true,"age":"1"})"}) {
+        BtcHttp h;
+        h.get = [body](const std::string&) { return BtcHttpResponse{200, body}; };
+        EXPECT_FALSE(MakeHttpTowerAck("https://a.example", h)("id", TowerPackageHash(GoldenPackage())));
+    }
+}

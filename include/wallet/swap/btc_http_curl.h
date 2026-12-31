@@ -26,6 +26,8 @@ struct BtcHttpOptions {
     // Certificate authorities to trust, as a PEM file. Empty: the system's
     // (macOS, Linux). Windows builds ship a bundle and name it here.
     std::string ca_bundle_path;
+    // Optional SPKI binding in addition to the normal CA and hostname checks.
+    std::string pinned_public_key;
 };
 
 // A reply larger than the limit comes back with max_body_bytes + 1 bytes, which

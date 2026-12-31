@@ -133,8 +133,33 @@ std::function<bool(const std::string&, const std::string&)> MakeHttpTowerAck(std
         const BtcHttpResponse r = http.get(url + "/v1/armed/" + package_hash);
         if (r.status != 200) return false;
         const auto v = ParseObject(r.body);
-        return v && (*v)["armed"].isBool() && (*v)["armed"].asBool();
+        return v && (*v)["armed"].isBool() && (*v)["armed"].asBool() &&
+               (*v)["age"].isUInt() && (*v)["age"].asUInt() <= 120;
     };
+}
+
+TowerPair MakeHttpTowerPair(std::string first, BtcHttp primary, std::string second, BtcHttp backup) {
+    if (!TowerUrlProblem(first).empty() || !TowerUrlProblem(second).empty() ||
+        WithoutTrailingSlash(first) == WithoutTrailingSlash(second)) {
+        throw std::invalid_argument("two distinct watchtowers are required");
+    }
+    auto put_a = MakeHttpTowerSink(first, primary);
+    auto put_b = MakeHttpTowerSink(second, backup);
+    auto ack_a = MakeHttpTowerAck(first, primary);
+    auto ack_b = MakeHttpTowerAck(second, backup);
+    TowerPair pair;
+    pair.store = [put_a, put_b](const std::string& package) {
+        bool stored = false;
+        // The numeric backup goes first, even if the primary resolver is stuck.
+        try { put_b(package); stored = true; } catch (const std::exception&) {}
+        try { put_a(package); stored = true; } catch (const std::exception&) {}
+        if (!stored) throw std::runtime_error("neither watchtower confirmed this package");
+    };
+    pair.armed = [ack_a, ack_b](const std::string& id, const std::string& hash) {
+        try { if (ack_b(id, hash)) return true; } catch (const std::exception&) {}
+        try { return ack_a(id, hash); } catch (const std::exception&) { return false; }
+    };
+    return pair;
 }
 
 }  // namespace dinero::swap

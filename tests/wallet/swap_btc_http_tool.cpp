@@ -35,6 +35,7 @@ int main(int argc, char** argv) {
             options.total_timeout_seconds = std::stol(argv[4]);
             options.connect_timeout_seconds = options.total_timeout_seconds;
             if (argc >= 6) options.ca_bundle_path = argv[5];
+            if (argc >= 7) options.pinned_public_key = argv[6];
             const auto r = MakeBtcHttp(options).get(argv[2]);
             std::cout << "status " << r.status << " bytes " << r.body.size() << "\n";
             return 0;

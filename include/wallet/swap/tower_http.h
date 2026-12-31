@@ -54,4 +54,13 @@ std::function<void(const std::string& package_text)> MakeHttpTowerSink(std::stri
 std::function<bool(const std::string& swap_id, const std::string& package_hash)> MakeHttpTowerAck(std::string url,
                                                                                                 BtcHttp http);
 
+// Opt-in second watchtower. A storage receipt is never a funding acknowledgement.
+// Both POSTs are attempted. One fresh acknowledgement of the exact package is
+// sufficient if a service is unreachable. No change to single-tower callers.
+struct TowerPair {
+    std::function<void(const std::string&)> store;
+    std::function<bool(const std::string&, const std::string&)> armed;
+};
+TowerPair MakeHttpTowerPair(std::string first, BtcHttp primary, std::string second, BtcHttp backup);
+
 }  // namespace dinero::swap
