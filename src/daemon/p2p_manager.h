@@ -209,8 +209,14 @@ struct PeerInfo : PeerSharedState {
     // Ring 3 Phase 4c: Thread-Safe Lifetime Tracking
     // ========================================================================
     std::atomic<PeerLifetimeState> lifetime_state{PeerLifetimeState::ALLOCATED};
-    // True from the start of this peer's handler thread to its very end.
-    std::atomic<bool> handler_running{false};
+    // Threads that may still clean up by this peer's address: its own, and
+    // those sending to it or disconnecting it (P2PManager::use_address). A new
+    // connection to the address has to wait until there are none.
+    std::atomic<int> address_users{0};
+    // Owns socket_fd: the last copy to go closes it. Every thread that uses the
+    // socket holds one, so its number cannot pass to another connection before
+    // that. Set with socket_fd and guarded by peers_mutex_ like it.
+    std::shared_ptr<const int> socket;
 
     // Per-peer send mutex: serializes send() calls on this peer's socket
     // to prevent TCP stream interleaving from concurrent threads.
@@ -233,6 +239,7 @@ struct PeerInfo : PeerSharedState {
         : PeerSharedState(std::move(static_cast<PeerSharedState&>(other))),
           consecutive_send_failures(other.consecutive_send_failures.load()),
           lifetime_state(other.lifetime_state.load()),
+          socket(std::move(other.socket)),
           relay_quic_session(std::move(other.relay_quic_session)),
           relay_quic_options(std::move(other.relay_quic_options)),
           compact_timing_capable(other.compact_timing_capable.load()),
@@ -1203,6 +1210,7 @@ private:
     // Outbox for async sending
     struct OutMsg {
         std::string peer_id;
+        std::weak_ptr<PeerInfo> peer;  // the connection it was queued for
         std::shared_ptr<std::vector<uint8_t>> data;
         size_t offset{0};
         int tries{0};
@@ -1773,6 +1781,10 @@ private:
     void handle_incoming_connection(int client_socket, const std::string& client_address);
     bool perform_handshake(PeerInfo* peer);
     void cleanup_peer(const std::string& peer_address);
+    // The peer, counted in its address_users for as long as this is kept.
+    static std::shared_ptr<PeerInfo> use_address(const std::shared_ptr<PeerInfo>& peer);
+    // An ended connection stays listed until stop(), its address is free then.
+    bool address_in_use_locked(const std::string& peer_address) const;
     bool remember_peer_address(const std::string& address,
                                uint16_t port,
                                const std::string& source_peer,
@@ -1785,7 +1797,7 @@ private:
     
     // Message processing
     bool send_message(int socket_fd, const P2PMessage& message);
-    std::unique_ptr<P2PMessage> receive_message(int socket_fd);
+    std::unique_ptr<P2PMessage> receive_message(int socket_fd, const PeerInfo& peer);
     bool send_peer_message(PeerInfo* peer, const P2PMessage& message);
     std::unique_ptr<P2PMessage> receive_peer_message(
         PeerInfo* peer,
@@ -1824,6 +1836,9 @@ private:
                                     const std::string& target_host,
                                     uint16_t target_port);
     void close_socket(int socket_fd);
+    std::shared_ptr<const int> own_socket(int socket_fd);
+    // -1 once the connection is closed. Keep the second part while using it.
+    std::pair<int, std::shared_ptr<const int>> peer_socket(const PeerInfo& peer) const;
     void set_socket_nonblocking(int socket_fd);
     void set_socket_send_timeout(int socket_fd, int seconds);
     void set_socket_keepalive(int socket_fd);
