@@ -6,6 +6,18 @@ A fresh node still needs a first contact, such as a saved peer, a manually suppl
 
 ## Choose services in the desktop wallet
 
+### Automatic protection for DIN/BTC swaps
+
+On a new desktop wallet, choose **Turn on swaps** from the Swap tab. Review the disclosure and restart Dinero. With no previous selection, the wallet offers N5 and DineroTX together. Enabling swaps saves their two public node IDs and HTTPS certificate key fingerprints. Each time the wallet contacts a tower it resolves the current address from signed peer listings. Neither tower needs a fixed IP or DNS entry in the wallet.
+
+If swaps are already enabled with the original DineroTX service, finish open swaps, click **Use both watchtowers** on the Swap tab, confirm and restart Dinero. Existing custom choices stay in effect. To change them, use **Network → P2P pools and watchtowers → Use N5 and DineroTX**, review the keys and save. These settings apply to the wallet's managed daemon. Configure a separately managed daemon with the option below.
+
+When buying DIN with BTC, both services receive the swap terms, addresses and pre-signed transactions. The wallet tries both. A fresh armed response for the exact package from either service allows funding once the other swap checks pass. If neither can confirm, the wallet holds the prepared BTC transaction. A signed listing, a stored copy and a health check each provide less assurance than an armed response.
+
+**1 of 2 copies** means the wallet has a storage receipt from only one tower. Keep the wallet open and unlocked. It retries delivery to the missing recipient while the locks still need protection, including after a restart. It checks the original recipient's ID and key and the exact package hash before retrying. While just one tower holds the package, the other cannot act on it if the wallet and the first tower both go offline. Two copies also cannot guarantee that both towers stay online. Continue monitoring the swap until it finishes.
+
+### Custom pools and watchtowers
+
 1. Run a discovery-capable daemon. For swaps the daemon needs a build with `DINERO_SWAP_LIGHT_BTC=ON`. For mining, use the matching discovery-capable CPU or GPU SV2 miner.
 2. Open **Network → P2P pools and watchtowers** and click **Refresh**. Allow time for a peer to send its listings.
 3. Select a primary pool, an optional backup, and up to two swap watchtowers. Check each complete 40-character node ID and 64-character service key with its operator through an independently trusted channel. Anyone can create an identity and sign a listing.
@@ -13,7 +25,7 @@ A fresh node still needs a first contact, such as a saved peer, a manually suppl
 5. For mining, select **Discovered · SV2** and start mining when ready. The miners resolve a numeric address each time they connect. An established authenticated session can continue while announcements are unavailable. The backup has its own payout history and share window.
 6. For swaps, finish active swaps before changing towers. Restart the wallet and its managed daemon for the new choices to take effect. Enabling swaps is a separate action. Both selected towers can learn the swap terms, addresses and pre-signed transactions. Keep the wallet running during a swap.
 
-A different service key or node identity needs new approval. Address changes with the same approved keys can be followed automatically. During discovery outages the miner waits for an approved listing and swap funding waits for a current armed response for the exact package. Clearing the tower choices explicitly restores the previous default tower on restart. Selecting a manual or preset mining mode uses its existing connection settings.
+A different service key or node identity needs new approval. Address changes with the same approved keys can be followed automatically. During discovery outages the miner waits for an approved listing and swap funding waits for a current armed response for the exact package. Choosing **DineroTX only (legacy HTTPS)** and clearing the second tower restores the previous service on restart. Selecting a manual or preset mining mode uses its existing connection settings.
 
 ## Publish from a full node
 
@@ -64,6 +76,17 @@ swap.tower_url=p2p:<node-id>:<spki-hex>,<second-node-id>:<second-spki-hex>
 ```
 
 The wallet attempts delivery to every currently resolved approved tower. A storage receipt alone cannot authorize funding. One fresh armed response for that package is sufficient. Two distinct operators and service keys are required for two selections. A service operator can lie, so check operator independence separately.
+
+## Verify wallet failover on regtest
+
+With Bitcoin Core tools on the path and wallet tests enabled, build the test programs and run the following from the source root. Replace `build` with the build directory.
+
+```sh
+cmake --build build --target swap_e2e_fixture_daemon swap_e2e_tool dinero-swap-tower dinero-swap-tower-intake test_swap_runner test_swap_tower_http
+ctest --test-dir build --output-on-failure -R '^(SwapRunner|SwapTowerHttp|SwapTowerFailover_first|SwapTowerFailover_second)$'
+```
+
+The two failover cases run two watchers and two local HTTP intakes. They use independent signed test listings and route the approved services to loopback. Both watchers must acknowledge identical packages on disk. The test stops one watcher and its intake before allowing the wallet to read any acknowledgments. The remaining tower must confirm the package and settle the swap after the buyer goes offline. Each run starts fresh regtest chains and checks payout balances. The runner tests also cover an outage before delivery, stale confirmations and recovery across a wallet restart.
 
 ## Protocol and limitations
 

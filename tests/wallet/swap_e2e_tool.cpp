@@ -20,6 +20,7 @@
 #include "wallet/swap/runner.h"
 #include "wallet/swap/swap_crypto.h"
 #include "wallet/swap/tower.h"
+#include "swap_failover_fixture.h"
 
 #include "bech32/bech32.hpp"
 #include "crypto/evp_secp256k1.h"
@@ -151,14 +152,16 @@ struct Party {
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc != 9 && argc != 10) {
+    if (argc != 9 && argc != 10 && argc != 12) {
         std::cerr << "usage: see file header\n";
         return 2;
     }
     const std::string scenario = argv[1], dir = argv[2];
     const bool happy = scenario == "happy";
     const bool stale = scenario == "stale-clocks";
-    const bool tower_claim = scenario == "tower-claim", tower_refund = scenario == "tower-refund";
+    const bool failover = scenario == "tower-first-down" || scenario == "tower-second-down";
+    if (failover != (argc == 12)) return 2;
+    const bool tower_claim = scenario == "tower-claim" || failover, tower_refund = scenario == "tower-refund";
     const bool tower_silent = scenario == "tower-silent";
     const bool use_tower = tower_claim || tower_refund || tower_silent;
     const bool race_late_reveal = scenario == "race-late-reveal";
@@ -171,7 +174,7 @@ int main(int argc, char** argv) {
                        race_reorg || din_race || sign_first || din_cpfp;
     if (!known) return 2;
     // tower-silent: an inbox no tower watches (nobody acknowledges the package).
-    const std::string inbox = argc == 10 ? std::string(argv[9]) + (scenario == "tower-silent" ? "-silent" : "") : "";
+    const std::string inbox = argc >= 10 ? std::string(argv[9]) + (scenario == "tower-silent" ? "-silent" : "") : "";
     if (tower_silent) std::filesystem::create_directories(inbox);
     if (use_tower && inbox.empty()) return 2;
     // Separate payout keys per scenario, so a balance can only come from this run.
@@ -289,6 +292,8 @@ int main(int argc, char** argv) {
         alice.store.Save(make_session(Role::DinSeller));
         bob.store.Save(make_session(Role::BtcSeller));
 
+        DiscoveredTowers towers;
+        if (failover) towers = dinero::swap::test::LocalTowers(dir, std::stoi(argv[10]), std::stoi(argv[11]));
         // (Re)build a party from its store file only, as after a crash.
         auto boot = [&](Party& p) {
             p.runner.reset();
@@ -310,7 +315,10 @@ int main(int argc, char** argv) {
                     throw std::runtime_error("Real retained funding owner refused request");
                 return {detail::FromHex((*result)["hex"].asString()),(*result)["txid"].asString()};
             });
-            if (use_tower && s.record.role == Role::BtcSeller) {
+            if (failover && s.record.role == Role::BtcSeller) {
+                p.io->SetTowerDelivery(towers.deliver);
+                p.io->SetTowerAck(towers.armed);
+            } else if (use_tower && s.record.role == Role::BtcSeller) {
                 p.io->SetTowerSink([&](const std::string& package) {
                     std::cout << "        package -> " << WriteTowerInbox(inbox, package) << "\n";
                 });
@@ -534,11 +542,19 @@ int main(int argc, char** argv) {
                 mine();
             }
             Check(bob.runner->session().tower_armed, "bob armed the watchtower");
+            const auto package_hash = bob.runner->session().tower_package_hash;
+            if (failover) {
+                Check(bob.runner->session().pending_tower.empty() && IsTowerPackageHash(package_hash),
+                      "both approved towers stored the same package");
+                Check(std::filesystem::exists(dir + "/tower-stopped") && bob.State() == SwapState::BtcLocked,
+                      "BTC locked with only the surviving tower reachable");
+            }
             std::cout << "  bob goes offline\n";
             bob.runner.reset();
             bob.io.reset();
             const auto id = OfferId(o);
-            const std::string pkg = inbox + "/" + Hex(std::vector<uint8_t>(id.begin(), id.begin() + 8)) + ".pkg";
+            const std::string pkg = inbox + "/" +
+                (failover ? package_hash : Hex(std::vector<uint8_t>(id.begin(), id.begin() + 8))) + ".pkg";
             auto read_package = [&]() -> std::optional<TowerPackage> {
                 for (const std::string& path : {pkg, pkg + ".done"}) {
                     std::ifstream in(path);
@@ -552,7 +568,7 @@ int main(int argc, char** argv) {
             const auto package = read_package();
             Check(package.has_value(), "the tower's inbox holds a valid package");
             auto tower_done = [&] { return std::ifstream(pkg + ".done").good(); };
-            if (tower_claim && package && package->btc_refunds.size() > 1) {
+            if (tower_claim && !failover && package && package->btc_refunds.size() > 1) {
                 // Re-arming rewrites the package: the running tower must load the
                 // new one and acknowledge its hash (Bob funds only on that ack).
                 TowerPackage changed = *package;

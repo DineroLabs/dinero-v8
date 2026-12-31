@@ -1,6 +1,7 @@
 // Copyright (c) 2026 The Dinero Developers. Distributed under the MIT license.
 #include "wallet/swap/discovered_towers.h"
 #include "p2p/service_directory.h"
+#include "wallet/swap/tower.h"
 
 #include <openssl/evp.h>
 #include <stdexcept>
@@ -18,10 +19,10 @@ std::string CurlPin(const p2p::ServiceApproval &approval) {
 }
 } // namespace
 
-TowerPair MakeDiscoveredTowers(std::shared_ptr<const p2p::ServiceDirectory> directory,
-                               const std::string &approvals,
-                               std::function<BtcHttp(const std::string &)> pinned_http,
-                               std::function<uint32_t()> clock) {
+DiscoveredTowers MakeDiscoveredTowers(std::shared_ptr<const p2p::ServiceDirectory> directory,
+                                      const std::string &approvals,
+                                      std::function<BtcHttp(const std::string &)> pinned_http,
+                                      std::function<uint32_t()> clock) {
     if (!directory || !pinned_http || !clock)
         throw std::invalid_argument("tower discovery is unavailable");
     const auto comma = approvals.find(',');
@@ -37,7 +38,10 @@ TowerPair MakeDiscoveredTowers(std::shared_ptr<const p2p::ServiceDirectory> dire
     // Resolve again for each request, even if the last POST succeeded.
     // A local receipt never substitutes for a current armed response.
     std::vector<std::function<std::optional<TowerPair>()>> routes;
+    std::vector<std::string> targets;
     for (const auto &id : approved) {
+        // Bind retry to the original node AND service key. Allow address changes.
+        targets.push_back(TowerPackageHash("dinero-watchtower-v1:" + id.node + ":" + id.key));
         const auto http = pinned_http(CurlPin(id));
         routes.push_back([directory, id, clock, http]() -> std::optional<TowerPair> {
             auto route = directory->Resolve(p2p::ServiceKind::Tower, id, clock());
@@ -46,19 +50,23 @@ TowerPair MakeDiscoveredTowers(std::shared_ptr<const p2p::ServiceDirectory> dire
             return TowerPair{MakeHttpTowerSink(url, http), MakeHttpTowerAck(url, http)};
         });
     }
-    TowerPair out;
-    out.store = [routes](const std::string &text) {
+    DiscoveredTowers out;
+    out.deliver = [routes, targets](const std::string &text, const std::string &retry) {
         bool stored = false;
-        for (const auto &lookup : routes) {
+        std::string missing;
+        for (size_t i = 0; i < routes.size(); ++i) {
+            if (!retry.empty() && retry != targets[i]) continue;
             try {
-                if (auto route = lookup()) {
+                if (auto route = routes[i]()) {
                     route->store(text);
                     stored = true;
+                    continue;
                 }
-            } catch (const std::exception &) { /* try the other approved service */
-            }
+            } catch (const std::exception &) { /* try the other approved service */ }
+            missing = targets[i];
         }
         if (!stored) throw std::runtime_error("no approved watchtower confirmed this package");
+        return missing;
     };
     out.armed = [routes](const std::string &id, const std::string &hash) {
         for (const auto &lookup : routes) {

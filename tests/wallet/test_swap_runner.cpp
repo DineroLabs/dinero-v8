@@ -1,6 +1,10 @@
 // Swap runner: the executor contract around the engine (persist before acting,
 // never act blind, never fund twice), key checks, and signed spends that verify.
 #include "wallet/swap/runner.h"
+#include "wallet/swap/discovered_towers.h"
+#include "daemon/node_identity.h"
+#include "p2p/service_directory.h"
+#include "swap_test_tower.h"
 
 #include "crypto/evp_secp256k1.h"
 #include "bech32/bech32.hpp"
@@ -175,18 +179,24 @@ struct FakeChains : SwapChainIo {
     std::optional<bool> prepared_unsent{true};
     std::optional<bool> PreparedFundingUnsent(const std::vector<uint8_t>&) override { return prepared_unsent; }
     std::string acked_hash;
-    bool TowerAcknowledged(const std::string&, const std::string& hash) override {
+    DiscoveredTowers towers;
+    bool TowerAcknowledged(const std::string& id, const std::string& hash) override {
         acked_hash = hash;
+        if (towers.armed) return towers.armed(id, hash);
         return tower_acked;
     }
     std::optional<bool> sweep_output_unspent;
     std::optional<bool> DinOutputUnspent(const TxId&, uint32_t) override { return sweep_output_unspent; }
     int tower_refusals{0};
     std::vector<std::string> armed;
-    void ArmTower(const std::string& package) override {
+    std::vector<std::string> targets;
+    std::string ArmTower(const std::string& package, const std::string& target = {}) override {
+        targets.push_back(target);
         log.lines.push_back("arm_tower");
         if (tower_refusals > 0) { --tower_refusals; throw std::runtime_error("tower offline"); }
+        const auto pending = towers.deliver ? towers.deliver(package, target) : std::string{};
         armed.push_back(package);
+        return pending;
     }
 };
 
@@ -535,6 +545,125 @@ TEST(SwapRunner, BobArmsTheTowerBeforeHisBtcLeaves) {
 
     bob.Tick(kNow + kHour + 180);
     EXPECT_EQ(chains.btc_broadcasts.size(), 1u) << "never sent twice";
+}
+
+TEST(SwapRunner, EitherDiscoveredTowerCanProtectFundingAndTheOtherCatchesUpAfterRestart) {
+    using namespace dinero::p2p;
+    for (const bool firstDown : {true, false}) {
+        for (const bool switchBeforeAck : {true, false}) {
+            SCOPED_TRACE(::testing::Message() << "first down=" << firstDown << " switch=" << switchBeforeAck);
+            dinero::swap::test::Tower a("swap_runner_a"), b("swap_runner_b");
+            auto& survivor = firstDown ? b : a;
+            auto& missing = firstDown ? a : b;
+            dinero::daemon::NodeIdentity nodeA, nodeB;
+            ASSERT_TRUE(nodeA.initialize(a.dir));
+            ASSERT_TRUE(nodeB.initialize(b.dir));
+            auto directory = std::make_shared<ServiceDirectory>();
+            const ServiceSpec one{ServiceKind::Tower, 443, 0, std::string(64, 'a')};
+            const ServiceSpec two{ServiceKind::Tower, 443, 0, std::string(64, 'b')};
+            const auto idA = nodeA.get_node_id() + ":" + one.key;
+            const auto idB = nodeB.get_node_id() + ":" + two.key;
+            constexpr auto now = kNow + kHour;
+            ASSERT_TRUE(directory->Accept(SignService(nodeA, 5, one, "8.8.8.1", now), 5, now));
+            ASSERT_TRUE(directory->Accept(SignService(nodeB, 5, two, "8.8.8.2", now), 5, now));
+            auto http = [&](const std::string& pin) {
+                if (pin == "sha256//qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqo=") return a.Http();
+                EXPECT_EQ(pin, "sha256//u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7s=");
+                return b.Http();
+            };
+            Log log;
+            FakeStore store(log);
+            FakeChains chains(log);
+            auto s = MakeSession(Role::BtcSeller);
+            BothLocksSeen(chains, s);
+            chains.btc = BtcWatchReport{};
+            chains.btc.ok = true;
+            chains.btc.mtp_unix = kNow;
+            auto config = Config();
+            config.use_tower = config.require_tower = true;
+            chains.towers = MakeDiscoveredTowers(directory, idA + "," + idB, http, [] { return now; });
+            SwapRunner bob(s, kBobKeys, config, chains, store);
+            a.offline = b.offline = true;
+            bob.Tick(now);
+            EXPECT_FALSE(bob.session().tower_armed);
+            EXPECT_TRUE(chains.btc_broadcasts.empty());
+            survivor.offline = false;
+            bob.Tick(now + 1);
+            ASSERT_TRUE(store.saved);
+            const auto saved = DecodeSession(EncodeSession(*store.saved));
+            const auto hash = saved.tower_package_hash;
+            ASSERT_TRUE(IsTowerPackageHash(saved.pending_tower));
+            ASSERT_EQ(chains.armed.size(), 1u);
+            EXPECT_EQ(TowerPackageHash(chains.armed.front()), hash);
+            EXPECT_TRUE(std::filesystem::exists(survivor.dir + "/" + hash + ".pkg"));
+            EXPECT_FALSE(std::filesystem::exists(missing.dir + "/" + hash + ".pkg"));
+            EXPECT_TRUE(chains.btc_broadcasts.empty());
+            const int posts = survivor.posts;
+
+            // Restart with the two routes reordered. A receipt by itself cannot fund.
+            chains.towers = MakeDiscoveredTowers(directory, idB + "," + idA, http, [] { return now; });
+            SwapRunner restarted(saved, kBobKeys, config, chains, store);
+            restarted.Tick(now + 2);
+            EXPECT_TRUE(chains.btc_broadcasts.empty());
+            EXPECT_EQ(chains.targets.back(), saved.pending_tower);
+            const int attempts = missing.posts;
+            MarkTowerArmed(survivor.dir, hash, hash, kNow);
+            survivor.offline = switchBeforeAck;
+            missing.offline = false;
+            restarted.Tick(now + 3);
+            EXPECT_EQ(missing.posts, attempts) << "back off between retries";
+            EXPECT_EQ(chains.btc_broadcasts.size(), switchBeforeAck ? 0u : 1u);
+            restarted.Tick(now + 32);
+            EXPECT_TRUE(restarted.session().pending_tower.empty());
+            EXPECT_TRUE(store.saved->pending_tower.empty());
+            EXPECT_EQ(missing.posts, attempts + 1);
+            EXPECT_EQ(survivor.posts, posts) << "never resend to the tower that already received it";
+            ASSERT_EQ(chains.armed.size(), 2u);
+            EXPECT_EQ(chains.armed.front(), chains.armed.back());
+            EXPECT_TRUE(std::filesystem::exists(missing.dir + "/" + hash + ".pkg"));
+            MarkTowerArmed(missing.dir, hash, hash, kNow);
+            missing.now = kNow + 121;
+            restarted.Tick(now + 33);
+            EXPECT_EQ(chains.btc_broadcasts.size(), switchBeforeAck ? 0u : 1u) << "stale ack";
+            MarkTowerArmed(missing.dir, hash, hash, missing.now);
+            restarted.Tick(now + 34);
+            restarted.Tick(now + 120);
+            EXPECT_EQ(chains.acked_hash, hash);
+            EXPECT_EQ(chains.prepared, 1);
+            EXPECT_EQ(chains.btc_broadcasts.size(), 1u);
+            EXPECT_EQ(missing.posts, attempts + 1);
+        }
+    }
+}
+
+TEST(SwapRunner, RestartCannotBypassAcknowledgmentOrRedeliverChangedPackages) {
+    Log log;
+    FakeStore store(log);
+    FakeChains chains(log);
+    auto s = MakeSession(Role::BtcSeller);
+    BothLocksSeen(chains, s);
+    chains.btc = BtcWatchReport{};
+    chains.btc.ok = true;
+    chains.btc.mtp_unix = kNow;
+    auto config = Config();
+    config.use_tower = config.require_tower = true;
+    chains.towers.deliver = [](const auto&, const auto&) { return std::string(64, 'c'); };
+    SwapRunner bob(s, kBobKeys, config, chains, store);
+    bob.Tick(kNow + kHour);
+    const auto saved = DecodeSession(EncodeSession(bob.session()));
+    ASSERT_FALSE(saved.btc_funding_raw.empty());
+    ASSERT_FALSE(saved.pending_tower.empty());
+    config.use_tower = false;
+    SwapRunner noTower(saved, kBobKeys, config, chains, store);
+    noTower.Tick(kNow + kHour + 1);
+    EXPECT_TRUE(chains.btc_broadcasts.empty());
+    config.use_tower = true;
+    ++config.din_tower_start_feerate_una_per_vb;
+    SwapRunner changed(saved, kBobKeys, config, chains, store);
+    changed.Tick(kNow + kHour + 2);
+    EXPECT_EQ(chains.targets.size(), 1u);
+    EXPECT_EQ(changed.session().pending_tower, saved.pending_tower);
+    EXPECT_TRUE(chains.btc_broadcasts.empty());
 }
 
 TEST(SwapRunner, WhereATowerIsRequiredBobNeverFundsWithoutOne) {

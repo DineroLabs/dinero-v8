@@ -337,6 +337,10 @@ SwapManager::SwapManager(SwapManagerConfig config, KeyDeriver derive, DinRpc din
     : config_(std::move(config)), derive_(std::move(derive)), din_(std::move(din)), btc_(std::move(btc)), funding_(std::move(funding)) {}
 
 void SwapManager::SetTowerSink(std::function<void(const std::string&)> sink) {
+    SetTowerDelivery(SingleDelivery(std::move(sink)));
+}
+
+void SwapManager::SetTowerDelivery(TowerDelivery sink) {
     std::lock_guard<std::mutex> lock(mu_);
     tower_sink_ = std::move(sink);
 }
@@ -552,7 +556,7 @@ void SwapManager::StartSession(uint32_t index, SwapSession session, const Bytes3
         } else {
             live.io = std::make_unique<RpcSwapChainIo>(din_, btc_, session, rc);
         }
-        if (tower_sink_) live.io->SetTowerSink(tower_sink_);
+        if (tower_sink_) live.io->SetTowerDelivery(tower_sink_);
         if (tower_ack_) live.io->SetTowerAck(tower_ack_);
     }
     live.io->SetDinFundingOwner(funding_);  // either chain: Alice's DIN lock is paid by the wallet
@@ -883,6 +887,10 @@ SwapSummary SwapManager::Summarize(uint32_t index, const SwapSession& s, const s
     if (!s.din_funding_raw.empty())
         m.din_funding_submission_acknowledged = s.din_funding_submitted;
     m.tower_armed = s.tower_armed;
+    m.tower_delivery_pending = !s.pending_tower.empty() &&
+        (s.record.state == SwapState::BtcLockBroadcast || s.record.state == SwapState::BtcLocked);
+    m.btc_funding_pending = s.record.offer.chain == CounterChain::Bitcoin &&
+        s.record.state == SwapState::BtcLockBroadcast && !s.btc_funding_raw.empty();
     m.sweep_pending = SweepPending(s);
     m.last_events = events;
     m.chain = s.record.offer.chain;

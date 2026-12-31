@@ -16,6 +16,7 @@
 #include "wallet/swap/btc_watcher.h"
 #include "wallet/swap/din_watcher.h"
 #include "wallet/swap/engine.h"
+#include "wallet/swap/tower_delivery.h"
 
 #include <memory>
 #include <string>
@@ -73,6 +74,7 @@ struct SwapSession {
     std::vector<uint8_t> btc_payout_script;   // Alice: claim goes here; Bob: refund goes here
     bool tower_armed{false};                  // Bob: the watchtower accepted this swap's package
     std::string tower_package_hash;           // hash of the package delivered (the ack must match it)
+    std::string pending_tower;               // recipient fingerprint for an incomplete second delivery
     int32_t btc_funding_vout{-1};             // the BTC lock output the package was built for (-1 unknown)
 };
 
@@ -199,9 +201,9 @@ public:
         (void)package_hash;
         return false;
     }
-    // Hand a TowerPackage (text form) to Bob's watchtower; throws if none is
-    // configured or it refuses the package.
-    virtual void ArmTower(const std::string& package_text);
+    // Deliver to approved towers, or just the pending recipient on retry.
+    // Returns the missing recipient fingerprint on partial success. See TowerDelivery.
+    virtual std::string ArmTower(const std::string& package_text, const std::string& target = {});
     // Watch exactly these lock transactions from now on ("" = keep as is).
     virtual void PinFunding(const std::string& din_txid, const std::string& btc_txid) {
         (void)din_txid;
@@ -258,10 +260,11 @@ public:
     PreparedDinFunding ResolveDinFunding(const DinFundingRequest&) override;
     void SubmitDinFunding(const DinFundingRequest&, const PreparedDinFunding&) override;
     // Optional: where ArmTower() delivers packages (e.g. writes the tower's inbox).
-    void SetTowerSink(std::function<void(const std::string&)> sink) { tower_sink_ = std::move(sink); }
+    void SetTowerSink(std::function<void(const std::string&)> sink) { tower_sink_ = SingleDelivery(std::move(sink)); }
+    void SetTowerDelivery(TowerDelivery sink) { tower_sink_ = std::move(sink); }
     // Optional: whether the tower confirmed a swap's package (see WriteTowerInbox).
     void SetTowerAck(std::function<bool(const std::string&, const std::string&)> ack) { tower_ack_ = std::move(ack); }
-    void ArmTower(const std::string& package_text) override;
+    std::string ArmTower(const std::string& package_text, const std::string& target = {}) override;
     PreparedBtcFunding PrepareFundBtc(const std::string& address, uint64_t amount_sat) override;
     void ReleasePreparedFunding(const std::vector<uint8_t>& raw) override;
     std::optional<bool> PreparedFundingUnsent(const std::vector<uint8_t>& raw) override;
@@ -282,7 +285,7 @@ private:
     std::unique_ptr<DinWatcher> din_watcher_;
     std::unique_ptr<BtcWatcher> btc_watcher_;
     void RebuildWatchers();
-    std::function<void(const std::string&)> tower_sink_;
+    TowerDelivery tower_sink_;
     std::function<bool(const std::string&, const std::string&)> tower_ack_;
 };
 
@@ -360,6 +363,9 @@ private:
     RunnerConfig config_;
     SwapChainIo& io_;
     SwapStore& store_;
+    uint64_t next_tower_retry_{0};
+    void RetryMissingTower(const DinWatchReport& din, const BtcWatchReport& btc, uint32_t now,
+                           std::vector<std::string>& events);
 };
 
 }  // namespace dinero::swap

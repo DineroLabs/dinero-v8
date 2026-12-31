@@ -220,8 +220,17 @@ private Q_SLOTS:
         QVERIFY(args.contains("--swap.optional=1"));
         QVERIFY(args.contains("--swap.btc_backend=light"));  // no Bitcoin Core to install
         QVERIFY(args.contains("--swap.mainnet_beta=1"));     // accepted in the switch's question
-        // A buyer is guarded by the public watchtower, reached over https only.
-        QVERIFY(args.contains("--swap.tower_url=https://swaptower.dinerolabs.org"));
+        const auto defaults = SwapLaunchPolicy::defaultTowers();
+        const auto pair = defaults.split(',');
+        QCOMPARE(pair.size(), 2);
+        QVERIFY(ServiceDiscoveryPolicy::independent(pair[0], pair[1], false));
+        QVERIFY(args.contains("--swap.tower_url=p2p:" + defaults));
+        QVERIFY(!args.join(" ").contains("https"));
+        QVERIFY(SwapLaunchPolicy::enableQuestion().contains("N5 and DineroTX"));
+        QVERIFY(SwapLaunchPolicy::enableQuestion().contains("pre-signed"));
+        // Only a previously enabled wallet with no saved P2P recipients keeps the legacy route.
+        QVERIFY(SwapLaunchPolicy::daemonArgs(true, false, QString()).contains(
+            "--swap.tower_url=https://swaptower.dinerolabs.org"));
         QVERIFY(SwapLaunchPolicy::enableQuestion().contains("watchtower"));  // and is told so before agreeing
         // The mainnet gate for swaps without Bitcoin Core is the node's to lift, not the switch's.
         for (const auto& a : args) QVERIFY2(!a.contains("rehearsal"), qPrintable(a));
@@ -235,7 +244,9 @@ private Q_SLOTS:
         QVERIFY(args.contains("--swap.tower_url=p2p:" + both));
         QVERIFY(!args.join(" ").contains("https"));
         QVERIFY(SwapLaunchPolicy::daemonArgs(false, false, both).isEmpty());
-        QVERIFY(SwapLaunchPolicy::enableQuestion(true).contains("approved P2P"));
+        QVERIFY(SwapLaunchPolicy::enableQuestion(both).contains("approved P2P"));
+        QVERIFY(SwapLaunchPolicy::daemonArgs(true, false, a).contains("--swap.tower_url=p2p:" + a));
+        QVERIFY(!SwapLaunchPolicy::daemonArgs(true, false, "invalid").join(" ").contains("https"));
         const auto miner = minerArgs("/local", a + ":100," + b + ":25");
         QVERIFY(miner.contains("--service-directory"));
         QVERIFY(miner.contains("--backup-server-pubkey"));

@@ -69,6 +69,8 @@ private:
     // The "Enable swaps" switch (swaplaunchpolicy.h).
     QLabel* switchText_{nullptr};
     QPushButton* switchButton_{nullptr};
+    QPushButton* dualTowers_{nullptr};
+    bool towerRestartPending_{false};
     int nodeSwaps_{0};          // SwapLaunchPolicy::Node: what swap.list last said
     QString offReason_;         // why the node refused the swap settings
     bool unfinishedSwaps_{false};

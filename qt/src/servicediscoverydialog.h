@@ -33,8 +33,12 @@ inline bool editServices(QWidget *parent, const QString &datadir) {
     auto *form = new QFormLayout;
     box->addLayout(form);
     QSettings settings;
-    const auto oldPools = settings.value(poolKey()).toString(),
-               oldTowers = settings.value(SwapLaunchPolicy::discoveredKey()).toString();
+    const auto oldPools = settings.value(poolKey()).toString();
+    // A new wallet will offer the pair when swaps are enabled. Displaying
+    // those defaults or saving a pool here does not turn on swap delivery.
+    const auto fallback = settings.value(SwapLaunchPolicy::enabledKey(), false).toBool()
+                              ? QString() : SwapLaunchPolicy::defaultTowers();
+    const auto oldTowers = settings.value(SwapLaunchPolicy::discoveredKey(), fallback).toString();
     const QStringList saved{oldPools.section(',', 0, 0), oldPools.section(',', 1, 1),
                             oldTowers.section(',', 0, 0), oldTowers.section(',', 1, 1)};
     const QStringList labels{QObject::tr("SV2 pool"), QObject::tr("Backup pool"),
@@ -59,6 +63,7 @@ inline bool editServices(QWidget *parent, const QString &datadir) {
     box->addWidget(note);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
     auto *refresh = buttons->addButton(QObject::tr("Refresh"), QDialogButtonBox::ActionRole);
+    auto *both = buttons->addButton(QObject::tr("Use N5 and DineroTX"), QDialogButtonBox::ActionRole);
     box->addWidget(buttons);
     auto preview = [&] {
         QStringList lines;
@@ -86,7 +91,7 @@ inline bool editServices(QWidget *parent, const QString &datadir) {
             auto *choice = options[i];
             const auto prior = choice->count() ? choice->currentData().toString() : saved[i];
             choice->clear();
-            choice->addItem(i == 2 ? QObject::tr("Use the default Dinero Labs tower")
+            choice->addItem(i == 2 ? QObject::tr("DineroTX only (legacy HTTPS)")
                                    : QObject::tr("None"),
                             QString());
             for (const auto &row : rows) {
@@ -101,6 +106,15 @@ inline bool editServices(QWidget *parent, const QString &datadir) {
                              QDateTime::fromSecsSinceEpoch(row.expires).toString("hh:mm:ss")),
                     row.approval);
             }
+            if (i >= 2) {
+                const auto defaults = SwapLaunchPolicy::defaultTowers().split(',');
+                for (int j = 0; j < defaults.size(); ++j) {
+                    const auto name = j == 0 ? QStringLiteral("N5") : QStringLiteral("DineroTX");
+                    const int index = choice->findData(defaults[j]);
+                    if (index >= 0) choice->setItemText(index, name + "   " + choice->itemText(index));
+                    else choice->addItem(QObject::tr("%1   waiting for a signed listing").arg(name), defaults[j]);
+                }
+            }
             if (!prior.isEmpty()) {
                 if (choice->findData(prior) < 0)
                     choice->addItem(
@@ -114,6 +128,11 @@ inline bool editServices(QWidget *parent, const QString &datadir) {
     for (auto *choice : options)
         QObject::connect(choice, &QComboBox::currentIndexChanged, &dialog, preview);
     QObject::connect(refresh, &QPushButton::clicked, &dialog, reload);
+    QObject::connect(both, &QPushButton::clicked, &dialog, [&] {
+        const auto pair = SwapLaunchPolicy::defaultTowers().split(',');
+        for (int i = 0; i < 2; ++i)
+            options[i + 2]->setCurrentIndex(options[i + 2]->findData(pair[i]));
+    });
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
         QStringList selected;
@@ -138,7 +157,9 @@ inline bool editServices(QWidget *parent, const QString &datadir) {
             "Save these service choices? Addresses can change. A new key needs your approval.");
         if (oldTowers != towers && towers.isEmpty())
             question += "\n\n" +
-                        QObject::tr("Swaps will use the default Dinero Labs tower again after restart.");
+                        QObject::tr("Swaps will use only the legacy DineroTX HTTPS address after restart.");
+        if (oldTowers != towers && !towers.isEmpty())
+            question += "\n\n" + SwapLaunchPolicy::towerNotice(towers);
         if (!detail->toPlainText().isEmpty()) question += "\n\n" + detail->toPlainText();
         if (QMessageBox::question(&dialog, QObject::tr("Confirm operator IDs and keys"), question,
                                   QMessageBox::Yes | QMessageBox::Cancel,

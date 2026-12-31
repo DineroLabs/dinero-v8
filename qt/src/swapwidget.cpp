@@ -204,7 +204,27 @@ void SwapWidget::setupUi() {
                                                   "effect the next time Dinero starts.",
                                  "swapSwitchButton", this);
     connect(switchButton_, &QPushButton::clicked, this, &SwapWidget::onSwitchClicked);
+    dualTowers_ = ChromeButton("Use both watchtowers", "Use N5 and DineroTX after restarting Dinero.",
+                               "swapDualTowers", this);
+    connect(dualTowers_, &QPushButton::clicked, this, [this] {
+        if (!dualTowers_->isVisible() || unfinishedSwaps_ ||
+            nodeSwaps_ != static_cast<int>(SwapLaunchPolicy::Node::On)) return;
+        const auto pair = SwapLaunchPolicy::defaultTowers();
+        const bool accepted = confirmEnable_ ? confirmEnable_() :
+            QMessageBox::question(this, "Use both watchtowers?",
+                SwapLaunchPolicy::towerNotice(pair) + "\n\nUse both after restarting Dinero?",
+                QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) == QMessageBox::Yes;
+        QSettings settings;
+        if (!accepted || !dualTowers_->isVisible() || unfinishedSwaps_ ||
+            nodeSwaps_ != static_cast<int>(SwapLaunchPolicy::Node::On) ||
+            !settings.value(SwapLaunchPolicy::enabledKey()).toBool() ||
+            !settings.value(SwapLaunchPolicy::discoveredKey()).toString().isEmpty()) return;
+        settings.setValue(SwapLaunchPolicy::discoveredKey(), pair);
+        towerRestartPending_ = true;
+        updateSwitch();
+    });
     switchRow->addWidget(switchText_, 1);
+    switchRow->addWidget(dualTowers_);
     switchRow->addWidget(switchButton_);
     root->addLayout(switchRow);
     updateSwitch();
@@ -639,10 +659,18 @@ void SwapWidget::updatePasteReview() {
 }
 
 void SwapWidget::updateSwitch() {
-    const bool wanted = QSettings().value(SwapLaunchPolicy::enabledKey(), false).toBool();
+    QSettings settings;
+    const bool wanted = settings.value(SwapLaunchPolicy::enabledKey(), false).toBool();
+    const auto towers = settings.value(SwapLaunchPolicy::discoveredKey()).toString();
+    const bool running = nodeSwaps_ == static_cast<int>(SwapLaunchPolicy::Node::On);
     const auto v = SwapLaunchPolicy::switchView(wanted, static_cast<SwapLaunchPolicy::Node>(nodeSwaps_), offReason_,
                                                 unfinishedSwaps_);
-    switchText_->setText(v.text);
+    dualTowers_->setVisible(wanted && running && !unfinishedSwaps_ && towers.isEmpty());
+    QString text = v.text;
+    if (wanted && running && towers == SwapLaunchPolicy::defaultTowers())
+        text += towerRestartPending_ ? " Restart Dinero after open swaps finish to use N5 and DineroTX."
+                                     : " N5 and DineroTX are selected for BTC swaps.";
+    switchText_->setText(text);
     switchButton_->setText(v.button);
     switchButton_->setEnabled(v.buttonEnabled);
 }
@@ -657,16 +685,24 @@ void SwapWidget::noteSwapsOff(const QString& nodeMessage) {
 }
 
 void SwapWidget::onSwitchClicked() {
-    const bool wanted = QSettings().value(SwapLaunchPolicy::enabledKey(), false).toBool();
+    QSettings settings;
+    const bool wanted = settings.value(SwapLaunchPolicy::enabledKey(), false).toBool();
     if (!wanted) {
+        // An explicitly saved empty selection keeps the legacy HTTPS route.
+        const auto key = SwapLaunchPolicy::discoveredKey();
+        const auto towers = settings.value(key, SwapLaunchPolicy::defaultTowers()).toString();
         const bool yes = confirmEnable_
                              ? confirmEnable_()
-                             : QMessageBox::question(this, "Turn on swaps", SwapLaunchPolicy::enableQuestion(
-                                   !QSettings().value(SwapLaunchPolicy::discoveredKey()).toString().isEmpty())) ==
+                             : QMessageBox::question(this, "Turn on swaps", SwapLaunchPolicy::enableQuestion(towers),
+                                                     QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) ==
                                    QMessageBox::Yes;
-        if (!yes) return;
+        if (!yes || settings.value(key, SwapLaunchPolicy::defaultTowers()).toString() != towers) return;
+        settings.setValue(key, towers);
+    } else if (!settings.contains(SwapLaunchPolicy::discoveredKey())) {
+        // Previously enabled with the legacy service, before this setting existed.
+        settings.setValue(SwapLaunchPolicy::discoveredKey(), QString());
     }
-    QSettings().setValue(SwapLaunchPolicy::enabledKey(), !wanted);
+    settings.setValue(SwapLaunchPolicy::enabledKey(), !wanted);
     updateSwitch();
 }
 
@@ -681,6 +717,7 @@ void SwapWidget::showStatus(const QString& text, bool error) {
 // shown, and taken down again by the next refresh that works. An answer to
 // something the user did stays until they do something else.
 void SwapWidget::showRefreshError(const QString& text) {
+    dualTowers_->hide();  // wait for a current list of open swaps
     showStatus(text, true);
     refreshErrorShown_ = true;
 }
@@ -931,6 +968,8 @@ void SwapWidget::onSelectionChanged() {
     const QJsonObject s = table_->item(row, 0)->data(Qt::UserRole + 1).toJsonObject();
     cancel_->setEnabled(SwapFormPolicy::canCancel(s.value("state").toString()));
     QStringList lines;
+    if (s.value("tower_delivery_pending").toBool())
+        lines << "One watchtower stored a copy. Keep the wallet open and unlocked to retry the other.";
     for (const auto& e : s.value("events").toArray()) lines << e.toString();
     events_->setPlainText(lines.isEmpty() ? "No events yet." : lines.join("\n"));
     events_->setVisible(true);
@@ -1037,6 +1076,7 @@ void SwapWidget::onRpcResult(const QString& method, const QJsonValue& result) {
         showStatus("Swap cancelled.", false);
         refresh();
     } else if (method == kList) {
+        if (!result.isArray()) return showRefreshError("Could not read the list of swaps.");
         const QString selected =
             table_->currentRow() >= 0 ? table_->item(table_->currentRow(), 0)->data(Qt::UserRole).toString() : QString();
         const QJsonArray swaps = result.toArray();
@@ -1077,7 +1117,12 @@ void SwapWidget::onRpcResult(const QString& method, const QJsonValue& result) {
             table_->setItem(i, 0, id);
             table_->setItem(i, 1, new QTableWidgetItem(s.value("role").toString() == "din-seller" ? "Selling DIN"
                                                        : s.value("role").toString().isEmpty() ? "" : "Buying DIN"));
-            auto* st = new QTableWidgetItem(SwapFormPolicy::stateLabel(state, s.value("role").toString(), chain));
+            const QString stateText = s.value("btc_funding_pending").toBool()
+                ? QStringLiteral("BTC funding pending")
+                : SwapFormPolicy::stateLabel(state, s.value("role").toString(), chain);
+            const bool pendingTower = s.value("tower_delivery_pending").toBool();
+            auto* st = new QTableWidgetItem(pendingTower ? "1 of 2 copies · " + stateText : stateText);
+            if (pendingTower) st->setToolTip("One watchtower has a copy. Keep Dinero open to retry the other.");
             const Tone tone = ToneOfState(state);
             if (tone != Tone::Neutral) st->setForeground(QColor(PayCollectPolicy::toneColor(tone)));
             table_->setItem(i, 2, st);

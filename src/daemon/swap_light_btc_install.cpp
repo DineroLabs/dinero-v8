@@ -250,7 +250,7 @@ bool InstallTowerUrl(swap::SwapManager& manager, const ConfigService& config) {
                     options.pinned_public_key = pin;
                     return swap::MakeBtcHttp(options);
                 });
-            manager.SetTowerSink(std::move(pair.store));
+            manager.SetTowerDelivery(std::move(pair.deliver));
             manager.SetTowerAck(std::move(pair.armed));
         } catch (const std::exception& error) {
             return SwapService::Refuse(error.what());

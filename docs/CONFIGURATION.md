@@ -931,6 +931,14 @@ unlocked to start a swap. While it is locked, swaps are paused and
 `swap.status` says so. Bob should run a watchtower if his wallet may be locked
 or offline near a deadline.
 
+The desktop wallet offers [N5 and DineroTX together](P2P_SERVICE_DISCOVERY.md#automatic-protection-for-dinbtc-swaps)
+when enabling DIN/BTC swaps. In `swap.list` and `swap.status`, `tower_delivery_pending`
+indicates that one approved tower still needs a copy. The existing `tower_armed`
+field records receipt of the package. Funding separately requires a fresh
+acknowledgment of that exact package. While `btc_funding_pending` is true, the wallet
+retains a prepared transaction without a successful broadcast response. A missing
+response cannot prove that a transaction was never sent.
+
 `swap.offer`, `swap.accept` and `swap.cancel` are admin methods (refused under
 `--rpc-readonly`). Never expose them on a public RPC endpoint.
 
