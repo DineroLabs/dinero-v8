@@ -936,7 +936,8 @@ public:
     static std::set<std::string> ExpiredTransactions(sqlite3*, bool private_ones = true);
     // Whether an outgoing payment still waits for a block. An expired one does not.
     static bool HasUnminedOutgoing(sqlite3*, std::optional<int> wallet_id = std::nullopt);
-    std::vector<TransactionInfo> getTransactionHistory(int limit = 100, int offset = 0) const;
+    // `without_mined` leaves out block rewards, which can be thousands of rows.
+    std::vector<TransactionInfo> getTransactionHistory(int limit = 100, int offset = 0, bool without_mined = false) const;
     std::vector<TransactionInfo> getAddressHistory(const std::string& address, int limit = 100) const;
     
     // UTXO queries for PSBT creation and spending

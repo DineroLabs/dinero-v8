@@ -291,10 +291,6 @@
         <translation>Fungua pochi kuona salio lako</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>Fungua Shughuli ili kupakia miamala</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>Haifanyi kazi</translation>
     </message>
@@ -575,26 +571,6 @@
         <translation>Geuza kukufaa</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>Shughuli</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>Shughuli za karibuni</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>Mtandao na makubaliano</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>Nodi na zawadi</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>Vitalu na rasilimali</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>Tahadhari za karibuni</translation>
     </message>
@@ -787,10 +763,6 @@
         <translation>Nje ya mtandao · Ilikaguliwa mwisho %1  ·  Huenda ikajumuisha fedha zilizofungwa</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>Ilipakiwa mwisho   ·   %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>Kunja menyu ya urambazaji</translation>
     </message>
@@ -805,6 +777,30 @@
     <message>
         <source>Cancel</source>
         <translation>Ghairi</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>Malipo na zawadi</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>Uhakiki</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>Mtandao wa sasa</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>Nodi rika na uchimbaji</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>Sarafu na mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>Utendaji wa nodi</translation>
     </message>
 </context>
 <context>
@@ -869,8 +865,8 @@
         <translation>Inaunganisha...</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Uoanifu wa maneno ya urejeshaji na anwani</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Uoanifu wa maneno ya urejeshaji na anwani</translation>
     </message>
     <message>
         <source>Connected</source>
@@ -891,10 +887,6 @@
     <message>
         <source>Receive</source>
         <translation>Pokea</translation>
-    </message>
-    <message>
-        <source>Activity</source>
-        <translation>Shughuli</translation>
     </message>
     <message>
         <source>Close</source>
@@ -937,8 +929,8 @@
         <translation>Tatizo la muunganisho</translation>
     </message>
     <message>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 Inajaribu kukagua mnyororo wa vitalu tena...</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>Inajaribu kukagua mnyororo wa vitalu tena...</translation>
     </message>
     <message>
         <source>Daemon stopped</source>
@@ -1013,14 +1005,6 @@
         <translation>Simba pochi kwa njia fiche</translation>
     </message>
     <message>
-        <source>Network Info</source>
-        <translation>Taarifa za mtandao</translation>
-    </message>
-    <message>
-        <source>v7 Consensus Health</source>
-        <translation>Hali ya makubaliano ya v7</translation>
-    </message>
-    <message>
         <source>Utreexo Validation</source>
         <translation>Uhakiki wa Utreexo</translation>
     </message>
@@ -1059,18 +1043,6 @@
     <message>
         <source>Latest Blocks</source>
         <translation>Vitalu vya karibuni</translation>
-    </message>
-    <message>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>Vitalu vipya zaidi kutoka nodi yako. Bofya kimoja mara mbili kukifungua katika kivinjari.</translation>
-    </message>
-    <message>
-        <source>Open Explorer</source>
-        <translation>Fungua kivinjari</translation>
-    </message>
-    <message>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>Tafuta vitalu, miamala na anwani kwenye dirisha tofauti.</translation>
     </message>
     <message>
         <source>Node operation</source>
@@ -1133,12 +1105,8 @@
         <translation>Hakuna miamala inayosubiri katika nodi hii ya ndani</translation>
     </message>
     <message>
-        <source>🌐 Peers</source>
-        <translation>🌐 Nodi rika</translation>
-    </message>
-    <message>
-        <source>0 peers</source>
-        <translation>Nodi rika 0</translation>
+        <source>Peers</source>
+        <translation>Nodi rika</translation>
     </message>
     <message>
         <source>Observed through this local node's P2P connection.
@@ -1159,24 +1127,20 @@ Huonyesha — kwa nodi za matoleo ya zamani zisizouripoti.</translation>
         <translation>Zawadi zangu za uchimbaji</translation>
     </message>
     <message>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ Tahadhari za karibuni</translation>
+        <source>Recent Alerts</source>
+        <translation>Tahadhari za karibuni</translation>
     </message>
     <message>
         <source>No recent alerts</source>
         <translation>Hakuna tahadhari za karibuni</translation>
     </message>
     <message>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 Hamisha vipimo (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>Hamisha vipimo (JSON/CSV)</translation>
     </message>
     <message>
         <source>Overview</source>
         <translation>Muhtasari</translation>
-    </message>
-    <message>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 Kagua pochi upya</translation>
     </message>
     <message>
         <source>If balance/history looks wrong, rescan blockchain for this wallet.</source>
@@ -1195,12 +1159,8 @@ Huonyesha — kwa nodi za matoleo ya zamani zisizouripoti.</translation>
         <translation>Kuhusu uoanifu wa maneno ya urejeshaji</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;Tunza nakala ya akiba ya pochi na maneno yako ya urejeshaji.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Maneno ya urejeshaji ya BIP39&lt;/b&gt; hurejesha anwani za BIP86 Taproot (&lt;code&gt;din1p...&lt;/code&gt;) kwenye pochi zinazooana za kompyuta na simu. Anwani za &lt;b&gt;P2MR&lt;/b&gt; (&lt;code&gt;din1r...&lt;/code&gt;) hutumia funguo zinazostahimili mashambulizi ya kwanta zinazotokana na maneno yale yale, hivyo kurejesha maneno hurejesha pia anwani na fedha zake. Urejeshaji hukagua anwani za P2MR hadi upate anwani 20 mfululizo ambazo hazijatumika. Funguo za P2MR zilizoingizwa kutoka kwa maneno mengine pekee ndizo hazimo kwenye maneno haya. Tunza nakala ya akiba ya pochi kwa ajili yake.&lt;br&gt;&lt;br&gt;✅ Kompyuta (pochi ya Qt) - nodi kamili, uchimbaji, Taproot, kupokea na kutumia kupitia P2MR salama dhidi ya kwanta&lt;br&gt;✅ Simu - malipo ya Taproot yanayooana na maneno ya urejeshaji katika programu zinazotumika</translation>
-    </message>
-    <message>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 Nakala ya maneno ya urejeshaji / Kurejesha kwa simu</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Tunza nakala ya akiba ya pochi na maneno yako ya urejeshaji.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Maneno ya urejeshaji ya BIP39&lt;/b&gt; hurejesha anwani za BIP86 Taproot (&lt;code&gt;din1p...&lt;/code&gt;) kwenye pochi zinazooana za kompyuta na simu. Anwani za &lt;b&gt;P2MR&lt;/b&gt; (&lt;code&gt;din1r...&lt;/code&gt;) hutumia funguo zinazostahimili mashambulizi ya kwanta zinazotokana na maneno yale yale, hivyo kurejesha maneno hurejesha pia anwani na fedha zake. Urejeshaji hukagua anwani za P2MR hadi upate anwani 20 mfululizo ambazo hazijatumika. Funguo za P2MR zilizoingizwa kutoka kwa maneno mengine pekee ndizo hazimo kwenye maneno haya. Tunza nakala ya akiba ya pochi kwa ajili yake.&lt;br&gt;&lt;br&gt;Kompyuta (pochi ya Qt) - nodi kamili, uchimbaji, Taproot, kupokea na kutumia kupitia P2MR salama dhidi ya kwanta&lt;br&gt;Simu - malipo ya Taproot yanayooana na maneno ya urejeshaji katika programu zinazotumika</translation>
     </message>
     <message>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
@@ -1335,8 +1295,8 @@ Chagua faragha au wazi kwenye kichupo cha Tuma.</translation>
         <translation>Mikataba ni sheria za matumizi zinazoweza kuratibiwa kwa fedha zako. Hazina hufunga fedha kwa kiolezo maalumu. Kufuli za muda hufunguka baada ya muda fulani. Hapa unaweza kuunda, kufadhili na kufuatilia mikataba ya umma na kutumia fedha zake. Mikataba ya umma inahitaji kifafanuzi cha urejeshaji kinacholingana. Mikataba ya faragha hurejeshwa kwa hati za ufadhili zilizosimbwa kwa njia fiche na inahitaji kuwezeshwa kando kwenye mtandao.</translation>
     </message>
     <message>
-        <source>📤 Send / Convert</source>
-        <translation>📤 Tuma / Badilisha</translation>
+        <source>Send / Convert</source>
+        <translation>Tuma / Badilisha</translation>
     </message>
     <message>
         <source>Public payments use transparent funds. Private payments and conversions open the Shielded composer, subject to network activation. Covenants currently use public or private funds through their respective covenant controls.</source>
@@ -1579,9 +1539,9 @@ Kiasi na wapokeaji ni vya umma. Chagua mikataba ya faragha kwa malipo kwa mpokea
         <translation>Uchimbaji</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ Uchimbaji&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Tumia mchimbaji wa mstari wa amri:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Tengeneza anwani kwenye kichupo cha Pochi&lt;/p&gt;&lt;p&gt;2. Tekeleza kwenye terminali:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;Uchimbaji&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Tumia mchimbaji wa mstari wa amri:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Tengeneza anwani kwenye kichupo cha Pochi&lt;/p&gt;&lt;p&gt;2. Tekeleza kwenye terminali:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -1827,12 +1787,8 @@ Binafsi kwenye kikundi = mchimbaji humiliki coinbase ya kitalu lakini hapati cho
         <translation>Kazi:</translation>
     </message>
     <message>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 Nodi rika zilizounganishwa</translation>
-    </message>
-    <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Onyesha upya</translation>
+        <source>Connected Peers</source>
+        <translation>Nodi rika zilizounganishwa</translation>
     </message>
     <message>
         <source>Refresh peer list from daemon</source>
@@ -1867,40 +1823,40 @@ Binafsi kwenye kikundi = mchimbaji humiliki coinbase ya kitalu lakini hapati cho
         <translation>Upatikanaji: inakagua</translation>
     </message>
     <message>
-        <source>❌ Disconnect</source>
-        <translation>❌ Tenganisha</translation>
+        <source>Disconnect</source>
+        <translation>Tenganisha</translation>
     </message>
     <message>
         <source>Disconnect from selected peer</source>
         <translation>Tenganisha nodi rika iliyochaguliwa</translation>
     </message>
     <message>
-        <source>🚫 Ban</source>
-        <translation>🚫 Piga marufuku</translation>
+        <source>Ban</source>
+        <translation>Piga marufuku</translation>
     </message>
     <message>
         <source>Ban selected peer (blocks reconnection)</source>
         <translation>Piga marufuku nodi rika iliyochaguliwa (huzuia kuunganisha tena)</translation>
     </message>
     <message>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 Unganisha zote tena</translation>
+        <source>Reconnect All</source>
+        <translation>Unganisha zote tena</translation>
     </message>
     <message>
         <source>Disconnect and reconnect all peers (refreshes peer heights)</source>
         <translation>Tenganisha na uunganishe tena nodi rika zote (husasisha urefu wa nodi rika)</translation>
     </message>
     <message>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 Nakili taarifa za uchunguzi</translation>
+        <source>Copy Diagnostics</source>
+        <translation>Nakili taarifa za uchunguzi</translation>
     </message>
     <message>
         <source>Copy P2P status, port mapping, advertised addresses, and peers</source>
         <translation>Nakili hali ya P2P, uelekezaji wa milango, anwani zilizotangazwa na nodi rika</translation>
     </message>
     <message>
-        <source>📋 Block Template</source>
-        <translation>📋 Kiolezo cha kitalu</translation>
+        <source>Block Template</source>
+        <translation>Kiolezo cha kitalu</translation>
     </message>
     <message>
         <source>Fetch latest block template from daemon</source>
@@ -1971,12 +1927,12 @@ Binafsi kwenye kikundi = mchimbaji humiliki coinbase ya kitalu lakini hapati cho
         <translation>Baadaye</translation>
     </message>
     <message>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ Mipangilio na nakala za akiba</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>Mipangilio na nakala za akiba</translation>
     </message>
     <message>
-        <source>📁 Node Runtime</source>
-        <translation>📁 Uendeshaji wa nodi</translation>
+        <source>Node Runtime</source>
+        <translation>Uendeshaji wa nodi</translation>
     </message>
     <message>
         <source>Start Daemon</source>
@@ -2023,12 +1979,12 @@ Binafsi kwenye kikundi = mchimbaji humiliki coinbase ya kitalu lakini hapati cho
         <translation>Hifadhidata: -</translation>
     </message>
     <message>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 Fungua saraka ya data</translation>
+        <source>Open Data Directory</source>
+        <translation>Fungua saraka ya data</translation>
     </message>
     <message>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ Fungua hifadhidata ya mnyororo</translation>
+        <source>Open Chain Database</source>
+        <translation>Fungua hifadhidata ya mnyororo</translation>
     </message>
     <message>
         <source>Reset Daemon Path</source>
@@ -2051,8 +2007,8 @@ Binafsi kwenye kikundi = mchimbaji humiliki coinbase ya kitalu lakini hapati cho
         <translation>Mtandao na faragha</translation>
     </message>
     <message>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 Menyu ya msanidi</translation>
+        <source>Developer Menu</source>
+        <translation>Menyu ya msanidi</translation>
     </message>
     <message>
         <source>Advanced local daemon controls, reconnect tools, and runtime diagnostics. Hidden by default so the main wallet stays calm.</source>
@@ -2075,12 +2031,12 @@ Binafsi kwenye kikundi = mchimbaji humiliki coinbase ya kitalu lakini hapati cho
         <translation>Tumia vidhibiti hivi kujaribu uanzishaji wa huduma ya usuli, urejeshaji wa muunganisho au hali ya uendeshaji wa ndani.</translation>
     </message>
     <message>
-        <source>💾 Backup</source>
-        <translation>💾 Nakala ya akiba</translation>
+        <source>Backup</source>
+        <translation>Nakala ya akiba</translation>
     </message>
     <message>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 Hifadhi nakala ya data ya pochi</translation>
+        <source>Backup Wallet Data</source>
+        <translation>Hifadhi nakala ya data ya pochi</translation>
     </message>
     <message>
         <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
@@ -2129,10 +2085,6 @@ Binafsi kwenye kikundi = mchimbaji humiliki coinbase ya kitalu lakini hapati cho
     <message>
         <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>Baada ya kusimamisha huduma ya usuli, hunakili wallets/, hd_wallet/, sajili ya pochi na ufunguo wa kikundi cha ndani cha SV2.</translation>
-    </message>
-    <message>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ Hifadhi nakala ya data ya mnyororo</translation>
     </message>
     <message>
         <source>Backup blockchain/, blocks/, and headers/ from the daemon data directory.</source>
@@ -2339,16 +2291,16 @@ Anwani za kupokea zinazofaa kwa simu hutokana na maneno yale yale ya BIP39.</tra
         <translation>Inatengeneza...</translation>
     </message>
     <message>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ Anwani mpya imetengenezwa!</translation>
+        <source>New address generated successfully!</source>
+        <translation>Anwani mpya imetengenezwa!</translation>
     </message>
     <message>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ Uundaji wa anwani umerudisha matokeo tupu</translation>
+        <source>Address generation returned empty result</source>
+        <translation>Uundaji wa anwani umerudisha matokeo tupu</translation>
     </message>
     <message>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ Anwani za kupokea kwa faragha hutengenezwa na pochi. Nakili anwani moja kwa moja au angalia maelezo yake ya msingi ya Taproot hapo juu.</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>Anwani za kupokea kwa faragha hutengenezwa na pochi. Nakili anwani moja kwa moja au angalia maelezo yake ya msingi ya Taproot hapo juu.</translation>
     </message>
     <message>
         <source>Address copied to clipboard!</source>
@@ -2383,20 +2335,20 @@ Anwani za kupokea zinazofaa kwa simu hutokana na maneno yale yale ya BIP39.</tra
         <translation>Pochi imechaguliwa, salio ni la sasa</translation>
     </message>
     <message>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ Ukaguzi wa pochi umekamilika</translation>
+        <source>Wallet scan complete</source>
+        <translation>Ukaguzi wa pochi umekamilika</translation>
     </message>
     <message>
         <source>Wallet Scan Failed</source>
         <translation>Ukaguzi wa pochi umeshindwa</translation>
     </message>
     <message>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ Muamala umetumwa!</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>Muamala umetumwa!</translation>
     </message>
     <message>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ Muamala umeundwa na kusainiwa! Inautangaza...</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>Muamala umeundwa na kusainiwa! Inautangaza...</translation>
     </message>
     <message>
         <source>Average fee rate, una per virtual byte</source>
@@ -2413,18 +2365,6 @@ Anwani za kupokea zinazofaa kwa simu hutokana na maneno yale yale ya BIP39.</tra
     <message>
         <source>Local node returned an invalid response</source>
         <translation>Nodi ya ndani imerudisha jibu batili</translation>
-    </message>
-    <message>
-        <source>Poor connectivity</source>
-        <translation>Muunganisho dhaifu</translation>
-    </message>
-    <message>
-        <source>Good connectivity</source>
-        <translation>Muunganisho mzuri</translation>
-    </message>
-    <message>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>Kwa sasa Dinero Core huripoti nyakati za shughuli za nodi rika, si ucheleweshaji wa ping kwa kila nodi rika.</translation>
     </message>
     <message>
         <source>No wallet loaded</source>
@@ -2491,10 +2431,6 @@ Anwani za kupokea zinazofaa kwa simu hutokana na maneno yale yale ya BIP39.</tra
         <translation>Bofya mara mbili kuongeza lebo</translation>
     </message>
     <message>
-        <source>📋 Copy</source>
-        <translation>📋 Nakili</translation>
-    </message>
-    <message>
         <source>Addresses are unavailable. Reload to try again.</source>
         <translation>Anwani hazipatikani. Pakia upya ili kujaribu tena.</translation>
     </message>
@@ -2535,8 +2471,8 @@ Anwani za kupokea zinazofaa kwa simu hutokana na maneno yale yale ya BIP39.</tra
         <translation>Karibu Dinero</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 Karibu Dinero!&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Karibu Dinero!&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Daemon start failed</source>
@@ -2809,8 +2745,8 @@ Zawadi za uchimbaji zitatumwa kwa anwani ya Taproot ya pochi yako.</translation>
         <translation>Heshi 0</translation>
     </message>
     <message>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ Inaandaa GPU...</translation>
+        <source>GPU Initializing...</source>
+        <translation>Inaandaa GPU...</translation>
     </message>
     <message>
         <source>Pool Endpoint Required</source>
@@ -2847,8 +2783,8 @@ Weka anwani ya kikundi kwenye kichupo cha Uchimbaji, kwa mfano:
         <translation>Mchimbaji hapatikani</translation>
     </message>
     <message>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ Inaandaa...</translation>
+        <source>Initializing...</source>
+        <translation>Inaandaa...</translation>
     </message>
     <message>
         <source>Pool mode requires a Stratum endpoint.
@@ -2955,8 +2891,8 @@ Tumia ikiwa salio au historia inaonekana kukosekana.
 Huenda ikachukua muda na kuzuia baadhi ya vitendo vya pochi hadi ikamilike.</translation>
     </message>
     <message>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ Pochi haijasawazishwa na mnyororo: maingizo yaliyochaguliwa hayapo katika seti amilifu ya UTXO. Kagua pochi upya na ujaribu tena.</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>Pochi haijasawazishwa na mnyororo: maingizo yaliyochaguliwa hayapo katika seti amilifu ya UTXO. Kagua pochi upya na ujaribu tena.</translation>
     </message>
     <message>
         <source>Wallet Out Of Sync</source>
@@ -3149,11 +3085,11 @@ Uendelee?</translation>
         <translation>Huduma ya usuli imesimamishwa</translation>
     </message>
     <message>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click 'Start Daemon' when ready to restart.</source>
-        <translation>✅ Michakato yote ya huduma ya usuli imesimamishwa
+        <translation>Michakato yote ya huduma ya usuli imesimamishwa
 
 Faili za hifadhidata zimefunguliwa.
 Bofya 'Anzisha huduma ya usuli' ukiwa tayari kuanza tena.</translation>
@@ -3179,11 +3115,11 @@ Bofya 'Anzisha huduma ya usuli' ukiwa tayari kuanza tena.</translation>
         <translation>Pochi haijasimbwa kwa njia fiche</translation>
     </message>
     <message>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ Pochi haijasimbwa kwa njia fiche.
+        <translation>Pochi haijasimbwa kwa njia fiche.
 
 Hakuna haja ya kuifungua.
 Tumia Simba pochi kwa njia fiche kulinda funguo binafsi.</translation>
@@ -3213,12 +3149,12 @@ Tumia Simba pochi kwa njia fiche kulinda funguo binafsi.</translation>
         <translation>Imefungwa</translation>
     </message>
     <message>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 Pochi imefungwa!
+        <translation>Pochi imefungwa!
 
 • Usainishaji wa Taproot umezimwa sasa
 • Funguo binafsi zimelindwa
@@ -3245,8 +3181,8 @@ Tumia Simba pochi kwa njia fiche kulinda funguo binafsi.</translation>
         <translation>Badilisha pochi</translation>
     </message>
     <message>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ Chagua au fungua pochi kutuma miamala</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>Chagua au fungua pochi kutuma miamala</translation>
     </message>
     <message>
         <source>Wallet Switch Blocked</source>
@@ -3325,20 +3261,20 @@ Tumia Simba pochi kwa njia fiche kulinda funguo binafsi.</translation>
         <translation>Tengeneza anwani mpya ya kupokea ya Taproot (din1p...)</translation>
     </message>
     <message>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ Unda au rejesha pochi kutuma miamala</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>Unda au rejesha pochi kutuma miamala</translation>
     </message>
     <message>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 Ukaguzi mpya wa mnyororo wa vitalu unaendelea... Subiri.</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>Ukaguzi mpya wa mnyororo wa vitalu unaendelea... Subiri.</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 Pochi imefungwa. Ifungue kutuma miamala.</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>Pochi imefungwa. Ifungue kutuma miamala.</translation>
     </message>
     <message>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ Pochi imefunguliwa. Tayari kutuma miamala.</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>Pochi imefunguliwa. Tayari kutuma miamala.</translation>
     </message>
     <message>
         <source>Unlock wallet to use your Taproot address</source>
@@ -3349,7 +3285,7 @@ Tumia Simba pochi kwa njia fiche kulinda funguo binafsi.</translation>
         <translation>Tumia anwani ya kwanza ya kupokea ya Taproot ya pochi yako</translation>
     </message>
     <message>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -3358,7 +3294,7 @@ Tumia Simba pochi kwa njia fiche kulinda funguo binafsi.</translation>
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  Unakaribia kusimba pochi yako kwa njia fiche.
+        <translation>Unakaribia kusimba pochi yako kwa njia fiche.
 
 • Utahitaji nenosiri kufungua pochi na kutumia sarafu
 • Pochi itafungwa baada ya usimbaji fiche
@@ -3391,20 +3327,20 @@ Fikiria kutumia nenosiri refu na imara zaidi.</translation>
         <translation>Pochi imesimbwa kwa njia fiche na imefungwa. Bofya kuifungua ili kusaini kwa Taproot.</translation>
     </message>
     <message>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ Pochi imesimbwa kwa njia fiche!
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>Pochi imesimbwa kwa njia fiche!
 
 • Pochi yako sasa imefungwa na kulindwa
 • Kusaini kwa Taproot kunahitaji kufungua kwa nenosiri
 • Utahitaji nenosiri lako kutumia fedha
 
-🚨 MUHIMU: Hakikisha umehifadhi maneno yako 12 ya urejeshaji!</translation>
+MUHIMU: Hakikisha umehifadhi maneno yako 12 ya urejeshaji!</translation>
     </message>
     <message>
         <source>Address Derivation Unavailable</source>
@@ -3419,10 +3355,10 @@ Fikiria kutumia nenosiri refu na imara zaidi.</translation>
         <translation>Imeshindwa kutengeneza anwani</translation>
     </message>
     <message>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ Uundaji wa anwani umerudisha anwani tupu.
+        <translation>Uundaji wa anwani umerudisha anwani tupu.
 
 Kagua hali ya pochi na ujaribu tena.</translation>
     </message>
@@ -3431,46 +3367,46 @@ Kagua hali ya pochi na ujaribu tena.</translation>
         <translation>Anwani mpya salama dhidi ya kwanta</translation>
     </message>
     <message>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ Hitilafu: Anwani ya mpokeaji inahitajika</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>Hitilafu: Anwani ya mpokeaji inahitajika</translation>
     </message>
     <message>
         <source>A public withdrawal destination is required for this covenant.</source>
         <translation>Mkataba huu unahitaji anwani ya umma ya kutoa fedha.</translation>
     </message>
     <message>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ Hitilafu: Kiasi lazima kizidi 0</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>Hitilafu: Kiasi lazima kizidi 0</translation>
     </message>
     <message>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ Hitilafu: Anwani lengwa ya ulinzi lazima iwe anwani ya dins1 iliyolindwa.
+        <translation>Hitilafu: Anwani lengwa ya ulinzi lazima iwe anwani ya dins1 iliyolindwa.
 Acha mpokeaji wazi ili kuhamisha kwenye tawi lako la faragha.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ Hitilafu: Pochi imefungwa. Ifungue kwanza.</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>Hitilafu: Pochi imefungwa. Ifungue kwanza.</translation>
     </message>
     <message>
         <source>Please unlock your wallet before sending transactions.</source>
         <translation>Fungua pochi yako kabla ya kutuma miamala.</translation>
     </message>
     <message>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 Inaunda PSBT kwa pochi ya maunzi...</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>Inaunda PSBT kwa pochi ya maunzi...</translation>
     </message>
     <message>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ Hitilafu: Imeshindwa kuandaa usainishaji kwa pochi ya maunzi</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>Hitilafu: Imeshindwa kuandaa usainishaji kwa pochi ya maunzi</translation>
     </message>
     <message>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ PSBT ya pochi ya maunzi bado haiwezi kutumia maingizo ya P2MR.</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>PSBT ya pochi ya maunzi bado haiwezi kutumia maingizo ya P2MR.</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ Muamala wa pochi ya maunzi umetumwa!</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>Muamala wa pochi ya maunzi umetumwa!</translation>
     </message>
     <message>
         <source>This recovered wallet can send public transfers only.</source>
@@ -3495,8 +3431,8 @@ Jumla iliyokadiriwa  %3 DIN</translation>
         <translation>Pochi, malipo au ada imebadilika. Kagua malipo tena.</translation>
     </message>
     <message>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 Inachakata muamala...</translation>
+        <source>Processing transaction...</source>
+        <translation>Inachakata muamala...</translation>
     </message>
     <message>
         <source>Processing...</source>
@@ -3507,20 +3443,20 @@ Jumla iliyokadiriwa  %3 DIN</translation>
         <translation>Inatuma muamala...</translation>
     </message>
     <message>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ Kiasi cha mkataba ni kidogo mno baada ya kukata ada isiyobadilika ya matumizi.</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>Kiasi cha mkataba ni kidogo mno baada ya kukata ada isiyobadilika ya matumizi.</translation>
     </message>
     <message>
         <source>Timelock funding requires an upgraded node with contextual lock enforcement active.</source>
         <translation>Kufadhili kufuli la muda kunahitaji nodi iliyoboreshwa inayotekeleza masharti ya kufungwa kulingana na muktadha.</translation>
     </message>
     <message>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ Kufuli la muda wa kulinganisha lazima liwe kati ya vitalu 1 na 65,535.</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>Kufuli la muda wa kulinganisha lazima liwe kati ya vitalu 1 na 65,535.</translation>
     </message>
     <message>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ Kiolezo cha mkataba hakijulikani. Uundaji wa hati mbadala umekataliwa.</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>Kiolezo cha mkataba hakijulikani. Uundaji wa hati mbadala umekataliwa.</translation>
     </message>
     <message>
         <source>Review Public Contract</source>
@@ -3689,8 +3625,8 @@ Label,Address</translation>
         <translation>Hitilafu ya lebo</translation>
     </message>
     <message>
-        <source>✅ Synced</source>
-        <translation>✅ Imesawazishwa</translation>
+        <source>Synced</source>
+        <translation>Imesawazishwa</translation>
     </message>
     <message>
         <source>P2P disabled</source>
@@ -3869,10 +3805,6 @@ Weka anwani lengwa:</translation>
     <message>
         <source>Location</source>
         <translation>Eneo</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>Ilionekana mwisho</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -4295,8 +4227,8 @@ Weka anwani lengwa:</translation>
         <translation>saa (makadirio)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ Utumaji kwa pochi ya maunzi umeandaliwa. Endelea kwenye kichupo cha Maunzi.</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>Utumaji kwa pochi ya maunzi umeandaliwa. Endelea kwenye kichupo cha Maunzi.</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -4446,6 +4378,98 @@ Weka anwani lengwa:</translation>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>Malipo moja yanaweza kubeba sehemu tu ya sarafu zako. Tuma zilizobaki kwa malipo mengine.</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 kati ya %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>Uthibitisho %1 kati ya %2</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>Malipo yote</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>Imethibitishwa</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>Jinsi nodi hii inavyokagua sarafu za kila kitalu, na inachohitaji kwa ajili hiyo.</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>Hakuna kilichotumwa au kupokewa bado.</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>Hivi karibuni ni zawadi za uchimbaji tu. Malipo ya zamani yako chini ya Malipo yote.</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>Malipo ya karibuni</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>Sehemu ya sarafu za pochi hii iliyo kwenye anwani zinazostahimili kompyuta za kwantumu (P2MR).</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>Inasubiri pochi yako</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>Ulichotuma na kupokea mwisho.</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>Sarafu na halving</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>Kila moja ilichimbwa. Hakuna iliyotengenezwa mapema.</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>Malipo ya kitalu kwa miaka. Sehemu iliyojazwa ni sarafu zote zilizochimbwa hadi sasa.</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>Fungua Uchimbaji</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>%1% ya safari. Kitalu hulipa %2 DIN sasa na %3 DIN baadaye.</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>Kompyuta hii haichimbi.</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>%1% ya kasi ya mtandao.</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>Kwa wastani kitalu kimoja kila %1.</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Ilionekana mwisho</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>Kwa sasa Dinero Core huripoti nyakati za shughuli za nodi rika, si ucheleweshaji wa ping kwa kila nodi rika.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Shughuli</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>Maelezo ya nodi rika</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4574,12 +4598,12 @@ Weka anwani lengwa:</translation>
         <translation>Hati zilizolindwa</translation>
     </message>
     <message>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ Huduma ya usuli imewezesha malipo ya faragha</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>Huduma ya usuli imewezesha malipo ya faragha</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 Pochi imefungwa — ifungue kuendelea na malipo ya faragha.</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>Pochi imefungwa — ifungue kuendelea na malipo ya faragha.</translation>
     </message>
     <message>
         <source>Wallet is locked — unlock wallet to continue.</source>
@@ -4712,8 +4736,8 @@ Weka anwani lengwa:</translation>
         <translation>Pochi yako ya Dinero iko tayari kutumiwa</translation>
     </message>
     <message>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ Usanidi wa pochi yako umekamilika.</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>Usanidi wa pochi yako umekamilika.</translation>
     </message>
     <message>
         <source>Wallet Name:</source>
@@ -4744,24 +4768,24 @@ Weka anwani lengwa:</translation>
         <translation>Inaunda pochi...</translation>
     </message>
     <message>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ Hitilafu: Mwongozo wa usanidi haupatikani</translation>
+        <source>Error: Wizard not found</source>
+        <translation>Hitilafu: Mwongozo wa usanidi haupatikani</translation>
     </message>
     <message>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ Hitilafu: Kurasa hazipatikani</translation>
+        <source>Error: Pages not found</source>
+        <translation>Hitilafu: Kurasa hazipatikani</translation>
     </message>
     <message>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ Imeshindwa kurejesha pochi</translation>
+        <source>Wallet restore failed</source>
+        <translation>Imeshindwa kurejesha pochi</translation>
     </message>
     <message>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ Imeshindwa kuunda pochi</translation>
+        <source>Wallet creation failed</source>
+        <translation>Imeshindwa kuunda pochi</translation>
     </message>
     <message>
-        <source>❌ No password provided</source>
-        <translation>❌ Hakuna nenosiri lililowekwa</translation>
+        <source>No password provided</source>
+        <translation>Hakuna nenosiri lililowekwa</translation>
     </message>
     <message>
         <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
@@ -4842,24 +4866,24 @@ Rudi nyuma na uyaandike kwa makini.</translation>
         <translation>Inakagua historia ya Orchard kabla ya kuunda pochi...</translation>
     </message>
     <message>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ Onyesha maneno</translation>
+        <source>Reveal Seed</source>
+        <translation>Onyesha maneno</translation>
     </message>
     <message>
         <source>Retry wallet creation</source>
         <translation>Jaribu kuunda pochi tena</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Uoanifu wa maneno ya urejeshaji na anwani</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Uoanifu wa maneno ya urejeshaji na anwani</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;Maneno yako ya BIP39 hurejesha anwani za Taproot kwenye pochi za Dinero zinazooana.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; anwani za BIP86 &lt;code&gt;din1p...&lt;/code&gt; kwa malipo rahisi kwa simu&lt;br&gt;✅ &lt;b&gt;Salama dhidi ya kwanta:&lt;/b&gt; anwani za P2MR &lt;code&gt;din1r...&lt;/code&gt; za kusudi la 88 zinazotumia ML-DSA-65 katika Qt&lt;br&gt;&lt;br&gt;Funguo za P2MR hutokana na maneno yale yale ya urejeshaji, hivyo kuyarejesha hurejesha pia funguo hizo na fedha zake. Nakala ya akiba ya pochi inahitajika tu kwa funguo za P2MR zilizoingizwa kutoka kwa maneno mengine.</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Maneno yako ya BIP39 hurejesha anwani za Taproot kwenye pochi za Dinero zinazooana.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot:&lt;/b&gt; anwani za BIP86 &lt;code&gt;din1p...&lt;/code&gt; kwa malipo rahisi kwa simu&lt;br&gt;&lt;b&gt;Salama dhidi ya kwanta:&lt;/b&gt; anwani za P2MR &lt;code&gt;din1r...&lt;/code&gt; za kusudi la 88 zinazotumia ML-DSA-65 katika Qt&lt;br&gt;&lt;br&gt;Funguo za P2MR hutokana na maneno yale yale ya urejeshaji, hivyo kuyarejesha hurejesha pia funguo hizo na fedha zake. Nakala ya akiba ya pochi inahitajika tu kwa funguo za P2MR zilizoingizwa kutoka kwa maneno mengine.</translation>
     </message>
     <message>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ Nimeandika maneno yangu ya urejeshaji kwenye karatasi</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>Nimeandika maneno yangu ya urejeshaji kwenye karatasi</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet '%1'. Keep them safe and NEVER share them.</source>
@@ -4890,12 +4914,12 @@ Rudi nyuma na uyaandike kwa makini.</translation>
         <translation>Bonyeza Jaribu tena nodi ikiwa tayari.</translation>
     </message>
     <message>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ Hitilafu: Kidhibiti cha miunganisho hakipatikani</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>Hitilafu: Kidhibiti cha miunganisho hakipatikani</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ Hitilafu: Jina la pochi halipo. Rudi nyuma na uchague jina la pochi kwanza.</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>Hitilafu: Jina la pochi halipo. Rudi nyuma na uchague jina la pochi kwanza.</translation>
     </message>
     <message>
         <source>Preparing wallet '%1'. Orchard history may continue loading after your wallet is ready...</source>
@@ -4906,8 +4930,8 @@ Rudi nyuma na uyaandike kwa makini.</translation>
         <translation>[Maneno ya urejeshaji hayapatikani]</translation>
     </message>
     <message>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 Ficha maneno</translation>
+        <source>Hide Seed</source>
+        <translation>Ficha maneno</translation>
     </message>
     <message>
         <source>[Seed hidden. Click Reveal Seed]</source>
@@ -4938,8 +4962,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 Bila nakala hii ya akiba, hutaweza kurejesha pochi kompyuta yako ikipotea au kuharibika.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ Hitilafu: Pochi imeundwa, lakini hakuna maneno ya urejeshaji yaliyorejeshwa.</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>Hitilafu: Pochi imeundwa, lakini hakuna maneno ya urejeshaji yaliyorejeshwa.</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -4979,8 +5003,8 @@ Bila nakala hii ya akiba, hutaweza kurejesha pochi kompyuta yako ikipotea au kuh
         <translation>Unganisha</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 Kikundi&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Kikundi&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Hosting a pool</source>
@@ -5281,6 +5305,18 @@ Bila nakala hii ya akiba, hutaweza kurejesha pochi kompyuta yako ikipotea au kuh
     <message>
         <source>&lt;span style='color:#ff6b6b;'&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style='color:#ff6b6b;'&gt;Nodi haikurudisha salio halali lililothibitishwa ambalo halijatumika.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>Chimba pamoja na kikundi</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>Wachimbaji katika kikundi hutafuta vitalu pamoja na hugawana kila zawadi kulingana na kazi ya kila mmoja. Unalipwa kiasi kidogo mara kwa mara, moja kwa moja kutoka kwenye kitalu hadi anwani yako. Kikundi cha Dinero huchukua ada ya 10%.</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>Sanidi uchimbaji wa kikundi</translation>
     </message>
 </context>
 <context>
@@ -6107,8 +6143,8 @@ Hii ni mojawapo ya nodi rika ulizosanidi kwa kuanzisha. Ipige marufuku wakati wa
         <translation>Ingiza ufunguo binafsi wa Taproot kwa muundo wa kifafanuzi</translation>
     </message>
     <message>
-        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Kipengele cha hali ya juu:&lt;/b&gt; Tumia tu ikiwa una kifafanuzi cha Taproot (mfano kutoka usanidi wa uchimbaji au pochi nyingine). Watumiaji wengi wanashauriwa kurejesha kwa maneno ya urejeshaji.&lt;/p&gt;</translation>
+        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Kipengele cha hali ya juu:&lt;/b&gt; Tumia tu ikiwa una kifafanuzi cha Taproot (mfano kutoka usanidi wa uchimbaji au pochi nyingine). Watumiaji wengi wanashauriwa kurejesha kwa maneno ya urejeshaji.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>&lt;b&gt;Taproot Descriptor:&lt;/b&gt;</source>
@@ -6560,8 +6596,8 @@ Msimbo: %1</translation>
 <context>
     <name>VaultPanel</name>
     <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Onyesha upya</translation>
+        <source>Refresh</source>
+        <translation>Onyesha upya</translation>
     </message>
     <message>
         <source>–</source>
@@ -6580,8 +6616,8 @@ Msimbo: %1</translation>
         <translation>&lt;span style='color:#d8a37b;'&gt;inaunganisha tena na pochi amilifu…&lt;/span&gt;</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 Hazina ya ukwasi&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Hazina ya ukwasi&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Custodial deposit / withdrawal ledger backed by the daemon's Track-C vault service. Distinct from on-chain script vaults (see Contracts tab). When the daemon starts with an active wallet and no vault address configured, it auto-binds to your wallet's primary address and tracks deposits there; credits open at K=10 confirmations, settle at K=20. This is a separate vault ledger—not your normal wallet balance. Only new payments received at the Vault Deposit Address after binding are credited; existing wallet funds are never imported automatically.</source>
@@ -6745,16 +6781,16 @@ Utahitaji nenosiri hili kufungua pochi na kutuma sarafu.</translation>
         <translation>Weka tena nenosiri</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;Muhimu:&lt;/b&gt; Tunza maneno yako ya urejeshaji salama. Hurejesha anwani zako za Taproot na P2MR. Funguo za P2MR zilizoingizwa kutoka kwa maneno mengine pekee ndizo pia zinahitaji nakala ya akiba ya pochi.</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;Muhimu:&lt;/b&gt; Tunza maneno yako ya urejeshaji salama. Hurejesha anwani zako za Taproot na P2MR. Funguo za P2MR zilizoingizwa kutoka kwa maneno mengine pekee ndizo pia zinahitaji nakala ya akiba ya pochi.</translation>
     </message>
     <message>
-        <source>✅ Passwords match</source>
-        <translation>✅ Manenosiri yanalingana</translation>
+        <source>Passwords match</source>
+        <translation>Manenosiri yanalingana</translation>
     </message>
     <message>
-        <source>❌ Passwords don't match</source>
-        <translation>❌ Manenosiri hayalingani</translation>
+        <source>Passwords don't match</source>
+        <translation>Manenosiri hayalingani</translation>
     </message>
     <message>
         <source>Password must be at least 8 characters long.
@@ -7545,8 +7581,8 @@ Endelea tu baada ya kukagua matokeo. Hii huondoa kizuizi cha ndani bila kuwasili
         <translation>Unda pochi yenye jina kwa maneno yaliyopo ya urejeshaji ya BIP-39</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;Kwa urejeshaji pekee:&lt;/b&gt; Urejeshaji huunda pochi mpya yenye jina kutokana na maneno yako ya urejeshaji.&lt;br&gt;&lt;br&gt;Pochi mpya huundwa pamoja na zilizopo. Hakuna kinachobadilishwa.&lt;br&gt;&lt;br&gt;📱 Kuleta kutoka pochi ya iOS: weka maneno yako 12 hapa chini wakati wa kuhamisha au kurejesha tu.</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;Kwa urejeshaji pekee:&lt;/b&gt; Urejeshaji huunda pochi mpya yenye jina kutokana na maneno yako ya urejeshaji.&lt;br&gt;&lt;br&gt;Pochi mpya huundwa pamoja na zilizopo. Hakuna kinachobadilishwa.&lt;br&gt;&lt;br&gt;Kuleta kutoka pochi ya iOS: weka maneno yako 12 hapa chini wakati wa kuhamisha au kurejesha tu.</translation>
     </message>
     <message>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
@@ -7591,12 +7627,12 @@ able
         <translation>Washa ikiwa maneno yako ya urejeshaji yaliundwa na toleo la zamani la Dinero ambalo huenda lilikuwa na hitilafu ya jumla hakiki.</translation>
     </message>
     <message>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ Muundo unaonekana halali – uhakiki kamili ukibofya Inayofuata &gt;</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>Muundo unaonekana halali – uhakiki kamili ukibofya Inayofuata &gt;</translation>
     </message>
     <message>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ Maneno batili ya urejeshaji (lazima yawe maneno halali 12/15/18/21/24 ya BIP-39)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>Maneno batili ya urejeshaji (lazima yawe maneno halali 12/15/18/21/24 ya BIP-39)</translation>
     </message>
     <message>
         <source>Wallet Name</source>
@@ -7627,8 +7663,8 @@ Hakikisha umeweka maneno halali 12/15/18/21/24 ya urejeshaji ya BIP-39.</transla
         <translation>Urejeshaji haujakamilika</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ Nodi bado inarejesha pochi. Ukurasa wa Pochi unaonyesha maendeleo. Subiri kidogo na ukague orodha ya pochi kabla ya kujaribu tena.</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>Nodi bado inarejesha pochi. Ukurasa wa Pochi unaonyesha maendeleo. Subiri kidogo na ukague orodha ya pochi kabla ya kujaribu tena.</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -7698,16 +7734,16 @@ Msimbo: %1</translation>
         <translation>Chagua mojawapo:</translation>
     </message>
     <message>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 Unda pochi mpya</translation>
+        <source>Create a new wallet</source>
+        <translation>Unda pochi mpya</translation>
     </message>
     <message>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ Urejeshaji wa dharura kwa maneno ya urejeshaji</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>Urejeshaji wa dharura kwa maneno ya urejeshaji</translation>
     </message>
     <message>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 Ingiza kifafanuzi cha Taproot (hali ya juu)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>Ingiza kifafanuzi cha Taproot (hali ya juu)</translation>
     </message>
     <message>
         <source>Wallet name</source>
@@ -7824,28 +7860,28 @@ Anwani zako za Taproot zimerejeshwa. Ili kurejesha fedha za P2MR, nenda kwenye P
         <translation>Pochi ya '%1' imerejeshwa, lakini ukaguzi mpya wa mnyororo umeshindwa%2, hivyo salio na historia huenda havijakamilika. Fungua Pochi na ubofye Kagua pochi upya.</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ Urejeshaji umekamilika: historia ya pochi na anwani zake za P2MR zimekaguliwa hadi anwani 20 mfululizo ambazo hazijatumika.</translation>
+        <source>Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>Urejeshaji umekamilika: historia ya pochi na anwani zake za P2MR zimekaguliwa hadi anwani 20 mfululizo ambazo hazijatumika.</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 Urejeshaji haujakamilika: fungua pochi hii ili ipate historia na fedha zake za P2MR. Hadi hapo salio linaweza kuwa pungufu.</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>Urejeshaji haujakamilika: fungua pochi hii ili ipate historia na fedha zake za P2MR. Hadi hapo salio linaweza kuwa pungufu.</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ Urejeshaji unaendelea: inatafuta historia na fedha za P2MR za pochi hii. Salio linaweza kuwa pungufu hadi ikamilike.</translation>
+        <source>Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>Urejeshaji unaendelea: inatafuta historia na fedha za P2MR za pochi hii. Salio linaweza kuwa pungufu hadi ikamilike.</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ Urejeshaji ulisimama kabla ya kumaliza kutafuta fedha za pochi hii. Fungua pochi ikiwa imefungwa, kisha bofya Kagua pochi upya ili kukamilisha.</translation>
+        <source>The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>Urejeshaji ulisimama kabla ya kumaliza kutafuta fedha za pochi hii. Fungua pochi ikiwa imefungwa, kisha bofya Kagua pochi upya ili kukamilisha.</translation>
     </message>
     <message>
-        <source>⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ Fedha za P2MR za pochi hii haziwezi kurejeshwa kwa maneno yake kwa sababu haina ufunguo mkuu wa P2MR. Zirejeshe kutoka nakala ya akiba ya pochi.</translation>
+        <source>This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>Fedha za P2MR za pochi hii haziwezi kurejeshwa kwa maneno yake kwa sababu haina ufunguo mkuu wa P2MR. Zirejeshe kutoka nakala ya akiba ya pochi.</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ Urejeshaji haukurejesha kila kitu%1. Fungua pochi ikiwa imefungwa, kisha bofya Kagua pochi upya.</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>Urejeshaji haukurejesha kila kitu%1. Fungua pochi ikiwa imefungwa, kisha bofya Kagua pochi upya.</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -8815,6 +8851,26 @@ Iliyorukwa mwisho — nodi moja haikuwa na anwani inayotumika.</translation>
         <source>Ban 24 hours</source>
         <translation>Piga marufuku kwa saa 24</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>Ubora</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Mwelekeo</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>Nodi rika</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Vitalu</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>RecoveryWordsPolicy</name>
@@ -8874,8 +8930,8 @@ Iliyorukwa mwisho — nodi moja haikuwa na anwani inayotumika.</translation>
         <translation>Inasubiri huduma ya usuli ikamilishe kuanza…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ Imeunganishwa na huduma ya usuli</translation>
+        <source>Connected to daemon</source>
+        <translation>Imeunganishwa na huduma ya usuli</translation>
     </message>
 </context>
 <context>
@@ -8925,7 +8981,105 @@ Iliyorukwa mwisho — nodi moja haikuwa na anwani inayotumika.</translation>
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>Vitalu vipya zaidi</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Kitalu %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>Miamala: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>Kitalu hiki kilikulipa %1</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>Kitalu kijacho</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>Inatafuta</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>Inasawazisha</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>RIKA</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>Mtandao wa sasa</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>Kasi ya mtandao</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>Malipo yanayosubiri</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>Zawadi ya kitalu</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Halving ijayo</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>Inasubiri nodi yako</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>Inasawazisha %1%, vitalu %2 vimebaki</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>Inatafuta vitalu vipya zaidi</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Imesasishwa</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>UREFU WA KITALU</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 zinazoingia</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 zinazotoka</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>Onyesha nodi rika zote</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>Nodi yako</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Mtandao</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>RIKA</translation>

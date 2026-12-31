@@ -247,11 +247,6 @@
         <translation>转换失败</translation>
     </message>
     <message>
-        <location filename="../src/bridgewidget.cpp" line="357"/>
-        <source>❌ Conversion failed</source>
-        <translation>❌ 兑换失败</translation>
-    </message>
-    <message>
         <location filename="../src/bridgewidget.cpp" line="380"/>
         <source>Rate updated via WebSocket</source>
         <translation>已通过 WebSocket 更新汇率</translation>
@@ -271,8 +266,8 @@
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1539"/>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ 您的钱包设置已完成。</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>您的钱包设置已完成。</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1545"/>
@@ -301,28 +296,28 @@
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1590"/>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ 错误：未找到向导</translation>
+        <source>Error: Wizard not found</source>
+        <translation>错误：未找到向导</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1600"/>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ 错误：未找到页面</translation>
+        <source>Error: Pages not found</source>
+        <translation>错误：未找到页面</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1621"/>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ 钱包恢复失败</translation>
+        <source>Wallet restore failed</source>
+        <translation>钱包恢复失败</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1633"/>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ 钱包创建失败</translation>
+        <source>Wallet creation failed</source>
+        <translation>钱包创建失败</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1655"/>
-        <source>❌ No password provided</source>
-        <translation>❌ 未提供密码</translation>
+        <source>No password provided</source>
+        <translation>未提供密码</translation>
     </message>
     <message>
         <source>Taproot Address:</source>
@@ -395,11 +390,6 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>请按顺序写下这 12 个单词。妥善保管，切勿分享给任何人。</translation>
     </message>
     <message>
-        <location filename="../src/walletwizard.cpp" line="716"/>
-        <source>⚠️ &lt;b&gt;CRITICAL:&lt;/b&gt; Anyone with these words can access your funds. Write them on paper and store securely. Never take screenshots or save digitally.</source>
-        <translation>⚠️ &lt;b&gt;极其重要：&lt;/b&gt;任何掌握这些单词的人都能动用您的资金。请写在纸上并安全存放。切勿截屏或以数字方式保存。</translation>
-    </message>
-    <message>
         <location filename="../src/walletwizard.cpp" line="725"/>
         <source>[Seed phrase will appear here]</source>
         <translation>[助记词将显示在此处]</translation>
@@ -409,50 +399,28 @@ Please go back and write down your seed phrase carefully.</source>
         <location filename="../src/walletwizard.cpp" line="800"/>
         <location filename="../src/walletwizard.cpp" line="1024"/>
         <location filename="../src/walletwizard.cpp" line="1035"/>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ 显示助记词</translation>
+        <source>Reveal Seed</source>
+        <translation>显示助记词</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="749"/>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 助记词与地址兼容性</translation>
-    </message>
-    <message>
-        <location filename="../src/walletwizard.cpp" line="753"/>
-        <source>&lt;b&gt;Your BIP39 seed phrase works across Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;Mobile restore uses the same seed for Taproot payments. P2MR keys derive from that same seed as mobile support expands.&lt;br&gt;&lt;br&gt;&lt;i&gt;One seed phrase, clear address lanes.&lt;/i&gt;</source>
-        <translation>&lt;b&gt;您的 BIP39 助记词可在各个 Dinero 钱包中通用。&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot 通道：&lt;/b&gt;BIP86 &lt;code&gt;din1p...&lt;/code&gt; 地址，适合移动端支付&lt;br&gt;✅ &lt;b&gt;抗量子通道：&lt;/b&gt;用途 88 的 P2MR &lt;code&gt;din1r...&lt;/code&gt; 地址，在 Qt 中使用 ML-DSA-65&lt;br&gt;&lt;br&gt;移动端恢复使用同一助记词进行 Taproot 支付。随着移动端支持的扩展，P2MR 密钥也从同一助记词派生。&lt;br&gt;&lt;br&gt;&lt;i&gt;一套助记词，清晰的地址通道。&lt;/i&gt;</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>助记词与地址兼容性</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="765"/>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ 我已将助记词记录在纸上</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>我已将助记词记录在纸上</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="791"/>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ 错误：连接管理器不可用</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>错误：连接管理器不可用</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="804"/>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ 错误：缺少钱包名称。请返回并先选择一个钱包名称。</translation>
-    </message>
-    <message>
-        <location filename="../src/walletwizard.cpp" line="836"/>
-        <source>⏱️ Request timed out after 30 seconds.
-
-Please check that:
-• Daemon is running
-• ConnectionManager is connected
-
-Click &apos;Generate Seed&apos; to try again.</source>
-        <translation>⏱️ 请求在 30 秒后超时。
-
-请检查：
-• 守护进程是否正在运行
-• ConnectionManager 是否已连接
-
-点击“生成助记词”重试。</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>错误：缺少钱包名称。请返回并先选择一个钱包名称。</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1023"/>
@@ -461,8 +429,8 @@ Click &apos;Generate Seed&apos; to try again.</source>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1032"/>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 隐藏助记词</translation>
+        <source>Hide Seed</source>
+        <translation>隐藏助记词</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1034"/>
@@ -530,8 +498,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <translation>重新尝试创建钱包</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;您的 BIP39 助记词可在受支持的 Dinero 钱包中恢复 Taproot 地址。&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — 适合移动支付的地址&lt;br&gt;✅ &lt;b&gt;抗量子:&lt;/b&gt; 用途 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — 在 Qt 中使用 ML-DSA-65 的地址&lt;br&gt;&lt;br&gt;P2MR 密钥由同一组助记词派生，恢复助记词即可恢复这些密钥和资金。 只有从其他助记词导入的 P2MR 密钥还需要钱包备份。</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;您的 BIP39 助记词可在受支持的 Dinero 钱包中恢复 Taproot 地址。&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — 适合移动支付的地址&lt;br&gt;&lt;b&gt;抗量子:&lt;/b&gt; 用途 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — 在 Qt 中使用 ML-DSA-65 的地址&lt;br&gt;&lt;br&gt;P2MR 密钥由同一组助记词派生，恢复助记词即可恢复这些密钥和资金。 只有从其他助记词导入的 P2MR 密钥还需要钱包备份。</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet &apos;%1&apos;. Keep them safe and NEVER share them.</source>
@@ -566,8 +534,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <translation>正在准备钱包“%1”。钱包就绪后，Orchard 历史记录可能仍在加载…</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ 错误：钱包已创建，但未返回助记词。</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>错误：钱包已创建，但未返回助记词。</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -924,29 +892,9 @@ Share it with the payer from the Dinero phone app (DineroDPI) or another Dinero 
 <context>
     <name>EscrowWidget</name>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="55"/>
-        <source>&lt;h2&gt;⚖️ Smart Contract Escrow&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;⚖️ 智能合约托管&lt;/h2&gt;</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="56"/>
         <source>0 active contracts</source>
         <translation>0 个活动合约</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="59"/>
-        <source>➕ Create New Escrow</source>
-        <translation>➕ 创建新托管</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="62"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 刷新</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="63"/>
-        <source>📥 Export CSV</source>
-        <translation>📥 导出 CSV</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="76"/>
@@ -957,26 +905,6 @@ Share it with the payer from the Dinero phone app (DineroDPI) or another Dinero 
         <location filename="../src/escrowwidget.cpp" line="125"/>
         <source>Selected Contract Details</source>
         <translation>所选合约详情</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="140"/>
-        <source>📋 Copy P2SH</source>
-        <translation>📋 复制 P2SH</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="142"/>
-        <source>📱 Show QR</source>
-        <translation>📱 显示二维码</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="145"/>
-        <source>📜 View Script</source>
-        <translation>📜 查看脚本</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="147"/>
-        <source>💾 Export Sighash</source>
-        <translation>💾 导出 sighash</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="155"/>
@@ -1041,26 +969,6 @@ Share it with the payer from the Dinero phone app (DineroDPI) or another Dinero 
         <translation>&lt;b&gt;时间锁进度：&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="204"/>
-        <source>✅ Release Funds to Seller</source>
-        <translation>✅ 向卖方释放资金</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="208"/>
-        <source>↩️ Refund to Buyer</source>
-        <translation>↩️ 退款给买方</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="212"/>
-        <source>🔍 View Full Details</source>
-        <translation>🔍 查看完整详情</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="215"/>
-        <source>📥 Import Signatures</source>
-        <translation>📥 导入签名</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="227"/>
         <source>&lt;b&gt;Event Log:&lt;/b&gt;</source>
         <translation>&lt;b&gt;事件日志：&lt;/b&gt;</translation>
@@ -1096,11 +1004,6 @@ Share it with the payer from the Dinero phone app (DineroDPI) or another Dinero 
         <location filename="../src/escrowwidget.cpp" line="337"/>
         <source>Refund to Buyer</source>
         <translation>退款给买方</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="378"/>
-        <source>✅ Copied!</source>
-        <translation>✅ 已复制！</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="398"/>
@@ -1306,11 +1209,6 @@ Bridge conversion uses locked exchange rate.</source>
         <translation>&lt;b&gt;已解码脚本：&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="1225"/>
-        <source>📋 Copy Script</source>
-        <translation>📋 复制脚本</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="1252"/>
         <source>No Address</source>
         <translation>没有地址</translation>
@@ -1330,17 +1228,6 @@ Bridge conversion uses locked exchange rate.</source>
         <location filename="../src/escrowwidget.cpp" line="1296"/>
         <source>Failed to generate QR code.</source>
         <translation>生成二维码失败。</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1310"/>
-        <source>📋 Copy to Clipboard</source>
-        <translation>📋 复制到剪贴板</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1318"/>
-        <location filename="../src/escrowwidget.cpp" line="1447"/>
-        <source>💾 Save QR Image</source>
-        <translation>💾 保存二维码图片</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="1329"/>
@@ -1364,11 +1251,6 @@ Bridge conversion uses locked exchange rate.</source>
         <location filename="../src/escrowwidget.cpp" line="1351"/>
         <source>Sighash QR Code - Offline Signing</source>
         <translation>sighash 二维码 — 离线签名</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1357"/>
-        <source>&lt;h3&gt;📱 Sighash QR Code&lt;/h3&gt;</source>
-        <translation>&lt;h3&gt;📱 sighash 二维码&lt;/h3&gt;</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="1362"/>
@@ -1400,39 +1282,14 @@ Please use the JSON file export method instead.</source>
 请改用 JSON 文件导出方式。</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="1425"/>
-        <source>&lt;b&gt;Instructions for Offline Signing:&lt;/b&gt;&lt;br&gt;1. Scan this QR code with your offline signing device&lt;br&gt;2. Sign the sighash with your private key(s)&lt;br&gt;3. The signed transaction can be returned via QR or JSON file&lt;br&gt;4. Use &apos;📥 Import Signatures&apos; to complete the transaction</source>
-        <translation>&lt;b&gt;离线签名说明：&lt;/b&gt;&lt;br&gt;1. 使用您的离线签名设备扫描此二维码&lt;br&gt;2. 用您的私钥对 sighash 进行签名&lt;br&gt;3. 已签名的交易可通过二维码或 JSON 文件返回&lt;br&gt;4. 使用“📥 导入签名”完成该交易</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1440"/>
-        <source>📋 Copy JSON</source>
-        <translation>📋 复制 JSON</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="1479"/>
         <source>Import Signed Transaction from QR</source>
         <translation>从二维码导入已签名交易</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="1485"/>
-        <source>&lt;h3&gt;📱 Import Signed Transaction&lt;/h3&gt;</source>
-        <translation>&lt;h3&gt;📱 导入已签名交易&lt;/h3&gt;</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1490"/>
-        <source>&lt;b&gt;Import Methods:&lt;/b&gt;&lt;br&gt;&lt;br&gt;1. &lt;b&gt;Paste JSON Data:&lt;/b&gt; Copy signed transaction JSON and paste below&lt;br&gt;2. &lt;b&gt;Load from File:&lt;/b&gt; Use the &apos;📥 Import Signatures&apos; button instead&lt;br&gt;3. &lt;b&gt;Scan QR (Future):&lt;/b&gt; Camera-based QR scanning coming soon</source>
-        <translation>&lt;b&gt;导入方式：&lt;/b&gt;&lt;br&gt;&lt;br&gt;1. &lt;b&gt;粘贴 JSON 数据：&lt;/b&gt;复制已签名交易的 JSON 并粘贴到下方&lt;br&gt;2. &lt;b&gt;从文件加载：&lt;/b&gt;改用“📥 导入签名”按钮&lt;br&gt;3. &lt;b&gt;扫描二维码（后续支持）：&lt;/b&gt;基于摄像头的二维码扫描即将推出</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="1501"/>
         <source>Paste signed transaction JSON here...</source>
         <translation>在此粘贴已签名交易的 JSON…</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1509"/>
-        <source>✅ Import and Broadcast</source>
-        <translation>✅ 导入并广播</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="1515"/>
@@ -1472,21 +1329,11 @@ Please ensure the transaction has been signed.</source>
 <context>
     <name>HardwareWalletWidget</name>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="200"/>
-        <source>🔐 Hardware Wallet Integration</source>
-        <translation>🔐 硬件钱包集成</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="205"/>
         <source>Sign transactions using hardware wallets (Coldcard, Ledger, Trezor, Keystone, etc.)
 PSBT here means Partially Signed Dinero Transaction. It is a binary signing container shown as Base64 for copy/paste, files, and QR transfer.</source>
         <translation>使用硬件钱包（Coldcard、Ledger、Trezor、Keystone 等）签署交易
 此处的 PSBT 指“部分签名的 Dinero 交易”。它是一种二进制签名容器，以 Base64 形式显示，便于复制粘贴、文件传输和二维码传输。</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="234"/>
-        <source>📋 How it works</source>
-        <translation>📋 工作原理</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="236"/>
@@ -1518,11 +1365,6 @@ PSBT here means Partially Signed Dinero Transaction. It is a binary signing cont
         <translation>在此粘贴部分签名的 Dinero 交易，或在“发送”标签页中创建一笔…</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="273"/>
-        <source>📤 Export to Hardware Wallet</source>
-        <translation>📤 导出到硬件钱包</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="276"/>
         <source>Export Path:</source>
         <translation>导出路径：</translation>
@@ -1544,11 +1386,6 @@ PSBT here means Partially Signed Dinero Transaction. It is a binary signing cont
         <translation>将 Dinero PSBT 导出到文件</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="307"/>
-        <source>📥 Import from Hardware Wallet</source>
-        <translation>📥 从硬件钱包导入</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="310"/>
         <source>Import Path:</source>
         <translation>导入路径：</translation>
@@ -1564,34 +1401,14 @@ PSBT here means Partially Signed Dinero Transaction. It is a binary signing cont
         <translation>导入已签名的 Dinero PSBT</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="340"/>
-        <source>🔍 Analyze Dinero PSBT</source>
-        <translation>🔍 分析 Dinero PSBT</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="347"/>
-        <source>🔌 Sign via Connected USB</source>
-        <translation>🔌 通过已连接的 USB 签名</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="349"/>
         <source>Connect a USB device with direct PSBT-signing support in the USB tab, then sign the PSBT currently loaded here.</source>
         <translation>请在 USB 标签页中连接支持直接 PSBT 签名的 USB 设备，然后对此处已加载的 PSBT 进行签名。</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="352"/>
-        <source>✅ Finalize Dinero PSBT</source>
-        <translation>✅ 最终化 Dinero PSBT</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="354"/>
         <source>Attempt to finalize the current Partially Signed Dinero Transaction and extract a broadcastable transaction.</source>
         <translation>尝试最终化当前部分签名的 Dinero 交易，并提取可广播的交易。</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="357"/>
-        <source>📡 Broadcast Transaction</source>
-        <translation>📡 广播交易</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="359"/>
@@ -1603,11 +1420,6 @@ PSBT here means Partially Signed Dinero Transaction. It is a binary signing cont
         <location filename="../src/hardwarewalletwidget.cpp" line="457"/>
         <source>Ready</source>
         <translation>就绪</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="385"/>
-        <source>📋 QR Code Workflow</source>
-        <translation>📋 二维码工作流程</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="387"/>
@@ -1636,24 +1448,9 @@ PSBT here means Partially Signed Dinero Transaction. It is a binary signing cont
         <translation>在此粘贴部分签名的 Dinero 交易…</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="421"/>
-        <source>📱 QR Code Display</source>
-        <translation>📱 二维码显示</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="429"/>
         <source>QR code will appear here</source>
         <translation>二维码将显示在此处</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="441"/>
-        <source>📤 Show QR Code</source>
-        <translation>📤 显示二维码</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="447"/>
-        <source>📥 Scan Signed QR</source>
-        <translation>📥 扫描已签名二维码</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="450"/>
@@ -1697,11 +1494,6 @@ PSBT here means Partially Signed Dinero Transaction. It is a binary signing cont
         <translation>正在分析 Dinero PSBT，然后显示二维码…</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="595"/>
-        <source>🔌 USB Hardware Wallets</source>
-        <translation>🔌 USB 硬件钱包</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="597"/>
         <source>Current USB status:
 • Device detection is experimental and depends on backend USB support
@@ -1723,25 +1515,9 @@ Click &apos;Detect Devices&apos; to check whether this daemon build can see conn
 点击“检测设备”以查看此守护进程版本能否识别已连接的 USB 钱包。</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="612"/>
-        <source>🔍 Device Detection</source>
-        <translation>🔍 设备检测</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="615"/>
         <source>Connected Devices:</source>
         <translation>已连接设备：</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="621"/>
-        <source>🔄 Detect Devices</source>
-        <translation>🔄 检测设备</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="625"/>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1582"/>
-        <source>🔌 Connect</source>
-        <translation>🔌 连接</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="628"/>
@@ -1749,29 +1525,14 @@ Click &apos;Detect Devices&apos; to check whether this daemon build can see conn
         <translation>检测完成后，打开受支持的 USB 设备会话。是否支持直接签名取决于设备系列。</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="651"/>
-        <source>🏷️ Address Verification</source>
-        <translation>🏷️ 地址验证</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="654"/>
         <source>Derivation Path:</source>
         <translation>派生路径：</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="661"/>
-        <source>📥 Get Address</source>
-        <translation>📥 获取地址</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="663"/>
         <source>Fetch the address for the derivation path from the active USB session.</source>
         <translation>从活动 USB 会话获取该派生路径对应的地址。</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="666"/>
-        <source>👁️ Verify on Device</source>
-        <translation>👁️ 在设备上验证</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="668"/>
@@ -1785,11 +1546,6 @@ Click &apos;Detect Devices&apos; to check whether this daemon build can see conn
         <translation>尚未获取地址。</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="682"/>
-        <source>🧾 Watch-Only Descriptor Export</source>
-        <translation>🧾 仅观察描述符导出</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="685"/>
         <source>Account Path:</source>
         <translation>账户路径：</translation>
@@ -1800,19 +1556,9 @@ Click &apos;Detect Devices&apos; to check whether this daemon build can see conn
         <translation>描述符策略：</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="699"/>
-        <source>🧾 Export Account Descriptors</source>
-        <translation>🧾 导出账户描述符</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="701"/>
         <source>Export receive/change descriptors and the account xpub from the active USB session.</source>
         <translation>从活动 USB 会话导出接收/找零描述符以及账户 xpub。</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="704"/>
-        <source>📥 Import Into Active Wallet</source>
-        <translation>📥 导入到活动钱包</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="706"/>
@@ -1828,11 +1574,6 @@ Click &apos;Detect Devices&apos; to check whether this daemon build can see conn
         <location filename="../src/hardwarewalletwidget.cpp" line="724"/>
         <source>USB capability unknown until detection runs</source>
         <translation>在执行检测之前，USB 能力未知</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="729"/>
-        <source>📝 Activity Log</source>
-        <translation>📝 活动日志</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="761"/>
@@ -1865,36 +1606,6 @@ Click &apos;Detect Devices&apos; to check whether this daemon build can see conn
         <translation>正在广播最终交易…</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="891"/>
-        <source>🔍 Detecting USB hardware wallets...</source>
-        <translation>🔍 正在检测 USB 硬件钱包…</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="902"/>
-        <source>🔌 Disconnecting active USB session...</source>
-        <translation>🔌 正在断开活动 USB 会话…</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="925"/>
-        <source>🔌 Opening USB session...</source>
-        <translation>🔌 正在打开 USB 会话…</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="952"/>
-        <source>📥 Fetching address from active USB session...</source>
-        <translation>📥 正在从活动 USB 会话获取地址…</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="982"/>
-        <source>👁️ Waiting for device address confirmation...</source>
-        <translation>👁️ 正在等待设备确认地址…</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1008"/>
-        <source>🧾 Exporting account descriptors...</source>
-        <translation>🧾 正在导出账户描述符…</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1025"/>
         <source>Import Watch-Only Descriptors</source>
         <translation>导入仅观察描述符</translation>
@@ -1905,156 +1616,14 @@ Click &apos;Detect Devices&apos; to check whether this daemon build can see conn
         <translation>是否将导出的接收/找零描述符作为仅观察描述符导入当前已加载的钱包？</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1033"/>
-        <source>📥 Importing watch-only descriptors into the active wallet...</source>
-        <translation>📥 正在将仅观察描述符导入活动钱包…</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1116"/>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1196"/>
-        <source>❌ PSBT analysis failed; QR was not displayed.</source>
-        <translation>❌ PSBT 分析失败；未显示二维码。</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1128"/>
-        <source>❌ USB operation failed</source>
-        <translation>❌ USB 操作失败</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1131"/>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1249"/>
-        <source>❌ USB signing failed</source>
-        <translation>❌ USB 签名失败</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1135"/>
-        <source>❌ Operation failed</source>
-        <translation>❌ 操作失败</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1153"/>
-        <source>✅ Export complete</source>
-        <translation>✅ 导出完成</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1157"/>
-        <source>❌ Export failed</source>
-        <translation>❌ 导出失败</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1167"/>
-        <source>❌ Import failed</source>
-        <translation>❌ 导入失败</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1184"/>
-        <source>✅ Analysis complete; QR ready</source>
-        <translation>✅ 分析完成；二维码已就绪</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1189"/>
-        <source>✅ Analysis complete</source>
-        <translation>✅ 分析完成</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1194"/>
-        <source>❌ Analysis failed</source>
-        <translation>❌ 分析失败</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1266"/>
-        <source>⚠️ No address returned</source>
-        <translation>⚠️ 未返回地址</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1267"/>
         <source>No address returned.</source>
         <translation>未返回地址。</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1314"/>
-        <source>✅ Account descriptors exported</source>
-        <translation>✅ 账户描述符已导出</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1322"/>
-        <source>⚠️ Descriptor import returned an unexpected response</source>
-        <translation>⚠️ 描述符导入返回了意外响应</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1328"/>
-        <source>⚠️ Descriptor import returned incomplete results</source>
-        <translation>⚠️ 描述符导入返回的结果不完整</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1352"/>
-        <source>❌ Watch-only descriptor import failed</source>
-        <translation>❌ 仅观察描述符导入失败</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1357"/>
-        <source>✅ Watch-only descriptors imported into the active wallet</source>
-        <translation>✅ 仅观察描述符已导入活动钱包</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1373"/>
-        <source>❌ Finalize failed</source>
-        <translation>❌ 最终化失败</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1392"/>
-        <source>✅ Finalized. Ready to broadcast</source>
-        <translation>✅ 已最终化。可以广播</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1395"/>
-        <source>⚠️ Finalization incomplete</source>
-        <translation>⚠️ 最终化未完成</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1406"/>
-        <source>❌ Broadcast failed</source>
-        <translation>❌ 广播失败</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1436"/>
-        <source>⚠️ No USB hardware wallets found</source>
-        <translation>⚠️ 未找到 USB 硬件钱包</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1492"/>
-        <source>❌ Device detection failed</source>
-        <translation>❌ 设备检测失败</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1561"/>
-        <source>ℹ️ USB session closed</source>
-        <translation>ℹ️ USB 会话已关闭</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1575"/>
-        <source>🔌 Disconnect</source>
-        <translation>🔌 断开连接</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1576"/>
         <source>Close the active USB hardware-wallet session.</source>
         <translation>关闭活动的 USB 硬件钱包会话。</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1631"/>
-        <source>✅ Signed Dinero PSBT ready to broadcast</source>
-        <translation>✅ 已签名的 Dinero PSBT 可以广播</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1637"/>
-        <source>✅ Signed Dinero PSBT imported</source>
-        <translation>✅ 已导入已签名的 Dinero PSBT</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1640"/>
-        <source>⚠️ Dinero PSBT still needs more signatures</source>
-        <translation>⚠️ 该 Dinero PSBT 仍需要更多签名</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1656"/>
@@ -2329,8 +1898,8 @@ Click &apos;Detect Devices&apos; to check whether this daemon build can see conn
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1827"/>
-        <source>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;⚠️ &lt;b&gt;高级功能：&lt;/b&gt;仅当您拥有 Taproot 描述符（例如来自挖矿配置或其他钱包）时才使用此功能。对大多数用户而言，推荐使用助记词恢复。&lt;/p&gt;</translation>
+        <source>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;&lt;b&gt;高级功能：&lt;/b&gt;仅当您拥有 Taproot 描述符（例如来自挖矿配置或其他钱包）时才使用此功能。对大多数用户而言，推荐使用助记词恢复。&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1837"/>
@@ -2454,8 +2023,8 @@ Please wait — do NOT close or restart. The wallet opens automatically once the
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2126"/>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 正在重试区块链扫描…</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>正在重试区块链扫描…</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2203"/>
@@ -2563,11 +2132,6 @@ Please wait — do NOT close or restart. The wallet opens automatically once the
         <translation>加密钱包</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2515"/>
-        <source>Network Info</source>
-        <translation>网络信息</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2519"/>
         <source>Height: -</source>
         <translation>高度：-</translation>
@@ -2602,11 +2166,6 @@ Please wait — do NOT close or restart. The wallet opens automatically once the
         <location filename="../src/mainwindow.cpp" line="2525"/>
         <source>Next Reward: -</source>
         <translation>下次奖励：-</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2544"/>
-        <source>v7 Consensus Health</source>
-        <translation>v7 共识健康状况</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2553"/>
@@ -2657,21 +2216,6 @@ Please wait — do NOT close or restart. The wallet opens automatically once the
         <location filename="../src/mainwindow.cpp" line="2606"/>
         <source>Latest Blocks</source>
         <translation>最新区块</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2615"/>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>来自您节点的最新区块。双击某个区块可在浏览器中打开它。</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2621"/>
-        <source>Open Explorer</source>
-        <translation>打开区块浏览器</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2623"/>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>在单独的窗口中搜索区块、交易和地址。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2644"/>
@@ -2737,11 +2281,6 @@ Please wait — do NOT close or restart. The wallet opens automatically once the
         <translation>GPU 温度/风扇：--</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2760"/>
-        <source>📦 Mempool</source>
-        <translation>📦 内存池</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2765"/>
         <source>Loading…</source>
         <translation>正在加载…</translation>
@@ -2755,16 +2294,6 @@ Please wait — do NOT close or restart. The wallet opens automatically once the
         <location filename="../src/mainwindow.cpp" line="2782"/>
         <source>Transactions currently held by this local node</source>
         <translation>此本地节点当前保存的交易</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2787"/>
-        <source>🌐 Peers</source>
-        <translation>🌐 对等节点</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2789"/>
-        <source>0 peers</source>
-        <translation>0 个对等节点</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2791"/>
@@ -2787,8 +2316,8 @@ Validation requires that node&apos;s authenticated blockchain RPC.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2833"/>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ 最近的警报</translation>
+        <source>Recent Alerts</source>
+        <translation>最近的警报</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2841"/>
@@ -2797,18 +2326,13 @@ Validation requires that node&apos;s authenticated blockchain RPC.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2848"/>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 导出指标（JSON/CSV）</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>导出指标（JSON/CSV）</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2860"/>
         <source>Overview</source>
         <translation>概览</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2869"/>
-        <source>🔐 HD Wallet</source>
-        <translation>🔐 HD 钱包</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2877"/>
@@ -2819,21 +2343,6 @@ Validation requires that node&apos;s authenticated blockchain RPC.</source>
         <location filename="../src/mainwindow.cpp" line="2878"/>
         <source>Create a secure BIP-39 HD wallet with Taproot and quantum-safe address support</source>
         <translation>创建一个安全的 BIP-39 HD 钱包，支持 Taproot 和抗量子地址</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2881"/>
-        <source>🆕 Create Wallet / Emergency Restore</source>
-        <translation>🆕 创建钱包 / 紧急恢复</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2882"/>
-        <source>🆕 Create/Restore Wallet</source>
-        <translation>🆕 创建/恢复钱包</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2885"/>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 重新扫描钱包</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2887"/>
@@ -2847,28 +2356,13 @@ Validation requires that node&apos;s authenticated blockchain RPC.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2909"/>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 助记词与地址兼容性</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2913"/>
-        <source>&lt;b&gt;One seed, two address lanes.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores the same wallet across Dinero Qt and mobile. &lt;b&gt;BIP86 Taproot&lt;/b&gt; addresses (&lt;code&gt;din1p...&lt;/code&gt;) are the mobile-friendly payment lane. &lt;b&gt;Purpose 88 P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) are the quantum-safe lane using ML-DSA-65 signatures.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile (iOS Wallet) - seed-compatible Taproot payments; P2MR keys derive from the same seed as mobile support expands</source>
-        <translation>&lt;b&gt;一套助记词，两条地址通道。&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 助记词&lt;/b&gt;可在 Dinero Qt 和移动端恢复同一个钱包。&lt;b&gt;BIP86 Taproot&lt;/b&gt; 地址（&lt;code&gt;din1p...&lt;/code&gt;）是适合移动端的支付通道。&lt;b&gt;用途 88 的 P2MR&lt;/b&gt; 地址（&lt;code&gt;din1r...&lt;/code&gt;）是使用 ML-DSA-65 签名的抗量子通道。&lt;br&gt;&lt;br&gt;✅ 桌面端（Qt 钱包）— 全节点、挖矿、Taproot、P2MR 抗量子收付&lt;br&gt;✅ 移动端（iOS 钱包）— 助记词兼容的 Taproot 支付；随着移动端支持的扩展，P2MR 密钥也从同一助记词派生</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2924"/>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 助记词备份 / 移动端恢复</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>助记词与地址兼容性</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2926"/>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
         <translation>显示助记词备份指引。加固型钱包在设置完成后可能不允许重新导出助记词。</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2933"/>
-        <source>💰 Balance</source>
-        <translation>💰 余额</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2940"/>
@@ -3044,8 +2538,8 @@ Select private/transparent on the Send tab.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3201"/>
-        <source>📤 Send / Convert</source>
-        <translation>📤 发送 / 兑换</translation>
+        <source>Send / Convert</source>
+        <translation>发送 / 兑换</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3214"/>
@@ -3177,20 +2671,9 @@ CTV 模板承诺确切的输出集合。
         <translation>输入 Tapscript 十六进制数据…</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3483"/>
-        <location filename="../src/mainwindow.cpp" line="6434"/>
-        <source>📤 Send Transaction</source>
-        <translation>📤 发送交易</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3485"/>
         <source>Sign and broadcast with software wallet</source>
         <translation>使用软件钱包签名并广播</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3490"/>
-        <source>🔐 Hardware Wallet PSBT</source>
-        <translation>🔐 硬件钱包 PSBT</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3507"/>
@@ -3209,19 +2692,9 @@ CTV 模板承诺确切的输出集合。
         <translation>发送</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3531"/>
-        <source>📥 Receive</source>
-        <translation>📥 接收</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3549"/>
         <source>Derive a new address of the currently selected type</source>
         <translation>派生一个当前所选类型的新地址</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3577"/>
-        <source>📋 Reload</source>
-        <translation>📋 重新加载</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3584"/>
@@ -3229,32 +2702,14 @@ CTV 模板承诺确切的输出集合。
         <translation>接收</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3593"/>
-        <source>📜 Transaction History</source>
-        <translation>📜 交易历史</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3598"/>
         <source>View:</source>
         <translation>视图：</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3611"/>
-        <location filename="../src/mainwindow.cpp" line="3649"/>
-        <location filename="../src/mainwindow.cpp" line="4843"/>
-        <location filename="../src/mainwindow.cpp" line="4939"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 刷新</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3634"/>
         <source>Transactions</source>
         <translation>交易</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3644"/>
-        <source>🔗 Unspent Outputs (UTXOs)</source>
-        <translation>🔗 未花费输出（UTXO）</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3670"/>
@@ -3366,9 +2821,9 @@ CTV 模板承诺确切的输出集合。
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4077"/>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ 挖矿&lt;/h2&gt;&lt;p&gt;&lt;b&gt;使用命令行矿工：&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. 在“钱包”标签页中生成地址&lt;/p&gt;&lt;p&gt;2. 在终端中运行：&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;挖矿&lt;/h2&gt;&lt;p&gt;&lt;b&gt;使用命令行矿工：&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. 在“钱包”标签页中生成地址&lt;/p&gt;&lt;p&gt;2. 在终端中运行：&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -3704,8 +3159,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4838"/>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 已连接的对等节点</translation>
+        <source>Connected Peers</source>
+        <translation>已连接的对等节点</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4844"/>
@@ -3744,8 +3199,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4897"/>
-        <source>❌ Disconnect</source>
-        <translation>❌ 断开连接</translation>
+        <source>Disconnect</source>
+        <translation>断开连接</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4898"/>
@@ -3754,8 +3209,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4902"/>
-        <source>🚫 Ban</source>
-        <translation>🚫 封禁</translation>
+        <source>Ban</source>
+        <translation>封禁</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4903"/>
@@ -3764,8 +3219,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4908"/>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 全部重新连接</translation>
+        <source>Reconnect All</source>
+        <translation>全部重新连接</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4909"/>
@@ -3774,8 +3229,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4914"/>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 复制诊断信息</translation>
+        <source>Copy Diagnostics</source>
+        <translation>复制诊断信息</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4915"/>
@@ -3789,8 +3244,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4934"/>
-        <source>📋 Block Template</source>
-        <translation>📋 区块模板</translation>
+        <source>Block Template</source>
+        <translation>区块模板</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4940"/>
@@ -3879,13 +3334,13 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5142"/>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ 设置与备份</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>设置与备份</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5149"/>
-        <source>📁 Node Runtime</source>
-        <translation>📁 节点运行时</translation>
+        <source>Node Runtime</source>
+        <translation>节点运行时</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5174"/>
@@ -3945,13 +3400,13 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5249"/>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 打开数据目录</translation>
+        <source>Open Data Directory</source>
+        <translation>打开数据目录</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5256"/>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ 打开链数据库</translation>
+        <source>Open Chain Database</source>
+        <translation>打开链数据库</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5264"/>
@@ -3980,8 +3435,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5300"/>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 开发者菜单</translation>
+        <source>Developer Menu</source>
+        <translation>开发者菜单</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5304"/>
@@ -4020,8 +3475,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5394"/>
-        <source>💾 Backup</source>
-        <translation>💾 备份</translation>
+        <source>Backup</source>
+        <translation>备份</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5398"/>
@@ -4030,8 +3485,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5411"/>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 备份钱包数据</translation>
+        <source>Backup Wallet Data</source>
+        <translation>备份钱包数据</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5413"/>
@@ -4056,11 +3511,6 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <location filename="../src/mainwindow.cpp" line="5463"/>
         <source>Copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>复制 wallets/、hd_wallet/、钱包注册表以及本地 SV2 矿池密钥。</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="5468"/>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ 备份链数据</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5470"/>
@@ -4262,18 +3712,18 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5986"/>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ 新地址生成成功！</translation>
+        <source>New address generated successfully!</source>
+        <translation>新地址生成成功！</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5999"/>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ 地址生成返回了空结果</translation>
+        <source>Address generation returned empty result</source>
+        <translation>地址生成返回了空结果</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6028"/>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ 私密接收地址是由钱包生成的私密地址。请直接复制该地址，或在上方查看其底层的 Taproot 详情。</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>私密接收地址是由钱包生成的私密地址。请直接复制该地址，或在上方查看其底层的 Taproot 详情。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6040"/>
@@ -4297,8 +3747,8 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6396"/>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ 钱包扫描完成</translation>
+        <source>Wallet scan complete</source>
+        <translation>钱包扫描完成</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6412"/>
@@ -4308,13 +3758,13 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
     <message>
         <location filename="../src/mainwindow.cpp" line="6502"/>
         <location filename="../src/mainwindow.cpp" line="6614"/>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ 交易发送成功！</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>交易发送成功！</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6526"/>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ 交易已创建并签名！正在广播…</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>交易已创建并签名！正在广播…</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="7182"/>
@@ -4331,28 +3781,6 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <location filename="../src/mainwindow.cpp" line="7188"/>
         <source>Local node returned an invalid response</source>
         <translation>本地节点返回了无效响应</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7321"/>
-        <source>Poor connectivity</source>
-        <translation>连接质量较差</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7324"/>
-        <source>Good connectivity</source>
-        <translation>连接质量良好</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7364"/>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>Dinero Core 目前报告的是对等节点活动时间戳，而非每个对等节点的 ping 延迟。</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7454"/>
-        <location filename="../src/mainwindow.cpp" line="8480"/>
-        <location filename="../src/mainwindow.cpp" line="16928"/>
-        <source>✅ Fully synced!</source>
-        <translation>✅ 已完全同步！</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="7469"/>
@@ -4433,12 +3861,6 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>双击以添加标签</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="7942"/>
-        <location filename="../src/mainwindow.cpp" line="8038"/>
-        <source>📋 Copy</source>
-        <translation>📋 复制</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="8086"/>
         <source>Mempool: unavailable</source>
         <translation>内存池：不可用</translation>
@@ -4470,8 +3892,8 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="8277"/>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 欢迎使用 Dinero！&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;欢迎使用 Dinero！&lt;/h2&gt;</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="8373"/>
@@ -4826,8 +4248,8 @@ Mining rewards will be sent to your wallet&apos;s Taproot address.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11743"/>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ GPU 正在初始化…</translation>
+        <source>GPU Initializing...</source>
+        <translation>GPU 正在初始化…</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11815"/>
@@ -4874,8 +4296,8 @@ Set the Pool Endpoint in the Mining tab, for example:
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11990"/>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ 正在初始化…</translation>
+        <source>Initializing...</source>
+        <translation>正在初始化…</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="12094"/>
@@ -5004,8 +4426,8 @@ This can take time and lock some wallet actions until complete.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="12942"/>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ 钱包与链不同步：所选输入不在活动 UTXO 集中。请重新扫描钱包后重试。</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>钱包与链不同步：所选输入不在活动 UTXO 集中。请重新扫描钱包后重试。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="12957"/>
@@ -5246,11 +4668,11 @@ Continue?</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="13766"/>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click &apos;Start Daemon&apos; when ready to restart.</source>
-        <translation>✅ 所有守护进程已停止
+        <translation>所有守护进程已停止
 
 数据库文件已解锁。
 准备好重新启动时，请点击“启动守护进程”。</translation>
@@ -5288,11 +4710,11 @@ Click &apos;Start Daemon&apos; when ready to restart.</source>
     <message>
         <location filename="../src/mainwindow.cpp" line="13923"/>
         <location filename="../src/mainwindow.cpp" line="13981"/>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ 钱包未加密。
+        <translation>钱包未加密。
 
 无需解锁。
 请使用“加密钱包”来保护私钥。</translation>
@@ -5317,19 +4739,6 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>成功</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="13956"/>
-        <source>✅ Wallet unlocked successfully!
-
-• Taproot signing is now enabled
-• Wallet will auto-lock in 1 hour
-• You can now spend P2TR outputs and sign transactions</source>
-        <translation>✅ 钱包解锁成功！
-
-• Taproot 签名现已启用
-• 钱包将在 1 小时后自动锁定
-• 您现在可以花费 P2TR 输出并签署交易</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="13991"/>
         <location filename="../src/mainwindow.cpp" line="14022"/>
         <location filename="../src/mainwindow.cpp" line="14341"/>
@@ -5344,12 +4753,12 @@ Use Encrypt Wallet to protect private keys.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14029"/>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 钱包锁定成功！
+        <translation>钱包锁定成功！
 
 • Taproot 签名现已禁用
 • 私钥已受到保护
@@ -5389,8 +4798,8 @@ Use Encrypt Wallet to protect private keys.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14204"/>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ 请选择或解锁钱包以发送交易</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>请选择或解锁钱包以发送交易</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14245"/>
@@ -5494,23 +4903,23 @@ Use Encrypt Wallet to protect private keys.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14508"/>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ 请创建或恢复钱包以发送交易</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>请创建或恢复钱包以发送交易</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14511"/>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 区块链正在重新扫描…请稍候。</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>区块链正在重新扫描…请稍候。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14514"/>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 钱包已锁定。请解锁以发送交易。</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>钱包已锁定。请解锁以发送交易。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14525"/>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ 钱包已解锁。可以发送交易。</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>钱包已解锁。可以发送交易。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14548"/>
@@ -5524,7 +4933,7 @@ Use Encrypt Wallet to protect private keys.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14570"/>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -5533,7 +4942,7 @@ Use Encrypt Wallet to protect private keys.</source>
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  您即将加密您的钱包。
+        <translation>您即将加密您的钱包。
 
 • 之后需要密码才能解锁并花费币
 • 加密后您的钱包将被锁定
@@ -5572,20 +4981,20 @@ Consider using a longer, stronger password.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14649"/>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ 钱包加密成功！
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>钱包加密成功！
 
 • 您的钱包现已锁定并受到保护
 • Taproot 签名需要输入密码解锁
 • 花费资金时需要您的密码
 
-🚨 重要：请确认您已保存好 12 词助记词！</translation>
+重要：请确认您已保存好 12 词助记词！</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14674"/>
@@ -5601,10 +5010,10 @@ Consider using a longer, stronger password.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14720"/>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ 地址生成返回了空地址。
+        <translation>地址生成返回了空地址。
 
 请检查钱包状态后重试。</translation>
     </message>
@@ -5615,8 +5024,8 @@ Please verify wallet state and try again.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14772"/>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ 错误：必须填写收款地址</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>错误：必须填写收款地址</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14781"/>
@@ -5625,20 +5034,20 @@ Please verify wallet state and try again.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14786"/>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ 错误：金额必须大于 0</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>错误：金额必须大于 0</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14830"/>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ 错误：屏蔽目标必须是 dins1 屏蔽地址。
+        <translation>错误：屏蔽目标必须是 dins1 屏蔽地址。
 将收款人留空可将资金屏蔽到您自己的私密通道。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14838"/>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ 错误：钱包已锁定。请先解锁。</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>错误：钱包已锁定。请先解锁。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14841"/>
@@ -5647,23 +5056,23 @@ Leave recipient blank to shield to your own private lane.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14877"/>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 正在为硬件钱包创建 PSBT…</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>正在为硬件钱包创建 PSBT…</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14922"/>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ 错误：准备硬件钱包签名流程失败</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>错误：准备硬件钱包签名流程失败</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14943"/>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ 硬件钱包 PSBT 目前还不能花费 P2MR 输入。</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>硬件钱包 PSBT 目前还不能花费 P2MR 输入。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15031"/>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ 硬件钱包交易发送成功！</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>硬件钱包交易发送成功！</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15064"/>
@@ -5672,8 +5081,8 @@ Leave recipient blank to shield to your own private lane.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15076"/>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 正在处理交易…</translation>
+        <source>Processing transaction...</source>
+        <translation>正在处理交易…</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15081"/>
@@ -5688,8 +5097,8 @@ Leave recipient blank to shield to your own private lane.</source>
     <message>
         <location filename="../src/mainwindow.cpp" line="15115"/>
         <location filename="../src/mainwindow.cpp" line="15143"/>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ 扣除固定花费手续费后，合约金额过小。</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>扣除固定花费手续费后，合约金额过小。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15130"/>
@@ -5698,13 +5107,13 @@ Leave recipient blank to shield to your own private lane.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15138"/>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ 相对时间锁必须介于 1 到 65,535 个区块之间。</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>相对时间锁必须介于 1 到 65,535 个区块之间。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15186"/>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ 未知的合约模板；已拒绝创建回退脚本。</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>未知的合约模板；已拒绝创建回退脚本。</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15205"/>
@@ -5907,8 +5316,8 @@ Label,Address</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="16078"/>
-        <source>✅ Synced</source>
-        <translation>✅ 已同步</translation>
+        <source>Synced</source>
+        <translation>已同步</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="16120"/>
@@ -5992,8 +5401,8 @@ Shows — for peers on older builds that do not report it.</source>
         <translation>助记词兼容性说明</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;请妥善保存钱包备份和助记词。&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 助记词&lt;/b&gt; 可以恢复 BIP86 Taproot 地址 (&lt;code&gt;din1p...&lt;/code&gt;) ，适用于受支持的桌面和手机钱包。 &lt;b&gt;P2MR&lt;/b&gt; 地址 (&lt;code&gt;din1r...&lt;/code&gt;) 使用抗量子密钥。 P2MR 密钥由同一组助记词派生，恢复助记词即可恢复这些密钥和资金。 恢复时会持续检查 P2MR 地址，直到连续发现 20 个未使用的地址。 本助记词不含从其他助记词导入的 P2MR 密钥。请从钱包备份恢复这些密钥。&lt;br&gt;&lt;br&gt;✅ 桌面端（Qt Wallet）— 全节点、挖矿、Taproot 和抗量子 P2MR 收款及支出&lt;br&gt;✅ 移动端 — 在支持的应用中使用相同助记词进行 Taproot 付款</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;请妥善保存钱包备份和助记词。&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 助记词&lt;/b&gt; 可以恢复 BIP86 Taproot 地址 (&lt;code&gt;din1p...&lt;/code&gt;) ，适用于受支持的桌面和手机钱包。 &lt;b&gt;P2MR&lt;/b&gt; 地址 (&lt;code&gt;din1r...&lt;/code&gt;) 使用抗量子密钥。 P2MR 密钥由同一组助记词派生，恢复助记词即可恢复这些密钥和资金。 恢复时会持续检查 P2MR 地址，直到连续发现 20 个未使用的地址。 本助记词不含从其他助记词导入的 P2MR 密钥。请从钱包备份恢复这些密钥。&lt;br&gt;&lt;br&gt;桌面端（Qt Wallet）— 全节点、挖矿、Taproot 和抗量子 P2MR 收款及支出&lt;br&gt;移动端 — 在支持的应用中使用相同助记词进行 Taproot 付款</translation>
     </message>
     <message>
         <source>Awaiting wallet</source>
@@ -6448,10 +5857,6 @@ Enter destination address:</source>
         <translation>&lt;b&gt;钱包备份:&lt;/b&gt; 先停止守护进程，再复制钱包数据库、HD 钱包状态和钱包注册表。 本助记词不含从其他助记词导入的 P2MR 密钥。请从钱包备份恢复这些密钥。 &lt;b&gt;区块链备份:&lt;/b&gt; 可选，可能占用大量空间。随时可以通过重新同步来重建区块链。</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>活动</translation>
-    </message>
-    <message>
         <source>Live node participation status. Manage Tor and relay controls in Settings → Network &amp; Privacy.</source>
         <translation>节点的实时参与状态。在「设置 → 网络与隐私」中管理 Tor 和中继。</translation>
     </message>
@@ -6494,10 +5899,6 @@ Enter destination address:</source>
     <message>
         <source>Location</source>
         <translation>位置</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>上次活动</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -6920,8 +6321,8 @@ Enter destination address:</source>
         <translation>小时（估计）</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ 硬件钱包发送已准备就绪。请在“硬件”标签页中继续。</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>硬件钱包发送已准备就绪。请在“硬件”标签页中继续。</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -7067,38 +6468,105 @@ Enter destination address:</source>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>一次付款只能包含您的一部分币。请通过另一笔付款发送其余部分。</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1 / %2 次确认</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>全部付款</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>已确认</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>此节点如何检查每个区块中的币，以及为此需要什么。</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>尚未发送或接收任何款项。</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>最近只有挖矿奖励。更早的付款在“全部付款”中。</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>最近付款</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>此钱包中位于抗量子（P2MR）地址上的币所占的比例。</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>正在等待您的钱包</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>您最近发送和接收的款项。</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>币与减半</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>每一枚都是挖出来的，没有任何预先生成的币。</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>历年的区块奖励。填充部分是迄今挖出的所有币。</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>打开挖矿</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>已完成 %1%。现在每个区块奖励 %2 DIN，之后为 %3 DIN。</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>这台电脑没有在挖矿。</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>占全网算力的 %1%。</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>平均每 %1 一个区块。</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>上次活动</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>Dinero Core 目前报告的是对等节点活动时间戳，而非每个对等节点的 ping 延迟。</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>活动</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>对等节点详情</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
     <message>
-        <location filename="../src/marketplacewidget.cpp" line="47"/>
-        <source>&lt;h2&gt;🛒 P2P Marketplace&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🛒 P2P 市场&lt;/h2&gt;</translation>
-    </message>
-    <message>
         <location filename="../src/marketplacewidget.cpp" line="48"/>
         <source>Loading...</source>
         <translation>正在加载…</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="51"/>
-        <source>➕ Create Offer</source>
-        <translation>➕ 创建报价</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="54"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 刷新</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="55"/>
-        <source>📋 My Offers</source>
-        <translation>📋 我的报价</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="56"/>
-        <source>🤝 My Trades</source>
-        <translation>🤝 我的交易</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="79"/>
@@ -7109,11 +6577,6 @@ Enter destination address:</source>
         <location filename="../src/marketplacewidget.cpp" line="100"/>
         <source>Search offers by keyword...</source>
         <translation>按关键词搜索报价…</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="102"/>
-        <source>🔍 Search</source>
-        <translation>🔍 搜索</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="131"/>
@@ -7134,11 +6597,6 @@ Enter destination address:</source>
         <location filename="../src/marketplacewidget.cpp" line="182"/>
         <source>Selected Offer Details</source>
         <translation>所选报价详情</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="195"/>
-        <source>📊 View Seller Reputation</source>
-        <translation>📊 查看卖方信誉</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="200"/>
@@ -7181,50 +6639,15 @@ Enter destination address:</source>
         <translation>&lt;b&gt;卖方信誉：&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/marketplacewidget.cpp" line="229"/>
-        <source>✅ Accept Offer</source>
-        <translation>✅ 接受报价</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="233"/>
-        <source>🔍 View Full Details</source>
-        <translation>🔍 查看完整详情</translation>
-    </message>
-    <message>
         <location filename="../src/marketplacewidget.cpp" line="252"/>
         <location filename="../src/marketplacewidget.cpp" line="325"/>
         <source>Status:</source>
         <translation>状态：</translation>
     </message>
     <message>
-        <location filename="../src/marketplacewidget.cpp" line="293"/>
-        <source>❌ Cancel Offer</source>
-        <translation>❌ 取消报价</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="297"/>
-        <source>✏️ Update Offer</source>
-        <translation>✏️ 更新报价</translation>
-    </message>
-    <message>
         <location filename="../src/marketplacewidget.cpp" line="318"/>
         <source>Role:</source>
         <translation>角色：</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="364"/>
-        <source>✅ Complete Trade</source>
-        <translation>✅ 完成交易</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="368"/>
-        <source>⚠️ Open Dispute</source>
-        <translation>⚠️ 发起争议</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="372"/>
-        <source>🔍 View Details</source>
-        <translation>🔍 查看详情</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="390"/>
@@ -7265,11 +6688,6 @@ Enter destination address:</source>
         <location filename="../src/marketplacewidget.cpp" line="409"/>
         <source>&lt;b&gt;Rating Distribution:&lt;/b&gt;</source>
         <translation>&lt;b&gt;评分分布：&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="415"/>
-        <source>🔍 View Other User&apos;s Reputation</source>
-        <translation>🔍 查看其他用户的信誉</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="529"/>
@@ -7502,42 +6920,22 @@ Enter destination address:</source>
         <translation>发票创建失败</translation>
     </message>
     <message>
-        <location filename="../src/paymentswidget.cpp" line="505"/>
-        <source>❌ Failed to create invoice</source>
-        <translation>❌ 创建发票失败</translation>
-    </message>
-    <message>
         <location filename="../src/paymentswidget.cpp" line="540"/>
         <source>100% ARP</source>
         <translation>100% 锚定参考价</translation>
-    </message>
-    <message>
-        <location filename="../src/paymentswidget.cpp" line="542"/>
-        <source>📌 Pure ARP (pre-launch)</source>
-        <translation>📌 纯锚定参考价（上线前）</translation>
     </message>
     <message>
         <location filename="../src/paymentswidget.cpp" line="544"/>
         <source>100% Market</source>
         <translation>100% 市场价</translation>
     </message>
-    <message>
-        <location filename="../src/paymentswidget.cpp" line="546"/>
-        <source>📈 Market-driven pricing</source>
-        <translation>📈 由市场决定的定价</translation>
-    </message>
-    <message>
-        <location filename="../src/paymentswidget.cpp" line="553"/>
-        <source>🔄 Blended pricing (transitioning)</source>
-        <translation>🔄 混合定价（过渡中）</translation>
-    </message>
 </context>
 <context>
     <name>PoolPanel</name>
     <message>
         <location filename="../src/poolpanel.cpp" line="120"/>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 矿池&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;矿池&lt;/h2&gt;</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="126"/>
@@ -7988,6 +7386,18 @@ Enter destination address:</source>
         <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;节点未返回有效的已确认未花费余额。&lt;/span&gt;</translation>
     </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>加入矿池挖矿</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>矿池中的矿工一起寻找区块，并按各自完成的工作分享每笔奖励。您会经常收到小额款项，直接从区块支付到您自己的地址。Dinero 矿池收取 10% 的费用。</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>设置矿池挖矿</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -8186,11 +7596,6 @@ Wipe chain data and restart with a fresh sync?</source>
         <translation>使用现有的 BIP-39 助记词创建一个命名钱包</translation>
     </message>
     <message>
-        <location filename="../src/walletwizard.cpp" line="1165"/>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Existing wallet names cannot be overwritten from this wizard.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;仅用于恢复：&lt;/b&gt;恢复操作会用您的助记词创建一个新的命名钱包。&lt;br&gt;&lt;br&gt;本向导无法覆盖已存在的钱包名称。&lt;br&gt;&lt;br&gt;📱 从 iOS 钱包导入：仅在迁移/恢复时才在下方输入您的 12 词助记词。</translation>
-    </message>
-    <message>
         <location filename="../src/walletwizard.cpp" line="1174"/>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
         <translation>请在下方输入您的助记词（每行一个单词，或全部写在一行并用空格分隔）：</translation>
@@ -8241,13 +7646,13 @@ able
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1241"/>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ 格式看起来有效——点击“下一步 &gt;”进行完整验证</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>格式看起来有效——点击“下一步 &gt;”进行完整验证</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1244"/>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ 助记词无效（必须是 12/15/18/21/24 个有效的 BIP-39 单词）</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>助记词无效（必须是 12/15/18/21/24 个有效的 BIP-39 单词）</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1281"/>
@@ -8279,16 +7684,16 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
 请检查您输入的是否为有效的 12/15/18/21/24 词 BIP-39 助记词。</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;仅用于恢复:&lt;/b&gt; 使用助记词新建一个命名钱包。&lt;br&gt;&lt;br&gt;新钱包将与现有钱包并存，不会覆盖已有数据。&lt;br&gt;&lt;br&gt;📱 从 iOS 钱包导入 — 仅在迁移或恢复时，在下方输入 12 个助记词。</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;仅用于恢复:&lt;/b&gt; 使用助记词新建一个命名钱包。&lt;br&gt;&lt;br&gt;新钱包将与现有钱包并存，不会覆盖已有数据。&lt;br&gt;&lt;br&gt;从 iOS 钱包导入 — 仅在迁移或恢复时，在下方输入 12 个助记词。</translation>
     </message>
     <message>
         <source>Restore Not Complete</source>
         <translation>恢复尚未完成</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ 节点仍在恢复。“钱包”页面显示进度。请稍等片刻，先检查钱包列表再重试。</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>节点仍在恢复。“钱包”页面显示进度。请稍等片刻，先检查钱包列表再重试。</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -8375,19 +7780,14 @@ You&apos;ll need this password to unlock your wallet and send coins.</source>
         <translation>再次输入密码</translation>
     </message>
     <message>
-        <location filename="../src/walletwizard.cpp" line="1432"/>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; If you forget this password, you&apos;ll need your seed phrase to restore your wallet.</source>
-        <translation>⚠️ &lt;b&gt;重要：&lt;/b&gt;如果您忘记此密码，将需要助记词来恢复钱包。</translation>
-    </message>
-    <message>
         <location filename="../src/walletwizard.cpp" line="1457"/>
-        <source>✅ Passwords match</source>
-        <translation>✅ 密码一致</translation>
+        <source>Passwords match</source>
+        <translation>密码一致</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1460"/>
-        <source>❌ Passwords don&apos;t match</source>
-        <translation>❌ 密码不一致</translation>
+        <source>Passwords don&apos;t match</source>
+        <translation>密码不一致</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1507"/>
@@ -8418,8 +7818,8 @@ Please try again.</source>
 请重试。</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;重要:&lt;/b&gt; 请妥善保管助记词。 助记词可恢复您的 Taproot 和 P2MR 地址及其中的资金。 只有从其他助记词导入的 P2MR 密钥还需要钱包备份。</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;重要:&lt;/b&gt; 请妥善保管助记词。 助记词可恢复您的 Taproot 和 P2MR 地址及其中的资金。 只有从其他助记词导入的 P2MR 密钥还需要钱包备份。</translation>
     </message>
 </context>
 <context>
@@ -8593,13 +7993,13 @@ Please try again.</source>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="324"/>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ 守护进程已启用私密支付</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>守护进程已启用私密支付</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="329"/>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 钱包已锁定——请解锁钱包以继续进行私密支付。</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>钱包已锁定——请解锁钱包以继续进行私密支付。</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="617"/>
@@ -8776,13 +8176,13 @@ Please try again.</source>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="214"/>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 流动性金库&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;流动性金库&lt;/h2&gt;</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="215"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 刷新</translation>
+        <source>Refresh</source>
+        <translation>刷新</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="222"/>
@@ -9030,18 +8430,18 @@ Please try again.</source>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="451"/>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 创建新钱包</translation>
+        <source>Create a new wallet</source>
+        <translation>创建新钱包</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="452"/>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ 使用助记词进行应急恢复</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>使用助记词进行应急恢复</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="453"/>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 导入 Taproot 描述符（高级）</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>导入 Taproot 描述符（高级）</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="465"/>
@@ -9153,11 +8553,6 @@ Load a wallet first, or cancel this setup flow and reopen it when you are ready 
 <context>
     <name>dinero::LightningWidget</name>
     <message>
-        <location filename="../src/lightningwidget.cpp" line="49"/>
-        <source>⚡ Lightning Network</source>
-        <translation>⚡ 闪电网络</translation>
-    </message>
-    <message>
         <location filename="../src/lightningwidget.cpp" line="73"/>
         <source>Channel Statistics</source>
         <translation>通道统计</translation>
@@ -9238,15 +8633,6 @@ Load a wallet first, or cancel this setup flow and reopen it when you are ready 
         <translation>强制关闭（紧急）</translation>
     </message>
     <message>
-        <location filename="../src/lightningwidget.cpp" line="136"/>
-        <location filename="../src/lightningwidget.cpp" line="268"/>
-        <location filename="../src/lightningwidget.cpp" line="304"/>
-        <location filename="../src/lightningwidget.cpp" line="361"/>
-        <location filename="../src/lightningwidget.cpp" line="475"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 刷新</translation>
-    </message>
-    <message>
         <location filename="../src/lightningwidget.cpp" line="160"/>
         <location filename="../src/lightningwidget.cpp" line="180"/>
         <source>Create Invoice</source>
@@ -9296,11 +8682,6 @@ Load a wallet first, or cancel this setup flow and reopen it when you are ready 
         <location filename="../src/lightningwidget.cpp" line="209"/>
         <source>Invoice will appear here...</source>
         <translation>发票将显示在此处…</translation>
-    </message>
-    <message>
-        <location filename="../src/lightningwidget.cpp" line="210"/>
-        <source>📋 Copy Invoice</source>
-        <translation>📋 复制发票</translation>
     </message>
     <message>
         <location filename="../src/lightningwidget.cpp" line="212"/>
@@ -9552,21 +8933,6 @@ This will create a closing transaction on-chain.</source>
         <location filename="../src/lightningwidget.cpp" line="563"/>
         <source>Force Close Channel</source>
         <translation>强制关闭通道</translation>
-    </message>
-    <message>
-        <location filename="../src/lightningwidget.cpp" line="564"/>
-        <source>⚠️ WARNING: Force closing should only be used in emergencies!
-
-This will broadcast your latest commitment transaction.
-You may lose funds if the peer has a newer state.
-
-Are you absolutely sure?</source>
-        <translation>⚠️ 警告：强制关闭只应在紧急情况下使用！
-
-这会广播您最新的承诺交易。
-如果对端持有更新的状态，您可能会损失资金。
-
-您确定要这样做吗？</translation>
     </message>
     <message>
         <location filename="../src/lightningwidget.cpp" line="595"/>
@@ -10967,6 +10333,26 @@ Last skip — one node had no usable address.</source>
         <source>Ban 24 hours</source>
         <translation>封禁 24 小时</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>质量</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>方向</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>对等节点</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>区块</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::TopologySection</name>
@@ -11422,10 +10808,6 @@ Code: %1</source>
         <translation>打开钱包即可查看余额</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>打开“活动”以加载交易</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>空闲</translation>
     </message>
@@ -11710,26 +11092,6 @@ Code: %1</source>
         <translation>自定义</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>活动</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>近期活动</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>网络与共识</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>节点与奖励</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>区块与资源</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>近期警报</translation>
     </message>
@@ -11922,10 +11284,6 @@ Code: %1</source>
         <translation>离线 · 上次检查于 %1 · 可能包含已锁定的资金</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>最近加载 · %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>收起导航栏</translation>
     </message>
@@ -11940,6 +11298,30 @@ Code: %1</source>
     <message>
         <source>Cancel</source>
         <translation>取消</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>付款与奖励</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>验证</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>实时网络</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>对等节点与挖矿</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>币与 mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>节点运行</translation>
     </message>
 </context>
 <context>
@@ -12666,28 +12048,28 @@ Taproot 地址已恢复。如需恢复 P2MR 资金，请打开“钱包”，解
         <translation>钱包“%1”已恢复，但重新扫描区块链失败%2。余额和历史记录可能不完整。请打开“钱包”，点击“重新扫描钱包”。</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ 恢复完成。已核对钱包历史，并检查 P2MR 地址，直至连续发现 20 个未使用地址。</translation>
+        <source>Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>恢复完成。已核对钱包历史，并检查 P2MR 地址，直至连续发现 20 个未使用地址。</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 恢复未完成。请解锁钱包以查找历史记录和 P2MR 资金。在此之前，余额可能不完整。</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>恢复未完成。请解锁钱包以查找历史记录和 P2MR 资金。在此之前，余额可能不完整。</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ 正在恢复，查找钱包历史和 P2MR 资金。完成前余额可能不完整。</translation>
+        <source>Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>正在恢复，查找钱包历史和 P2MR 资金。完成前余额可能不完整。</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ 尚未完成资金查找，恢复就已停止。 如钱包已锁定，请先解锁，再点击“重新扫描钱包”。</translation>
+        <source>The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>尚未完成资金查找，恢复就已停止。 如钱包已锁定，请先解锁，再点击“重新扫描钱包”。</translation>
     </message>
     <message>
-        <source>⚠️ This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ 此钱包缺少 P2MR 主密钥，无法通过助记词恢复这些 P2MR 资金。请从钱包备份恢复。</translation>
+        <source>This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>此钱包缺少 P2MR 主密钥，无法通过助记词恢复这些 P2MR 资金。请从钱包备份恢复。</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ 部分内容未能恢复%1。 如钱包已锁定，请先解锁，再点击“重新扫描钱包”。</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>部分内容未能恢复%1。 如钱包已锁定，请先解锁，再点击“重新扫描钱包”。</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -12752,8 +12134,8 @@ Taproot 地址已恢复。如需恢复 P2MR 资金，请打开“钱包”，解
         <translation>正在等待守护进程完成启动…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ 已连接守护进程</translation>
+        <source>Connected to daemon</source>
+        <translation>已连接守护进程</translation>
     </message>
 </context>
 <context>
@@ -12803,7 +12185,105 @@ Taproot 地址已恢复。如需恢复 P2MR 资金，请打开“钱包”，解
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>最新区块</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>区块 %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>交易数：%1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>此区块向您支付了 %1</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>下一个区块</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>寻找中</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>同步中</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>其他节点</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>实时网络</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>网络算力</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>等待中的付款</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>区块奖励</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>下次减半</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>正在等待您的节点</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>同步中 %1%，还剩 %2 个区块</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>正在寻找更新的区块</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>已是最新</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>区块高度</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 个入站连接</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 个出站连接</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>显示所有对等节点</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>您的节点</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>网络</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>其他节点</translation>

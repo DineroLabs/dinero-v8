@@ -8904,7 +8904,7 @@ bool WalletManager::HasUnminedOutgoing(sqlite3* db, std::optional<int> wallet_id
     return false;
 }
 
-std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory(int limit, int offset) const {
+std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory(int limit, int offset, bool without_mined) const {
     std::vector<TransactionInfo> history;
     
     if (!db_ || current_wallet_id_ == -1) {
@@ -8928,8 +8928,10 @@ std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory
             t.height
         FROM transactions t
         LEFT JOIN addresses a ON t.address = a.address
+        WHERE ?3 = 0 OR (t.is_coinbase = 0 AND
+            lower(t.category) NOT IN ('generate', 'mining', 'coinbase', 'immature'))
         ORDER BY t.time DESC, t.confirmations DESC
-        LIMIT ? OFFSET ?
+        LIMIT ?1 OFFSET ?2
     )";
 
     const auto expired = ExpiredTransactions(db_);
@@ -8937,7 +8939,8 @@ std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory
         throw std::runtime_error("Transaction history query unavailable");
     std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> statement(stmt, sqlite3_finalize);
     if (sqlite3_bind_int(stmt, 1, limit) != SQLITE_OK ||
-        sqlite3_bind_int(stmt, 2, offset) != SQLITE_OK)
+        sqlite3_bind_int(stmt, 2, offset) != SQLITE_OK ||
+        sqlite3_bind_int(stmt, 3, without_mined ? 1 : 0) != SQLITE_OK)
         throw std::runtime_error("Transaction history query parameters unavailable");
 
     int rc;

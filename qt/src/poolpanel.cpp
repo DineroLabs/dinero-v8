@@ -133,10 +133,27 @@ void PoolPanel::setupUi() {
     root->setSpacing(10);
     root->setContentsMargins(12, 12, 12, 12);
 
-    // 👥 rather than a pickaxe: the Mining tab owns that, and this panel
-    // is about a group of miners sharing a block, not about hashing.
-    auto* title = new QLabel(tr("<h2>\xF0\x9F\x91\xA5 Pool</h2>"));
+    auto* title = new QLabel(tr("<h2>Pool</h2>"));
     root->addWidget(title);
+
+    // ---- Join one ----------------------------------------------------
+    // What most people come here for. Hosting is for the few who run a server.
+    auto* join_group = new QGroupBox(tr("Mine with the pool"));
+    join_group->setObjectName("poolJoin");
+    auto* join_layout = new QVBoxLayout(join_group);
+    auto* join_text = new QLabel(tr(
+        "Miners in a pool look for blocks together and share every reward by the work each one did. "
+        "You are paid small amounts often, straight from the block to your own address. "
+        "The Dinero pool keeps a fee of 10%."));
+    join_text->setWordWrap(true);
+    join_layout->addWidget(join_text);
+    auto* join_button = new QPushButton(tr("Set up pool mining"));
+    join_button->setObjectName("poolJoinButton");
+    join_button->setProperty("primaryAction", true);
+    connect(join_button, &QPushButton::clicked, this, &PoolPanel::joinRequested);
+    join_layout->addWidget(join_button, 0, Qt::AlignLeft);
+    join_group->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
+    root->addWidget(join_group);
 
     // ---- Why host one -----------------------------------------------
     // This section is for the majority of users, who do not run a pool

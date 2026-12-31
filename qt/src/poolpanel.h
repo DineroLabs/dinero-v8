@@ -58,6 +58,9 @@ public:
 public Q_SLOTS:
     void refresh();
 
+Q_SIGNALS:
+    void joinRequested();  // the user wants to mine with the pool, not to host one
+
 private Q_SLOTS:
     void onConnectClicked();
     void onFetchStatusClicked();

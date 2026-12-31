@@ -46,7 +46,7 @@ void LightningWidget::setupUI() {
     auto* mainLayout = new QVBoxLayout(this);
 
     // Title
-    auto* titleLabel = new QLabel("⚡ Lightning Network");
+    auto* titleLabel = new QLabel("Lightning Network");
     QFont titleFont = titleLabel->font();
     titleFont.setPointSize(18);
     titleFont.setBold(true);
@@ -133,7 +133,7 @@ void LightningWidget::createChannelsTab() {
     btnOpenChannel_ = new QPushButton("Open Channel");
     btnCloseChannel_ = new QPushButton("Close Selected Channel");
     btnForceCloseChannel_ = new QPushButton("Force Close (Emergency)");
-    btnRefreshChannels_ = new QPushButton("🔄 Refresh");
+    btnRefreshChannels_ = new QPushButton("Refresh");
 
     btnForceCloseChannel_->setStyleSheet("QPushButton { background-color: #c0392b; color: white; }");
 
@@ -207,7 +207,7 @@ void LightningWidget::createInvoicesTab() {
     edtInvoiceBolt11_ = new QLineEdit();
     edtInvoiceBolt11_->setReadOnly(true);
     edtInvoiceBolt11_->setPlaceholderText("Invoice will appear here...");
-    btnCopyInvoice_ = new QPushButton("📋 Copy Invoice");
+    btnCopyInvoice_ = new QPushButton("Copy Invoice");
     connect(btnCopyInvoice_, &QPushButton::clicked, this, &LightningWidget::onCopyInvoice);
     invoiceLayout->addWidget(new QLabel("<b>BOLT 11 Invoice:</b>"));
     invoiceLayout->addWidget(edtInvoiceBolt11_);
@@ -265,7 +265,7 @@ void LightningWidget::createInvoicesTab() {
     lblInvoiceStats_ = new QLabel();
     listHeader->addStretch();
     listHeader->addWidget(lblInvoiceStats_);
-    btnRefreshInvoices_ = new QPushButton("🔄 Refresh");
+    btnRefreshInvoices_ = new QPushButton("Refresh");
     connect(btnRefreshInvoices_, &QPushButton::clicked, this, &LightningWidget::onRefreshInvoices);
     listHeader->addWidget(btnRefreshInvoices_);
     layout->addLayout(listHeader);
@@ -301,7 +301,7 @@ void LightningWidget::createPaymentsTab() {
     controlLayout->addWidget(cmbPaymentFilter_);
     controlLayout->addStretch();
     btnCancelPayment_ = new QPushButton("Cancel Selected Payment");
-    btnRefreshPayments_ = new QPushButton("🔄 Refresh");
+    btnRefreshPayments_ = new QPushButton("Refresh");
     connect(btnCancelPayment_, &QPushButton::clicked, this, &LightningWidget::onCancelPayment);
     connect(btnRefreshPayments_, &QPushButton::clicked, this, &LightningWidget::onRefreshPayments);
     controlLayout->addWidget(btnCancelPayment_);
@@ -358,7 +358,7 @@ void LightningWidget::createWatchtowerTab() {
     auto* wtBtnLayout = new QHBoxLayout();
     btnRegisterWatchtower_ = new QPushButton("Register Watchtower");
     btnUnregisterWatchtower_ = new QPushButton("Unregister Selected");
-    btnRefreshWatchtowers_ = new QPushButton("🔄 Refresh");
+    btnRefreshWatchtowers_ = new QPushButton("Refresh");
     connect(btnRegisterWatchtower_, &QPushButton::clicked, this, &LightningWidget::onRegisterWatchtower);
     connect(btnUnregisterWatchtower_, &QPushButton::clicked, this, &LightningWidget::onUnregisterWatchtower);
     connect(btnRefreshWatchtowers_, &QPushButton::clicked, this, &LightningWidget::onRefreshWatchtowers);
@@ -472,7 +472,7 @@ void LightningWidget::createNetworkTab() {
     auto* nodeHeader = new QHBoxLayout();
     nodeHeader->addWidget(new QLabel("<b>Network Nodes</b>"));
     nodeHeader->addStretch();
-    btnRefreshNetwork_ = new QPushButton("🔄 Refresh");
+    btnRefreshNetwork_ = new QPushButton("Refresh");
     connect(btnRefreshNetwork_, &QPushButton::clicked, this, &LightningWidget::onRefreshNetworkInfo);
     nodeHeader->addWidget(btnRefreshNetwork_);
     layout->addLayout(nodeHeader);
@@ -561,7 +561,7 @@ void LightningWidget::onForceCloseChannel() {
     }
 
     auto reply = QMessageBox::warning(this, "Force Close Channel",
-        "⚠️ WARNING: Force closing should only be used in emergencies!\n\n"
+        "WARNING: Force closing should only be used in emergencies!\n\n"
         "This will broadcast your latest commitment transaction.\n"
         "You may lose funds if the peer has a newer state.\n\n"
         "Are you absolutely sure?",
@@ -1026,18 +1026,18 @@ QString LightningWidget::formatTimestamp(qint64 timestamp) const {
 }
 
 QString LightningWidget::formatChannelStatus(const QString& status) const {
-    if (status == "active") return "✅ Active";
-    if (status == "pending") return "⏳ Pending";
-    if (status == "closing") return "🔄 Closing";
-    if (status == "closed") return "❌ Closed";
+    if (status == "active") return "Active";
+    if (status == "pending") return "Pending";
+    if (status == "closing") return "Closing";
+    if (status == "closed") return "Closed";
     return status;
 }
 
 QString LightningWidget::formatPaymentStatus(const QString& status) const {
-    if (status == "paid" || status == "success") return "✅ Paid";
-    if (status == "pending") return "⏳ Pending";
-    if (status == "failed") return "❌ Failed";
-    if (status == "expired") return "⏰ Expired";
+    if (status == "paid" || status == "success") return "Paid";
+    if (status == "pending") return "Pending";
+    if (status == "failed") return "Failed";
+    if (status == "expired") return "Expired";
     return status;
 }
 

@@ -535,6 +535,7 @@ void NodePoller::parsePeers(const QJsonValue& result) {
                 p.value("synced_blocks").toDouble(
                     p.value("bestknownheight").toDouble(
                         p.value("startingheight").toDouble(-1)))));
+        r.checked_height = p.value("validated_height").toInteger(-1);
         // ping_ms + quality_score added in dinero-v8 PR #140. Daemons
         // predating that PR omit the fields; -1 / -1 keeps the dashboard's
         // "—" / "○" rendering for the un-upgraded case.

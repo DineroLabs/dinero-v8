@@ -182,6 +182,7 @@ struct PeerRow {
     bool    is_inbound{false};
     QString fleet_name;            // "LA"/"SJ"/"NA"/"EU1" if a known fleet IP, else empty
     qint64  height{-1};
+    qint64  checked_height{-1};     // last block it says it validated; -1 = not reported
     qint64  ping_ms{-1};            // -1 = unmeasured
     int     quality_score{-1};      // 0..100; -1 = no DPP score yet
     bool    handshake_complete{true};

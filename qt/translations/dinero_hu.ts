@@ -291,10 +291,6 @@
         <translation>Az egyenleghez nyiss meg egy tárcát</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>A tranzakciók betöltéséhez nyisd meg a Tevékenység lapot</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>Tétlen</translation>
     </message>
@@ -575,26 +571,6 @@
         <translation>Testreszabás</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>Tevékenység</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>Legutóbbi tevékenység</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>Hálózat és konszenzus</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>Csomópont és jutalmak</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>Blokkok és erőforrások</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>Legutóbbi riasztások</translation>
     </message>
@@ -787,10 +763,6 @@
         <translation>Offline · Utolsó ellenőrzés: %1  ·  Zárolt összegeket is tartalmazhat</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>Legutóbb betöltve   ·   %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>Navigáció összecsukása</translation>
     </message>
@@ -805,6 +777,30 @@
     <message>
         <source>Cancel</source>
         <translation>Mégse</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>Fizetések és jutalmak</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>Ellenőrzés</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>Élő hálózat</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>Társak és bányászat</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>Érmék és mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>Csomópont működése</translation>
     </message>
 </context>
 <context>
@@ -869,8 +865,8 @@
         <translation>Kapcsolódás...</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Helyreállító kifejezések és címek kompatibilitása</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Helyreállító kifejezések és címek kompatibilitása</translation>
     </message>
     <message>
         <source>Connected</source>
@@ -891,10 +887,6 @@
     <message>
         <source>Receive</source>
         <translation>Fogadás</translation>
-    </message>
-    <message>
-        <source>Activity</source>
-        <translation>Tevékenység</translation>
     </message>
     <message>
         <source>Close</source>
@@ -937,8 +929,8 @@
         <translation>Kapcsolati probléma</translation>
     </message>
     <message>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 Blokklánc átvizsgálásának újrapróbálása...</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>Blokklánc átvizsgálásának újrapróbálása...</translation>
     </message>
     <message>
         <source>Daemon stopped</source>
@@ -1013,14 +1005,6 @@
         <translation>Tárca titkosítása</translation>
     </message>
     <message>
-        <source>Network Info</source>
-        <translation>Hálózati információk</translation>
-    </message>
-    <message>
-        <source>v7 Consensus Health</source>
-        <translation>v7 konszenzus állapota</translation>
-    </message>
-    <message>
         <source>Utreexo Validation</source>
         <translation>Utreexo-ellenőrzés</translation>
     </message>
@@ -1059,18 +1043,6 @@
     <message>
         <source>Latest Blocks</source>
         <translation>Legutóbbi blokkok</translation>
-    </message>
-    <message>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>A csomópontod legújabb blokkjai. Dupla kattintással megnyithatod őket a böngészőben.</translation>
-    </message>
-    <message>
-        <source>Open Explorer</source>
-        <translation>Böngésző megnyitása</translation>
-    </message>
-    <message>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>Blokkok, tranzakciók és címek keresése külön ablakban.</translation>
     </message>
     <message>
         <source>Node operation</source>
@@ -1133,12 +1105,8 @@
         <translation>Nincs függőben lévő tranzakció ezen a helyi csomóponton</translation>
     </message>
     <message>
-        <source>🌐 Peers</source>
-        <translation>🌐 Társak</translation>
-    </message>
-    <message>
-        <source>0 peers</source>
-        <translation>0 társ</translation>
+        <source>Peers</source>
+        <translation>Társak</translation>
     </message>
     <message>
         <source>Observed through this local node's P2P connection.
@@ -1159,24 +1127,20 @@ A régebbi verziót használó, ezt nem jelentő társaknál — látható.</tra
         <translation>Bányászati jutalmaim</translation>
     </message>
     <message>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ Legutóbbi riasztások</translation>
+        <source>Recent Alerts</source>
+        <translation>Legutóbbi riasztások</translation>
     </message>
     <message>
         <source>No recent alerts</source>
         <translation>Nincs új riasztás</translation>
     </message>
     <message>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 Mérőszámok exportálása (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>Mérőszámok exportálása (JSON/CSV)</translation>
     </message>
     <message>
         <source>Overview</source>
         <translation>Áttekintés</translation>
-    </message>
-    <message>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 Tárca újraellenőrzése</translation>
     </message>
     <message>
         <source>If balance/history looks wrong, rescan blockchain for this wallet.</source>
@@ -1195,12 +1159,8 @@ A régebbi verziót használó, ezt nem jelentő társaknál — látható.</tra
         <translation>A helyreállító kifejezés kompatibilitása</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;Őrizd meg a tárca és a helyreállító kifejezés biztonsági másolatát.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;A BIP39 helyreállító kifejezés&lt;/b&gt; visszaállítja a BIP86 Taproot-címeket (&lt;code&gt;din1p...&lt;/code&gt;) a támogatott asztali és mobiltárcákban. A &lt;b&gt;P2MR&lt;/b&gt;-címek (&lt;code&gt;din1r...&lt;/code&gt;) ugyanabból a kifejezésből származtatott kvantumbiztos kulcsokat használnak, így a kifejezéssel a címek és a hozzájuk tartozó összegek is visszaállnak. A helyreállítás addig ellenőrzi a P2MR-címeket, amíg 20 egymást követő, nem használt címet nem talál. Csak a külön kifejezésből importált P2MR-kulcsokat nem tartalmazza a kifejezés. Ezekhez őrizd meg a tárca biztonsági másolatát.&lt;br&gt;&lt;br&gt;✅ Asztali gép (Qt-tárca) - teljes csomópont, bányászat, Taproot, kvantumbiztos P2MR-fogadás és -költés&lt;br&gt;✅ Mobil - kompatibilis helyreállító kifejezéssel működő Taproot-fizetések a támogatott alkalmazásokban</translation>
-    </message>
-    <message>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 Helyreállító kifejezés mentése / Mobilos visszaállítás</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Őrizd meg a tárca és a helyreállító kifejezés biztonsági másolatát.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;A BIP39 helyreállító kifejezés&lt;/b&gt; visszaállítja a BIP86 Taproot-címeket (&lt;code&gt;din1p...&lt;/code&gt;) a támogatott asztali és mobiltárcákban. A &lt;b&gt;P2MR&lt;/b&gt;-címek (&lt;code&gt;din1r...&lt;/code&gt;) ugyanabból a kifejezésből származtatott kvantumbiztos kulcsokat használnak, így a kifejezéssel a címek és a hozzájuk tartozó összegek is visszaállnak. A helyreállítás addig ellenőrzi a P2MR-címeket, amíg 20 egymást követő, nem használt címet nem talál. Csak a külön kifejezésből importált P2MR-kulcsokat nem tartalmazza a kifejezés. Ezekhez őrizd meg a tárca biztonsági másolatát.&lt;br&gt;&lt;br&gt;Asztali gép (Qt-tárca) - teljes csomópont, bányászat, Taproot, kvantumbiztos P2MR-fogadás és -költés&lt;br&gt;Mobil - kompatibilis helyreállító kifejezéssel működő Taproot-fizetések a támogatott alkalmazásokban</translation>
     </message>
     <message>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
@@ -1335,8 +1295,8 @@ A Küldés lapon válaszd a privát vagy az átlátszó módot.</translation>
         <translation>A szerződések a pénzedhez rendelt programozható költési szabályok. A széfek adott sablonhoz kötik a pénzt. Az időzárak adott idő után feloldódnak. Itt nyilvános szerződéseket hozhatsz létre, tölthetsz fel és követhetsz, illetve költhetsz belőlük. A nyilvános szerződésekhez megfelelő helyreállítási leíró kell. A privát szerződések titkosított finanszírozási jegyekből állíthatók vissza, és külön hálózati aktiválást igényelnek.</translation>
     </message>
     <message>
-        <source>📤 Send / Convert</source>
-        <translation>📤 Küldés / Átváltás</translation>
+        <source>Send / Convert</source>
+        <translation>Küldés / Átváltás</translation>
     </message>
     <message>
         <source>Public payments use transparent funds. Private payments and conversions open the Shielded composer, subject to network activation. Covenants currently use public or private funds through their respective covenant controls.</source>
@@ -1579,9 +1539,9 @@ Az összegek és a címzettek nyilvánosak. Egy vagy két rögzített védett c�
         <translation>Bányászat</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ Bányászat&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Parancssori bányász használata:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Hozz létre egy címet a Tárca lapon&lt;/p&gt;&lt;p&gt;2. Futtasd a terminálban:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;Bányászat&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Parancssori bányász használata:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Hozz létre egy címet a Tárca lapon&lt;/p&gt;&lt;p&gt;2. Futtasd a terminálban:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -1827,12 +1787,8 @@ Egyéni társulási jutalom = a blokk coinbase jutalma a bányászé, de ha nem 
         <translation>Feladatok:</translation>
     </message>
     <message>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 Csatlakoztatott társak</translation>
-    </message>
-    <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Frissítés</translation>
+        <source>Connected Peers</source>
+        <translation>Csatlakoztatott társak</translation>
     </message>
     <message>
         <source>Refresh peer list from daemon</source>
@@ -1867,40 +1823,40 @@ Egyéni társulási jutalom = a blokk coinbase jutalma a bányászé, de ha nem 
         <translation>Elérhetőség: ellenőrzés</translation>
     </message>
     <message>
-        <source>❌ Disconnect</source>
-        <translation>❌ Kapcsolat bontása</translation>
+        <source>Disconnect</source>
+        <translation>Kapcsolat bontása</translation>
     </message>
     <message>
         <source>Disconnect from selected peer</source>
         <translation>Kapcsolat bontása a kiválasztott társsal</translation>
     </message>
     <message>
-        <source>🚫 Ban</source>
-        <translation>🚫 Kitiltás</translation>
+        <source>Ban</source>
+        <translation>Kitiltás</translation>
     </message>
     <message>
         <source>Ban selected peer (blocks reconnection)</source>
         <translation>Kiválasztott társ kitiltása (megakadályozza az újracsatlakozást)</translation>
     </message>
     <message>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 Összes újracsatlakoztatása</translation>
+        <source>Reconnect All</source>
+        <translation>Összes újracsatlakoztatása</translation>
     </message>
     <message>
         <source>Disconnect and reconnect all peers (refreshes peer heights)</source>
         <translation>Minden társ leválasztása és újracsatlakoztatása (frissíti a társak blokkmagasságát)</translation>
     </message>
     <message>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 Diagnosztikai adatok másolása</translation>
+        <source>Copy Diagnostics</source>
+        <translation>Diagnosztikai adatok másolása</translation>
     </message>
     <message>
         <source>Copy P2P status, port mapping, advertised addresses, and peers</source>
         <translation>P2P-állapot, porttovábbítás, meghirdetett címek és társak másolása</translation>
     </message>
     <message>
-        <source>📋 Block Template</source>
-        <translation>📋 Blokksablon</translation>
+        <source>Block Template</source>
+        <translation>Blokksablon</translation>
     </message>
     <message>
         <source>Fetch latest block template from daemon</source>
@@ -1971,12 +1927,12 @@ Egyéni társulási jutalom = a blokk coinbase jutalma a bányászé, de ha nem 
         <translation>Később</translation>
     </message>
     <message>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ Beállítások és biztonsági mentés</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>Beállítások és biztonsági mentés</translation>
     </message>
     <message>
-        <source>📁 Node Runtime</source>
-        <translation>📁 Csomópont futtatása</translation>
+        <source>Node Runtime</source>
+        <translation>Csomópont futtatása</translation>
     </message>
     <message>
         <source>Start Daemon</source>
@@ -2023,12 +1979,12 @@ Egyéni társulási jutalom = a blokk coinbase jutalma a bányászé, de ha nem 
         <translation>Adatbázis: -</translation>
     </message>
     <message>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 Adatkönyvtár megnyitása</translation>
+        <source>Open Data Directory</source>
+        <translation>Adatkönyvtár megnyitása</translation>
     </message>
     <message>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ Láncadatbázis megnyitása</translation>
+        <source>Open Chain Database</source>
+        <translation>Láncadatbázis megnyitása</translation>
     </message>
     <message>
         <source>Reset Daemon Path</source>
@@ -2051,8 +2007,8 @@ Egyéni társulási jutalom = a blokk coinbase jutalma a bányászé, de ha nem 
         <translation>Hálózat és adatvédelem</translation>
     </message>
     <message>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 Fejlesztői menü</translation>
+        <source>Developer Menu</source>
+        <translation>Fejlesztői menü</translation>
     </message>
     <message>
         <source>Advanced local daemon controls, reconnect tools, and runtime diagnostics. Hidden by default so the main wallet stays calm.</source>
@@ -2075,12 +2031,12 @@ Egyéni társulási jutalom = a blokk coinbase jutalma a bányászé, de ha nem 
         <translation>Ezekkel a vezérlőkkel tesztelheted a háttérfolyamat indítását, a kapcsolat helyreállítását vagy a helyi működés állapotát.</translation>
     </message>
     <message>
-        <source>💾 Backup</source>
-        <translation>💾 Biztonsági mentés</translation>
+        <source>Backup</source>
+        <translation>Biztonsági mentés</translation>
     </message>
     <message>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 Tárcaadatok mentése</translation>
+        <source>Backup Wallet Data</source>
+        <translation>Tárcaadatok mentése</translation>
     </message>
     <message>
         <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
@@ -2129,10 +2085,6 @@ Egyéni társulási jutalom = a blokk coinbase jutalma a bányászé, de ha nem 
     <message>
         <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>A háttérfolyamat leállítása után átmásolja a wallets/ és hd_wallet/ könyvtárakat, a tárcanyilvántartást és a helyi SV2-társulás kulcsát.</translation>
-    </message>
-    <message>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ Láncadatok mentése</translation>
     </message>
     <message>
         <source>Backup blockchain/, blocks/, and headers/ from the daemon data directory.</source>
@@ -2339,16 +2291,16 @@ A mobilon is használható fogadási címek ugyanabból a BIP39 kifejezésből s
         <translation>Létrehozás...</translation>
     </message>
     <message>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ Az új cím sikeresen létrejött!</translation>
+        <source>New address generated successfully!</source>
+        <translation>Az új cím sikeresen létrejött!</translation>
     </message>
     <message>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ A címlétrehozás üres eredményt adott</translation>
+        <source>Address generation returned empty result</source>
+        <translation>A címlétrehozás üres eredményt adott</translation>
     </message>
     <message>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ A privát fogadási címeket a tárca hozza létre. Másold ki közvetlenül a címet, vagy tekintsd meg fent a mögöttes Taproot-adatokat.</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>A privát fogadási címeket a tárca hozza létre. Másold ki közvetlenül a címet, vagy tekintsd meg fent a mögöttes Taproot-adatokat.</translation>
     </message>
     <message>
         <source>Address copied to clipboard!</source>
@@ -2383,20 +2335,20 @@ A mobilon is használható fogadási címek ugyanabból a BIP39 kifejezésből s
         <translation>Tárca kiválasztva, egyenleg naprakész</translation>
     </message>
     <message>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ Tárca átvizsgálása kész</translation>
+        <source>Wallet scan complete</source>
+        <translation>Tárca átvizsgálása kész</translation>
     </message>
     <message>
         <source>Wallet Scan Failed</source>
         <translation>A tárca átvizsgálása sikertelen</translation>
     </message>
     <message>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ A tranzakció sikeresen elküldve!</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>A tranzakció sikeresen elküldve!</translation>
     </message>
     <message>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ A tranzakció elkészült és alá van írva! Szétküldés...</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>A tranzakció elkészült és alá van írva! Szétküldés...</translation>
     </message>
     <message>
         <source>Average fee rate, una per virtual byte</source>
@@ -2413,18 +2365,6 @@ A mobilon is használható fogadási címek ugyanabból a BIP39 kifejezésből s
     <message>
         <source>Local node returned an invalid response</source>
         <translation>A helyi csomópont érvénytelen választ adott</translation>
-    </message>
-    <message>
-        <source>Poor connectivity</source>
-        <translation>Gyenge kapcsolat</translation>
-    </message>
-    <message>
-        <source>Good connectivity</source>
-        <translation>Jó kapcsolat</translation>
-    </message>
-    <message>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>A Dinero Core jelenleg a társak aktivitásának időbélyegeit jelenti, nem az egyes társak pingkésleltetését.</translation>
     </message>
     <message>
         <source>No wallet loaded</source>
@@ -2491,10 +2431,6 @@ A mobilon is használható fogadási címek ugyanabból a BIP39 kifejezésből s
         <translation>Dupla kattintással adhatsz hozzá címkét</translation>
     </message>
     <message>
-        <source>📋 Copy</source>
-        <translation>📋 Másolás</translation>
-    </message>
-    <message>
         <source>Addresses are unavailable. Reload to try again.</source>
         <translation>A címek nem érhetők el. Próbáld újra újratöltéssel.</translation>
     </message>
@@ -2535,8 +2471,8 @@ A mobilon is használható fogadási címek ugyanabból a BIP39 kifejezésből s
         <translation>Üdvözöl a Dinero</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 Üdvözöl a Dinero!&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Üdvözöl a Dinero!&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Daemon start failed</source>
@@ -2809,8 +2745,8 @@ A bányászati jutalmak a tárcád Taproot-címére érkeznek.</translation>
         <translation>0 hash</translation>
     </message>
     <message>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ GPU előkészítése...</translation>
+        <source>GPU Initializing...</source>
+        <translation>GPU előkészítése...</translation>
     </message>
     <message>
         <source>Pool Endpoint Required</source>
@@ -2847,8 +2783,8 @@ Set the Pool Endpoint in the Mining tab, for example:
         <translation>A bányász nem található</translation>
     </message>
     <message>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ Előkészítés...</translation>
+        <source>Initializing...</source>
+        <translation>Előkészítés...</translation>
     </message>
     <message>
         <source>Pool mode requires a Stratum endpoint.
@@ -2955,8 +2891,8 @@ Akkor használd, ha hiányzik az egyenleg vagy az előzmény.
 Ez időbe telhet, és addig egyes tárcaműveletek zárolva lehetnek.</translation>
     </message>
     <message>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ A tárca nincs szinkronban a lánccal: a kiválasztott bemenetek hiányoznak az aktív UTXO-készletből. Vizsgáld át újra a tárcát, majd próbáld újra.</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>A tárca nincs szinkronban a lánccal: a kiválasztott bemenetek hiányoznak az aktív UTXO-készletből. Vizsgáld át újra a tárcát, majd próbáld újra.</translation>
     </message>
     <message>
         <source>Wallet Out Of Sync</source>
@@ -3149,11 +3085,11 @@ Folytatod?</translation>
         <translation>Háttérfolyamat leállítva</translation>
     </message>
     <message>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click 'Start Daemon' when ready to restart.</source>
-        <translation>✅ Minden háttérfolyamat leállt
+        <translation>Minden háttérfolyamat leállt
 
 Az adatbázisfájlok zárolása feloldva.
 Az újraindításhoz kattints a „Háttérfolyamat indítása” gombra.</translation>
@@ -3179,11 +3115,11 @@ Az újraindításhoz kattints a „Háttérfolyamat indítása” gombra.</trans
         <translation>A tárca nincs titkosítva</translation>
     </message>
     <message>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ A tárca nincs titkosítva.
+        <translation>A tárca nincs titkosítva.
 
 Nincs szükség feloldásra.
 A magánkulcsok védelméhez válaszd a Tárca titkosítása lehetőséget.</translation>
@@ -3213,12 +3149,12 @@ A magánkulcsok védelméhez válaszd a Tárca titkosítása lehetőséget.</tra
         <translation>Zárolva</translation>
     </message>
     <message>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 A tárca sikeresen zárolva!
+        <translation>A tárca sikeresen zárolva!
 
 • A Taproot-aláírás letiltva
 • A magánkulcsok védettek
@@ -3245,8 +3181,8 @@ A magánkulcsok védelméhez válaszd a Tárca titkosítása lehetőséget.</tra
         <translation>Tárcaváltás</translation>
     </message>
     <message>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ Tranzakciók küldéséhez válassz ki vagy oldj fel egy tárcát</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>Tranzakciók küldéséhez válassz ki vagy oldj fel egy tárcát</translation>
     </message>
     <message>
         <source>Wallet Switch Blocked</source>
@@ -3325,20 +3261,20 @@ A magánkulcsok védelméhez válaszd a Tárca titkosítása lehetőséget.</tra
         <translation>Új Taproot fogadási cím létrehozása (din1p...)</translation>
     </message>
     <message>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ Tranzakciók küldéséhez hozz létre vagy állíts vissza egy tárcát</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>Tranzakciók küldéséhez hozz létre vagy állíts vissza egy tárcát</translation>
     </message>
     <message>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 A blokklánc újraellenőrzése folyamatban... Kérjük, várj.</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>A blokklánc újraellenőrzése folyamatban... Kérjük, várj.</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 A tárca zárolva. Tranzakciók küldéséhez oldd fel.</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>A tárca zárolva. Tranzakciók küldéséhez oldd fel.</translation>
     </message>
     <message>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ Tárca feloldva. Tranzakciók küldésére kész.</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>Tárca feloldva. Tranzakciók küldésére kész.</translation>
     </message>
     <message>
         <source>Unlock wallet to use your Taproot address</source>
@@ -3349,7 +3285,7 @@ A magánkulcsok védelméhez válaszd a Tárca titkosítása lehetőséget.</tra
         <translation>A tárca első Taproot fogadási címének használata</translation>
     </message>
     <message>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -3358,7 +3294,7 @@ A magánkulcsok védelméhez válaszd a Tárca titkosítása lehetőséget.</tra
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  A tárcád titkosítására készülsz.
+        <translation>A tárcád titkosítására készülsz.
 
 • A feloldáshoz és a költéshez jelszóra lesz szükséged
 • A tárca a titkosítás után zárolva lesz
@@ -3391,20 +3327,20 @@ Consider using a longer, stronger password.</source>
         <translation>Tárca titkosítva és zárolva. A Taproot-aláíráshoz kattints ide a feloldáshoz.</translation>
     </message>
     <message>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ A tárca sikeresen titkosítva!
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>A tárca sikeresen titkosítva!
 
 • A tárca most zárolt és védett
 • A Taproot-aláíráshoz jelszavas feloldás szükséges
 • A költéshez szükséged lesz a jelszavadra
 
-🚨 FONTOS: Ellenőrizd, hogy elmentetted-e a 12 szavas helyreállító kifejezést!</translation>
+FONTOS: Ellenőrizd, hogy elmentetted-e a 12 szavas helyreállító kifejezést!</translation>
     </message>
     <message>
         <source>Address Derivation Unavailable</source>
@@ -3419,10 +3355,10 @@ Consider using a longer, stronger password.</source>
         <translation>Sikertelen címlétrehozás</translation>
     </message>
     <message>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ A címlétrehozás üres címet adott vissza.
+        <translation>A címlétrehozás üres címet adott vissza.
 
 Ellenőrizd a tárca állapotát, majd próbáld újra.</translation>
     </message>
@@ -3431,46 +3367,46 @@ Ellenőrizd a tárca állapotát, majd próbáld újra.</translation>
         <translation>Új kvantumbiztos cím</translation>
     </message>
     <message>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ Hiba: A címzett címe kötelező</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>Hiba: A címzett címe kötelező</translation>
     </message>
     <message>
         <source>A public withdrawal destination is required for this covenant.</source>
         <translation>Ehhez a szerződéshez nyilvános kifizetési célcím szükséges.</translation>
     </message>
     <message>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ Hiba: Az összegnek 0-nál nagyobbnak kell lennie</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>Hiba: Az összegnek 0-nál nagyobbnak kell lennie</translation>
     </message>
     <message>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ Hiba: A védelem célcíme csak védett dins1 cím lehet.
+        <translation>Hiba: A védelem célcíme csak védett dins1 cím lehet.
 A saját privát ágra való áthelyezéshez hagyd üresen a címzettet.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ Hiba: A tárca zárolva van. Előbb oldd fel.</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>Hiba: A tárca zárolva van. Előbb oldd fel.</translation>
     </message>
     <message>
         <source>Please unlock your wallet before sending transactions.</source>
         <translation>Tranzakciók küldése előtt oldd fel a tárcádat.</translation>
     </message>
     <message>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 PSBT létrehozása hardvertárcához...</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>PSBT létrehozása hardvertárcához...</translation>
     </message>
     <message>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ Hiba: A hardvertárcás aláírás előkészítése sikertelen</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>Hiba: A hardvertárcás aláírás előkészítése sikertelen</translation>
     </message>
     <message>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ A hardvertárcás PSBT még nem tud P2MR-bemeneteket elkölteni.</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>A hardvertárcás PSBT még nem tud P2MR-bemeneteket elkölteni.</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ A hardvertárcás tranzakció sikeresen elküldve!</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>A hardvertárcás tranzakció sikeresen elküldve!</translation>
     </message>
     <message>
         <source>This recovered wallet can send public transfers only.</source>
@@ -3495,8 +3431,8 @@ Becsült végösszeg  %3 DIN</translation>
         <translation>A tárca, a fizetés vagy a díj megváltozott. Ellenőrizd újra a fizetést.</translation>
     </message>
     <message>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 Tranzakció feldolgozása...</translation>
+        <source>Processing transaction...</source>
+        <translation>Tranzakció feldolgozása...</translation>
     </message>
     <message>
         <source>Processing...</source>
@@ -3507,20 +3443,20 @@ Becsült végösszeg  %3 DIN</translation>
         <translation>Tranzakció küldése...</translation>
     </message>
     <message>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ A szerződés összege a fix költési díj levonása után túl alacsony.</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>A szerződés összege a fix költési díj levonása után túl alacsony.</translation>
     </message>
     <message>
         <source>Timelock funding requires an upgraded node with contextual lock enforcement active.</source>
         <translation>Az időzár feltöltéséhez frissített csomópont szükséges, amely érvényesíti a környezetfüggő zárolást.</translation>
     </message>
     <message>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ A relatív időzárnak 1 és 65 535 blokk között kell lennie.</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>A relatív időzárnak 1 és 65 535 blokk között kell lennie.</translation>
     </message>
     <message>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ Ismeretlen szerződéssablon. Tartalék szkript nem jön létre.</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>Ismeretlen szerződéssablon. Tartalék szkript nem jön létre.</translation>
     </message>
     <message>
         <source>Review Public Contract</source>
@@ -3689,8 +3625,8 @@ Label,Address</translation>
         <translation>Címkehiba</translation>
     </message>
     <message>
-        <source>✅ Synced</source>
-        <translation>✅ Szinkronizálva</translation>
+        <source>Synced</source>
+        <translation>Szinkronizálva</translation>
     </message>
     <message>
         <source>P2P disabled</source>
@@ -3869,10 +3805,6 @@ Add meg a célcímet:</translation>
     <message>
         <source>Location</source>
         <translation>Hely</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>Utoljára látva</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -4295,8 +4227,8 @@ Add meg a célcímet:</translation>
         <translation>óra (becsült)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ Hardvertárcás küldés előkészítve. Folytasd a Hardver lapon.</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>Hardvertárcás küldés előkészítve. Folytasd a Hardver lapon.</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -4446,6 +4378,98 @@ Add meg a célcímet:</translation>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>Egy fizetésbe az érméidnek csak egy része fér bele. A többit küldd el egy másik fizetéssel.</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1 / %2 megerősítés</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>Minden fizetés</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>Megerősítve</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>Hogyan ellenőrzi ez a csomópont az egyes blokkok érméit, és mire van ehhez szüksége.</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>Még nem küldött és nem fogadott semmit.</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>Az utóbbi időben csak bányászati jutalmak voltak. A régebbi fizetések a „Minden fizetés” alatt vannak.</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>Legutóbbi fizetések</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>A tárca érméinek kvantumbiztos (P2MR) címeken lévő része.</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>Várakozás a tárcájára</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>Amit legutóbb küldött és fogadott.</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>Érmék és felezés</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>Mindegyiket kibányászták. Egy sem készült előre.</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>Mennyit fizet egy blokk az évek során. A kitöltött rész az összes eddig kibányászott érme.</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>Bányászat megnyitása</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>Az út %1%-a. Egy blokk most %2 DIN-t, utána %3 DIN-t fizet.</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>Ez a számítógép nem bányászik.</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>A hálózat sebességének %1%-a.</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>Átlagosan egy blokk ennyi idő alatt: %1.</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Utoljára látva</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>A Dinero Core jelenleg a társak aktivitásának időbélyegeit jelenti, nem az egyes társak pingkésleltetését.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Tevékenység</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>Társak részletei</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4574,12 +4598,12 @@ Add meg a célcímet:</translation>
         <translation>Védett jegyek</translation>
     </message>
     <message>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ A háttérfolyamat engedélyezte a privát fizetéseket</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>A háttérfolyamat engedélyezte a privát fizetéseket</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 A tárca zárolva — a privát fizetések folytatásához oldd fel.</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>A tárca zárolva — a privát fizetések folytatásához oldd fel.</translation>
     </message>
     <message>
         <source>Wallet is locked — unlock wallet to continue.</source>
@@ -4712,8 +4736,8 @@ Add meg a célcímet:</translation>
         <translation>A Dinero-tárcád használatra kész</translation>
     </message>
     <message>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ A tárca beállítása befejeződött.</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>A tárca beállítása befejeződött.</translation>
     </message>
     <message>
         <source>Wallet Name:</source>
@@ -4744,24 +4768,24 @@ Add meg a célcímet:</translation>
         <translation>Tárca létrehozása...</translation>
     </message>
     <message>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ Hiba: A varázsló nem található</translation>
+        <source>Error: Wizard not found</source>
+        <translation>Hiba: A varázsló nem található</translation>
     </message>
     <message>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ Hiba: Az oldalak nem találhatók</translation>
+        <source>Error: Pages not found</source>
+        <translation>Hiba: Az oldalak nem találhatók</translation>
     </message>
     <message>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ A tárca visszaállítása sikertelen</translation>
+        <source>Wallet restore failed</source>
+        <translation>A tárca visszaállítása sikertelen</translation>
     </message>
     <message>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ A tárca létrehozása sikertelen</translation>
+        <source>Wallet creation failed</source>
+        <translation>A tárca létrehozása sikertelen</translation>
     </message>
     <message>
-        <source>❌ No password provided</source>
-        <translation>❌ Nincs megadva jelszó</translation>
+        <source>No password provided</source>
+        <translation>Nincs megadva jelszó</translation>
     </message>
     <message>
         <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
@@ -4842,24 +4866,24 @@ Lépj vissza, és gondosan írd le a helyreállító kifejezést.</translation>
         <translation>Orchard-előzmények ellenőrzése a tárca létrehozása előtt...</translation>
     </message>
     <message>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ Kifejezés megjelenítése</translation>
+        <source>Reveal Seed</source>
+        <translation>Kifejezés megjelenítése</translation>
     </message>
     <message>
         <source>Retry wallet creation</source>
         <translation>Tárca létrehozásának újrapróbálása</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Helyreállító kifejezések és címek kompatibilitása</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Helyreállító kifejezések és címek kompatibilitása</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;A BIP39 helyreállító kifejezés visszaállítja a Taproot-címeket a támogatott Dinero-tárcákban.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; címek mobilos fizetésekhez&lt;br&gt;✅ &lt;b&gt;Kvantumbiztos:&lt;/b&gt; 88-as célú P2MR &lt;code&gt;din1r...&lt;/code&gt; címek ML-DSA-65 használatával a Qt-ban&lt;br&gt;&lt;br&gt;A P2MR-kulcsok ugyanabból a helyreállító kifejezésből származnak, így annak visszaállításával a kulcsokat és a hozzájuk tartozó összegeket is visszakapod. Csak a külön kifejezésből importált P2MR-kulcsokhoz kell a tárca biztonsági másolata.</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;A BIP39 helyreállító kifejezés visszaállítja a Taproot-címeket a támogatott Dinero-tárcákban.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; címek mobilos fizetésekhez&lt;br&gt;&lt;b&gt;Kvantumbiztos:&lt;/b&gt; 88-as célú P2MR &lt;code&gt;din1r...&lt;/code&gt; címek ML-DSA-65 használatával a Qt-ban&lt;br&gt;&lt;br&gt;A P2MR-kulcsok ugyanabból a helyreállító kifejezésből származnak, így annak visszaállításával a kulcsokat és a hozzájuk tartozó összegeket is visszakapod. Csak a külön kifejezésből importált P2MR-kulcsokhoz kell a tárca biztonsági másolata.</translation>
     </message>
     <message>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ Leírtam papírra a helyreállító kifejezést</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>Leírtam papírra a helyreállító kifejezést</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet '%1'. Keep them safe and NEVER share them.</source>
@@ -4890,12 +4914,12 @@ Lépj vissza, és gondosan írd le a helyreállító kifejezést.</translation>
         <translation>Ha a csomópont készen áll, kattints az Újra gombra.</translation>
     </message>
     <message>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ Hiba: A kapcsolatkezelő nem érhető el</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>Hiba: A kapcsolatkezelő nem érhető el</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ Hiba: Hiányzik a tárca neve. Lépj vissza, és előbb válassz nevet.</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>Hiba: Hiányzik a tárca neve. Lépj vissza, és előbb válassz nevet.</translation>
     </message>
     <message>
         <source>Preparing wallet '%1'. Orchard history may continue loading after your wallet is ready...</source>
@@ -4906,8 +4930,8 @@ Lépj vissza, és gondosan írd le a helyreállító kifejezést.</translation>
         <translation>[A helyreállító kifejezés nem érhető el]</translation>
     </message>
     <message>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 Kifejezés elrejtése</translation>
+        <source>Hide Seed</source>
+        <translation>Kifejezés elrejtése</translation>
     </message>
     <message>
         <source>[Seed hidden. Click Reveal Seed]</source>
@@ -4938,8 +4962,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 Enélkül nem állíthatod vissza a tárcádat, ha a számítógéped elveszik vagy megsérül.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ Hiba: A tárca létrejött, de nem érkezett helyreállító kifejezés.</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>Hiba: A tárca létrejött, de nem érkezett helyreállító kifejezés.</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -4979,8 +5003,8 @@ Enélkül nem állíthatod vissza a tárcádat, ha a számítógéped elveszik v
         <translation>Csatlakozás</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 Bányásztársulás&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Bányásztársulás&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Hosting a pool</source>
@@ -5281,6 +5305,18 @@ Enélkül nem állíthatod vissza a tárcádat, ha a számítógéped elveszik v
     <message>
         <source>&lt;span style='color:#ff6b6b;'&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style='color:#ff6b6b;'&gt;A csomópont nem adott vissza érvényes, megerősített, el nem költött egyenleget.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>Bányászat a társulással</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>A bányásztársulás tagjai közösen keresik a blokkokat, és minden jutalmat az elvégzett munka szerint osztanak el. Gyakran kap kis összegeket, közvetlenül a blokkból a saját címére. A Dinero társulás 10% díjat tart meg.</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>Társulásos bányászat beállítása</translation>
     </message>
 </context>
 <context>
@@ -6107,8 +6143,8 @@ Ez az egyik beállított indítótársad. Csak hibakereséskor tiltsd ki.</trans
         <translation>Taproot magánkulcs importálása leíró formátumban</translation>
     </message>
     <message>
-        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Haladó funkció:&lt;/b&gt; Csak akkor használd, ha van Taproot-leíród (például bányászati beállításokból vagy másik tárcából). A legtöbb felhasználónak a helyreállító kifejezés használatát javasoljuk.&lt;/p&gt;</translation>
+        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Haladó funkció:&lt;/b&gt; Csak akkor használd, ha van Taproot-leíród (például bányászati beállításokból vagy másik tárcából). A legtöbb felhasználónak a helyreállító kifejezés használatát javasoljuk.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>&lt;b&gt;Taproot Descriptor:&lt;/b&gt;</source>
@@ -6560,8 +6596,8 @@ Kód: %1</translation>
 <context>
     <name>VaultPanel</name>
     <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Frissítés</translation>
+        <source>Refresh</source>
+        <translation>Frissítés</translation>
     </message>
     <message>
         <source>–</source>
@@ -6580,8 +6616,8 @@ Kód: %1</translation>
         <translation>&lt;span style='color:#d8a37b;'&gt;újrakapcsolás az aktív tárcához…&lt;/span&gt;</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 Likviditási széf&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Likviditási széf&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Custodial deposit / withdrawal ledger backed by the daemon's Track-C vault service. Distinct from on-chain script vaults (see Contracts tab). When the daemon starts with an active wallet and no vault address configured, it auto-binds to your wallet's primary address and tracks deposits there; credits open at K=10 confirmations, settle at K=20. This is a separate vault ledger—not your normal wallet balance. Only new payments received at the Vault Deposit Address after binding are credited; existing wallet funds are never imported automatically.</source>
@@ -6745,16 +6781,16 @@ A tárca feloldásához és érmék küldéséhez szükséged lesz erre a jelsz�
         <translation>Add meg újra a jelszót</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;Fontos:&lt;/b&gt; Őrizd biztonságban a helyreállító kifejezést. Visszaállítja a Taproot- és P2MR-címeidet. Csak a külön kifejezésből importált P2MR-kulcsokhoz kell emellett a tárca biztonsági másolata.</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;Fontos:&lt;/b&gt; Őrizd biztonságban a helyreállító kifejezést. Visszaállítja a Taproot- és P2MR-címeidet. Csak a külön kifejezésből importált P2MR-kulcsokhoz kell emellett a tárca biztonsági másolata.</translation>
     </message>
     <message>
-        <source>✅ Passwords match</source>
-        <translation>✅ A jelszavak egyeznek</translation>
+        <source>Passwords match</source>
+        <translation>A jelszavak egyeznek</translation>
     </message>
     <message>
-        <source>❌ Passwords don't match</source>
-        <translation>❌ A jelszavak nem egyeznek</translation>
+        <source>Passwords don't match</source>
+        <translation>A jelszavak nem egyeznek</translation>
     </message>
     <message>
         <source>Password must be at least 8 characters long.
@@ -7545,8 +7581,8 @@ Csak az eredmény ellenőrzése után folytasd. Ez feloldja a helyi korlátozás
         <translation>Névvel ellátott tárca létrehozása meglévő BIP-39 helyreállító kifejezésből</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;Csak helyreállításhoz:&lt;/b&gt; A visszaállítás új, névvel ellátott tárcát hoz létre a helyreállító kifejezésből.&lt;br&gt;&lt;br&gt;Az új tárca a meglévők mellé kerül. Semmi sem íródik felül.&lt;br&gt;&lt;br&gt;📱 Importálás iOS-tárcából: csak költöztetés vagy helyreállítás esetén add meg alább a 12 szavas kifejezést.</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;Csak helyreállításhoz:&lt;/b&gt; A visszaállítás új, névvel ellátott tárcát hoz létre a helyreállító kifejezésből.&lt;br&gt;&lt;br&gt;Az új tárca a meglévők mellé kerül. Semmi sem íródik felül.&lt;br&gt;&lt;br&gt;Importálás iOS-tárcából: csak költöztetés vagy helyreállítás esetén add meg alább a 12 szavas kifejezést.</translation>
     </message>
     <message>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
@@ -7591,12 +7627,12 @@ able
         <translation>Akkor engedélyezd, ha a kifejezést egy régebbi Dinero-verzió hozta létre, amelyben hibás lehetett az ellenőrző összeg számítása.</translation>
     </message>
     <message>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ A formátum megfelelőnek tűnik – teljes ellenőrzés a Következő &gt; gombbal</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>A formátum megfelelőnek tűnik – teljes ellenőrzés a Következő &gt; gombbal</translation>
     </message>
     <message>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ Érvénytelen helyreállító kifejezés (12/15/18/21/24 érvényes BIP-39 szó szükséges)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>Érvénytelen helyreállító kifejezés (12/15/18/21/24 érvényes BIP-39 szó szükséges)</translation>
     </message>
     <message>
         <source>Wallet Name</source>
@@ -7627,8 +7663,8 @@ Ellenőrizd, hogy érvényes, 12/15/18/21/24 szavas BIP-39 helyreállító kifej
         <translation>A visszaállítás még nem fejeződött be</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ A csomópont még végzi a visszaállítást. A Tárca lapon követheted a folyamatot. Újrapróbálkozás előtt kis idő múlva ellenőrizd a tárcalistát.</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>A csomópont még végzi a visszaállítást. A Tárca lapon követheted a folyamatot. Újrapróbálkozás előtt kis idő múlva ellenőrizd a tárcalistát.</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -7698,16 +7734,16 @@ Kód: %1</translation>
         <translation>Válassz egy lehetőséget:</translation>
     </message>
     <message>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 Új tárca létrehozása</translation>
+        <source>Create a new wallet</source>
+        <translation>Új tárca létrehozása</translation>
     </message>
     <message>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ Vészhelyzeti visszaállítás helyreállító kifejezésből</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>Vészhelyzeti visszaállítás helyreállító kifejezésből</translation>
     </message>
     <message>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 Taproot-leíró importálása (haladó)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>Taproot-leíró importálása (haladó)</translation>
     </message>
     <message>
         <source>Wallet name</source>
@@ -7824,28 +7860,28 @@ A Taproot-címeid visszaálltak. A P2MR-összegek helyreállításához nyisd me
         <translation>A(z) „%1” tárca visszaállt, de a lánc újraellenőrzése sikertelen%2, így az egyenleg és az előzmények hiányosak lehetnek. Nyisd meg a Tárca lapot, és kattints a Tárca újraellenőrzése gombra.</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ Visszaállítás kész: a tárca előzményeit és P2MR-címeit 20 egymást követő, nem használt címig ellenőriztük.</translation>
+        <source>Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>Visszaállítás kész: a tárca előzményeit és P2MR-címeit 20 egymást követő, nem használt címig ellenőriztük.</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 A visszaállítás nem fejeződött be: oldd fel a tárcát az előzmények és a P2MR-összegek felkutatásához. Addig az egyenlegek hiányosak lehetnek.</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>A visszaállítás nem fejeződött be: oldd fel a tárcát az előzmények és a P2MR-összegek felkutatásához. Addig az egyenlegek hiányosak lehetnek.</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ Visszaállítás folyamatban: a tárca előzményeinek és P2MR-összegeinek keresése. A befejezésig az egyenlegek hiányosak lehetnek.</translation>
+        <source>Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>Visszaállítás folyamatban: a tárca előzményeinek és P2MR-összegeinek keresése. A befejezésig az egyenlegek hiányosak lehetnek.</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ A visszaállítás leállt, mielőtt a tárca összes pénzeszközét megtalálta volna. Ha a tárca zárolva van, oldd fel, majd a befejezéshez kattints a Tárca újraellenőrzése gombra.</translation>
+        <source>The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>A visszaállítás leállt, mielőtt a tárca összes pénzeszközét megtalálta volna. Ha a tárca zárolva van, oldd fel, majd a befejezéshez kattints a Tárca újraellenőrzése gombra.</translation>
     </message>
     <message>
-        <source>⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ A tárca P2MR-összegei a helyreállító kifejezésből nem állíthatók vissza, mert a tárcának nincs P2MR-főkulcsa. Használd a tárca biztonsági másolatát.</translation>
+        <source>This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>A tárca P2MR-összegei a helyreállító kifejezésből nem állíthatók vissza, mert a tárcának nincs P2MR-főkulcsa. Használd a tárca biztonsági másolatát.</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ A visszaállítás nem volt teljes%1. Ha a tárca zárolva van, oldd fel, majd kattints a Tárca újraellenőrzése gombra.</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>A visszaállítás nem volt teljes%1. Ha a tárca zárolva van, oldd fel, majd kattints a Tárca újraellenőrzése gombra.</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -8815,6 +8851,26 @@ Legutóbbi kihagyás — az egyik csomópontnak nem volt használható címe.</t
         <source>Ban 24 hours</source>
         <translation>Kitiltás 24 órára</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>Minőség</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Irány</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>Társ</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Blokkok</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>RecoveryWordsPolicy</name>
@@ -8874,8 +8930,8 @@ Legutóbbi kihagyás — az egyik csomópontnak nem volt használható címe.</t
         <translation>Várakozás a háttérfolyamat indulásának befejezésére…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ Kapcsolódva a háttérfolyamathoz</translation>
+        <source>Connected to daemon</source>
+        <translation>Kapcsolódva a háttérfolyamathoz</translation>
     </message>
 </context>
 <context>
@@ -8925,7 +8981,105 @@ Legutóbbi kihagyás — az egyik csomópontnak nem volt használható címe.</t
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>Legújabb blokkok</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>%1. blokk</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>Tranzakciók: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>Ez a blokk %1 összeget fizetett Önnek</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>Köv. blokk</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>Keresés</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>Szinkron</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>PARTNEREK</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>Élő hálózat</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>Hálózat sebessége</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>Várakozó fizetések</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>Blokkjutalom</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Következő felezés</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>Várakozás a csomópontra</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>Szinkronizálás %1%, még %2 blokk</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>Újabb blokkok keresése</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Naprakész</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>BLOKKMAGASSÁG</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 bejövő</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 kimenő</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>Összes társ megjelenítése</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>Az Ön csomópontja</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Hálózat</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>PARTNEREK</translation>

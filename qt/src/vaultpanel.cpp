@@ -209,8 +209,8 @@ void VaultPanel::setupUi() {
     root->setContentsMargins(12, 12, 12, 12);
 
     auto* header = new QHBoxLayout();
-    auto* title = new QLabel(tr("<h2>\xF0\x9F\x8F\xA6 Liquidity Vault</h2>"));
-    auto* refresh_btn = new QPushButton(tr("\xF0\x9F\x94\x84 Refresh"));
+    auto* title = new QLabel(tr("<h2>Liquidity Vault</h2>"));
+    auto* refresh_btn = new QPushButton(tr("Refresh"));
     refresh_btn->setObjectName("vault_refresh_button");
     header->addWidget(title);
     header->addStretch();

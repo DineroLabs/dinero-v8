@@ -290,7 +290,7 @@ void MinerController::onBlockFound(const BlockFoundInfo& info) {
 
 void MinerController::onError(const std::string& error) {
     QString errorStr = QString::fromStdString(error);
-    Q_EMIT logLine("❌ Error: " + errorStr);
+    Q_EMIT logLine("Error: " + errorStr);
 
     const bool daemonDisconnected =
         errorStr.contains("Couldn't connect to server", Qt::CaseInsensitive) ||

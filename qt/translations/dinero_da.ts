@@ -291,10 +291,6 @@
         <translation>Åbn en tegnebog for at se din saldo</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>Åbn Aktivitet for at indlæse transaktioner</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>Inaktiv</translation>
     </message>
@@ -575,26 +571,6 @@
         <translation>Tilpas</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>Aktivitet</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>Seneste aktivitet</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>Netværk og konsensus</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>Node og belønninger</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>Blokke og ressourcer</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>Seneste advarsler</translation>
     </message>
@@ -787,10 +763,6 @@
         <translation>Offline · Senest tjekket %1  ·  Kan omfatte låste midler</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>Senest indlæst   ·   %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>Fold navigation sammen</translation>
     </message>
@@ -805,6 +777,30 @@
     <message>
         <source>Cancel</source>
         <translation>Annuller</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>Betalinger og belønninger</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>Validering</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>Netværket live</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>Peers og mining</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>Mønter og mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>Nodedrift</translation>
     </message>
 </context>
 <context>
@@ -869,8 +865,8 @@
         <translation>Opretter forbindelse…</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Kompatibilitet for gendannelsesfrase og adresser</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Kompatibilitet for gendannelsesfrase og adresser</translation>
     </message>
     <message>
         <source>Connected</source>
@@ -891,10 +887,6 @@
     <message>
         <source>Receive</source>
         <translation>Modtag</translation>
-    </message>
-    <message>
-        <source>Activity</source>
-        <translation>Aktivitet</translation>
     </message>
     <message>
         <source>Close</source>
@@ -937,8 +929,8 @@
         <translation>Forbindelsesproblem</translation>
     </message>
     <message>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 Prøver at scanne blockchainen igen…</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>Prøver at scanne blockchainen igen…</translation>
     </message>
     <message>
         <source>Daemon stopped</source>
@@ -1013,14 +1005,6 @@
         <translation>Kryptér tegnebog</translation>
     </message>
     <message>
-        <source>Network Info</source>
-        <translation>Netværksoplysninger</translation>
-    </message>
-    <message>
-        <source>v7 Consensus Health</source>
-        <translation>Status for v7-konsensus</translation>
-    </message>
-    <message>
         <source>Utreexo Validation</source>
         <translation>Utreexo-validering</translation>
     </message>
@@ -1059,18 +1043,6 @@
     <message>
         <source>Latest Blocks</source>
         <translation>Seneste blokke</translation>
-    </message>
-    <message>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>Nyeste blokke fra din node. Dobbeltklik på en blok for at åbne den i blokudforskeren.</translation>
-    </message>
-    <message>
-        <source>Open Explorer</source>
-        <translation>Åbn blokudforsker</translation>
-    </message>
-    <message>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>Søg efter blokke, transaktioner og adresser i et separat vindue.</translation>
     </message>
     <message>
         <source>Node operation</source>
@@ -1133,12 +1105,8 @@
         <translation>Ingen afventende transaktioner på denne lokale node</translation>
     </message>
     <message>
-        <source>🌐 Peers</source>
-        <translation>🌐 Peers</translation>
-    </message>
-    <message>
-        <source>0 peers</source>
-        <translation>0 peers</translation>
+        <source>Peers</source>
+        <translation>Peers</translation>
     </message>
     <message>
         <source>Observed through this local node's P2P connection.
@@ -1159,24 +1127,20 @@ Viser — for peers med ældre versioner, der ikke oplyser den.</translation>
         <translation>Mine miningbelønninger</translation>
     </message>
     <message>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ Seneste advarsler</translation>
+        <source>Recent Alerts</source>
+        <translation>Seneste advarsler</translation>
     </message>
     <message>
         <source>No recent alerts</source>
         <translation>Ingen nylige advarsler</translation>
     </message>
     <message>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 Eksportér målinger (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>Eksportér målinger (JSON/CSV)</translation>
     </message>
     <message>
         <source>Overview</source>
         <translation>Oversigt</translation>
-    </message>
-    <message>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 Scan tegnebogen igen</translation>
     </message>
     <message>
         <source>If balance/history looks wrong, rescan blockchain for this wallet.</source>
@@ -1195,12 +1159,8 @@ Viser — for peers med ældre versioner, der ikke oplyser den.</translation>
         <translation>Om gendannelsesfrasens kompatibilitet</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;Gem en sikkerhedskopi af tegnebogen og gendannelsesfrasen.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Din BIP39-gendannelsesfrase&lt;/b&gt; gendanner BIP86 Taproot-adresser (&lt;code&gt;din1p...&lt;/code&gt;) i understøttede tegnebøger på computer og mobil. &lt;b&gt;P2MR&lt;/b&gt;-adresser (&lt;code&gt;din1r...&lt;/code&gt;) bruger kvantesikre nøgler afledt af samme frase. Når du gendanner frasen, gendannes også nøglerne og deres midler. Ved gendannelse tjekkes P2MR-adresser, indtil der findes 20 ubrugte i træk. Kun P2MR-nøgler importeret fra en anden frase mangler i frasen. Gem en sikkerhedskopi af tegnebogen til dem.&lt;br&gt;&lt;br&gt;✅ Computer (Qt-tegnebog) - fuld node, mining, Taproot, kvantesikker modtagelse og betaling med P2MR&lt;br&gt;✅ Mobil - Taproot-betalinger med samme gendannelsesfrase i understøttede apps</translation>
-    </message>
-    <message>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 Sikkerhedskopi af frase / Gendannelse på mobil</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Gem en sikkerhedskopi af tegnebogen og gendannelsesfrasen.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Din BIP39-gendannelsesfrase&lt;/b&gt; gendanner BIP86 Taproot-adresser (&lt;code&gt;din1p...&lt;/code&gt;) i understøttede tegnebøger på computer og mobil. &lt;b&gt;P2MR&lt;/b&gt;-adresser (&lt;code&gt;din1r...&lt;/code&gt;) bruger kvantesikre nøgler afledt af samme frase. Når du gendanner frasen, gendannes også nøglerne og deres midler. Ved gendannelse tjekkes P2MR-adresser, indtil der findes 20 ubrugte i træk. Kun P2MR-nøgler importeret fra en anden frase mangler i frasen. Gem en sikkerhedskopi af tegnebogen til dem.&lt;br&gt;&lt;br&gt;Computer (Qt-tegnebog) - fuld node, mining, Taproot, kvantesikker modtagelse og betaling med P2MR&lt;br&gt;Mobil - Taproot-betalinger med samme gendannelsesfrase i understøttede apps</translation>
     </message>
     <message>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
@@ -1335,8 +1295,8 @@ Vælg privat eller transparent under fanen Send.</translation>
         <translation>Kontrakter er programmerbare forbrugsregler knyttet til dine midler. Bokse låser midler til en bestemt skabelon. Tidslåse frigiver dem efter et tidsrum. Her kan du oprette, finansiere og følge offentlige covenants og bruge deres midler. Offentlige covenants kræver en tilsvarende gendannelsesdeskriptor. Private covenants gendannes fra krypterede finansieringsnoter og kræver særskilt aktivering på netværket.</translation>
     </message>
     <message>
-        <source>📤 Send / Convert</source>
-        <translation>📤 Send / Konvertér</translation>
+        <source>Send / Convert</source>
+        <translation>Send / Konvertér</translation>
     </message>
     <message>
         <source>Public payments use transparent funds. Private payments and conversions open the Shielded composer, subject to network activation. Covenants currently use public or private funds through their respective covenant controls.</source>
@@ -1579,9 +1539,9 @@ Beløb og modtagere er offentlige. Vælg private covenants til betalinger til en
         <translation>Mining</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Brug mineren fra kommandolinjen:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generér en adresse under fanen Tegnebog&lt;/p&gt;&lt;p&gt;2. Kør i terminalen:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Brug mineren fra kommandolinjen:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generér en adresse under fanen Tegnebog&lt;/p&gt;&lt;p&gt;2. Kør i terminalen:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -1827,12 +1787,8 @@ Solopulje = mineren ejer blokkens coinbase, men får kun noget, hvis den finder 
         <translation>Opgaver:</translation>
     </message>
     <message>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 Tilsluttede peers</translation>
-    </message>
-    <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Opdater</translation>
+        <source>Connected Peers</source>
+        <translation>Tilsluttede peers</translation>
     </message>
     <message>
         <source>Refresh peer list from daemon</source>
@@ -1867,40 +1823,40 @@ Solopulje = mineren ejer blokkens coinbase, men får kun noget, hvis den finder 
         <translation>Tilgængelighed: undersøges</translation>
     </message>
     <message>
-        <source>❌ Disconnect</source>
-        <translation>❌ Afbryd forbindelse</translation>
+        <source>Disconnect</source>
+        <translation>Afbryd forbindelse</translation>
     </message>
     <message>
         <source>Disconnect from selected peer</source>
         <translation>Afbryd forbindelsen til den valgte peer</translation>
     </message>
     <message>
-        <source>🚫 Ban</source>
-        <translation>🚫 Bloker</translation>
+        <source>Ban</source>
+        <translation>Bloker</translation>
     </message>
     <message>
         <source>Ban selected peer (blocks reconnection)</source>
         <translation>Bloker den valgte peer (forhindrer genoprettelse af forbindelse)</translation>
     </message>
     <message>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 Genopret alle forbindelser</translation>
+        <source>Reconnect All</source>
+        <translation>Genopret alle forbindelser</translation>
     </message>
     <message>
         <source>Disconnect and reconnect all peers (refreshes peer heights)</source>
         <translation>Afbryd og genopret forbindelsen til alle peers (opdaterer deres blokhøjder)</translation>
     </message>
     <message>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 Kopiér diagnostik</translation>
+        <source>Copy Diagnostics</source>
+        <translation>Kopiér diagnostik</translation>
     </message>
     <message>
         <source>Copy P2P status, port mapping, advertised addresses, and peers</source>
         <translation>Kopiér P2P-status, porttilknytning, annoncerede adresser og peers</translation>
     </message>
     <message>
-        <source>📋 Block Template</source>
-        <translation>📋 Blokskabelon</translation>
+        <source>Block Template</source>
+        <translation>Blokskabelon</translation>
     </message>
     <message>
         <source>Fetch latest block template from daemon</source>
@@ -1971,12 +1927,12 @@ Solopulje = mineren ejer blokkens coinbase, men får kun noget, hvis den finder 
         <translation>Senere</translation>
     </message>
     <message>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ Indstillinger og sikkerhedskopi</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>Indstillinger og sikkerhedskopi</translation>
     </message>
     <message>
-        <source>📁 Node Runtime</source>
-        <translation>📁 Nodedrift</translation>
+        <source>Node Runtime</source>
+        <translation>Nodedrift</translation>
     </message>
     <message>
         <source>Start Daemon</source>
@@ -2023,12 +1979,12 @@ Solopulje = mineren ejer blokkens coinbase, men får kun noget, hvis den finder 
         <translation>Database: -</translation>
     </message>
     <message>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 Åbn datamappe</translation>
+        <source>Open Data Directory</source>
+        <translation>Åbn datamappe</translation>
     </message>
     <message>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ Åbn kædedatabasen</translation>
+        <source>Open Chain Database</source>
+        <translation>Åbn kædedatabasen</translation>
     </message>
     <message>
         <source>Reset Daemon Path</source>
@@ -2051,8 +2007,8 @@ Solopulje = mineren ejer blokkens coinbase, men får kun noget, hvis den finder 
         <translation>Netværk og privatliv</translation>
     </message>
     <message>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 Udviklermenu</translation>
+        <source>Developer Menu</source>
+        <translation>Udviklermenu</translation>
     </message>
     <message>
         <source>Advanced local daemon controls, reconnect tools, and runtime diagnostics. Hidden by default so the main wallet stays calm.</source>
@@ -2075,12 +2031,12 @@ Solopulje = mineren ejer blokkens coinbase, men får kun noget, hvis den finder 
         <translation>Brug disse funktioner til at teste opstart af baggrundsprocessen, genoprettelse af forbindelse eller lokal drift.</translation>
     </message>
     <message>
-        <source>💾 Backup</source>
-        <translation>💾 Sikkerhedskopi</translation>
+        <source>Backup</source>
+        <translation>Sikkerhedskopi</translation>
     </message>
     <message>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 Sikkerhedskopiér tegnebogsdata</translation>
+        <source>Backup Wallet Data</source>
+        <translation>Sikkerhedskopiér tegnebogsdata</translation>
     </message>
     <message>
         <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
@@ -2129,10 +2085,6 @@ Solopulje = mineren ejer blokkens coinbase, men får kun noget, hvis den finder 
     <message>
         <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>Kopierer wallets/, hd_wallet/, tegnebogsregistret og den lokale SV2-puljenøgle, når baggrundsprocessen er stoppet.</translation>
-    </message>
-    <message>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ Sikkerhedskopiér kædedata</translation>
     </message>
     <message>
         <source>Backup blockchain/, blocks/, and headers/ from the daemon data directory.</source>
@@ -2339,16 +2291,16 @@ Mobilvenlige modtagelsesadresser afledes af samme BIP39-frase.</translation>
         <translation>Genererer…</translation>
     </message>
     <message>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ Ny adresse genereret!</translation>
+        <source>New address generated successfully!</source>
+        <translation>Ny adresse genereret!</translation>
     </message>
     <message>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ Adressegenerering gav et tomt resultat</translation>
+        <source>Address generation returned empty result</source>
+        <translation>Adressegenerering gav et tomt resultat</translation>
     </message>
     <message>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ Private modtagelsesadresser genereres af tegnebogen. Kopiér adressen direkte, eller se de underliggende Taproot-oplysninger ovenfor.</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>Private modtagelsesadresser genereres af tegnebogen. Kopiér adressen direkte, eller se de underliggende Taproot-oplysninger ovenfor.</translation>
     </message>
     <message>
         <source>Address copied to clipboard!</source>
@@ -2383,20 +2335,20 @@ Mobilvenlige modtagelsesadresser afledes af samme BIP39-frase.</translation>
         <translation>Tegnebog valgt, saldo ajour</translation>
     </message>
     <message>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ Scanning af tegnebog fuldført</translation>
+        <source>Wallet scan complete</source>
+        <translation>Scanning af tegnebog fuldført</translation>
     </message>
     <message>
         <source>Wallet Scan Failed</source>
         <translation>Scanning af tegnebog mislykkedes</translation>
     </message>
     <message>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ Transaktion sendt!</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>Transaktion sendt!</translation>
     </message>
     <message>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ Transaktion oprettet og underskrevet! Udsender…</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>Transaktion oprettet og underskrevet! Udsender…</translation>
     </message>
     <message>
         <source>Average fee rate, una per virtual byte</source>
@@ -2413,18 +2365,6 @@ Mobilvenlige modtagelsesadresser afledes af samme BIP39-frase.</translation>
     <message>
         <source>Local node returned an invalid response</source>
         <translation>Den lokale node gav et ugyldigt svar</translation>
-    </message>
-    <message>
-        <source>Poor connectivity</source>
-        <translation>Dårlig forbindelse</translation>
-    </message>
-    <message>
-        <source>Good connectivity</source>
-        <translation>God forbindelse</translation>
-    </message>
-    <message>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>Dinero Core viser i øjeblikket tidsstempler for peeraktivitet, men ingen pingtid pr. peer.</translation>
     </message>
     <message>
         <source>No wallet loaded</source>
@@ -2491,10 +2431,6 @@ Mobilvenlige modtagelsesadresser afledes af samme BIP39-frase.</translation>
         <translation>Dobbeltklik for at tilføje et mærkat</translation>
     </message>
     <message>
-        <source>📋 Copy</source>
-        <translation>📋 Kopiér</translation>
-    </message>
-    <message>
         <source>Addresses are unavailable. Reload to try again.</source>
         <translation>Adresserne er ikke tilgængelige. Genindlæs for at prøve igen.</translation>
     </message>
@@ -2535,8 +2471,8 @@ Mobilvenlige modtagelsesadresser afledes af samme BIP39-frase.</translation>
         <translation>Velkommen til Dinero</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 Velkommen til Dinero!&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Velkommen til Dinero!&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Daemon start failed</source>
@@ -2809,8 +2745,8 @@ Miningbelønninger sendes til din tegnebogs Taproot-adresse.</translation>
         <translation>0 hashværdier</translation>
     </message>
     <message>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ Initialiserer GPU…</translation>
+        <source>GPU Initializing...</source>
+        <translation>Initialiserer GPU…</translation>
     </message>
     <message>
         <source>Pool Endpoint Required</source>
@@ -2847,8 +2783,8 @@ Angiv puljeslutpunktet under fanen Mining, f.eks.:
         <translation>Miner ikke fundet</translation>
     </message>
     <message>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ Initialiserer…</translation>
+        <source>Initializing...</source>
+        <translation>Initialiserer…</translation>
     </message>
     <message>
         <source>Pool mode requires a Stratum endpoint.
@@ -2955,8 +2891,8 @@ Brug dette, hvis saldo eller historik ser ud til at mangle.
 Det kan tage tid og blokere visse handlinger i tegnebogen, indtil scanningen er færdig.</translation>
     </message>
     <message>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ Tegnebogen er ikke synkroniseret med kæden. De valgte input mangler i det aktive UTXO-sæt. Scan tegnebogen igen, og prøv igen.</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>Tegnebogen er ikke synkroniseret med kæden. De valgte input mangler i det aktive UTXO-sæt. Scan tegnebogen igen, og prøv igen.</translation>
     </message>
     <message>
         <source>Wallet Out Of Sync</source>
@@ -3149,11 +3085,11 @@ Fortsæt?</translation>
         <translation>Baggrundsproces stoppet</translation>
     </message>
     <message>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click 'Start Daemon' when ready to restart.</source>
-        <translation>✅ Alle baggrundsprocesser stoppet
+        <translation>Alle baggrundsprocesser stoppet
 
 Databasefiler låst op.
 Klik på »Start baggrundsproces«, når du er klar til at genstarte.</translation>
@@ -3179,11 +3115,11 @@ Klik på »Start baggrundsproces«, når du er klar til at genstarte.</translati
         <translation>Ukrypteret tegnebog</translation>
     </message>
     <message>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ Tegnebogen er ikke krypteret.
+        <translation>Tegnebogen er ikke krypteret.
 
 Oplåsning er ikke nødvendig.
 Vælg Kryptér tegnebog for at beskytte private nøgler.</translation>
@@ -3213,12 +3149,12 @@ Vælg Kryptér tegnebog for at beskytte private nøgler.</translation>
         <translation>Låst</translation>
     </message>
     <message>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 Tegnebogen er låst!
+        <translation>Tegnebogen er låst!
 
 • Taproot-signering er nu deaktiveret
 • Private nøgler er beskyttet
@@ -3245,8 +3181,8 @@ Vælg Kryptér tegnebog for at beskytte private nøgler.</translation>
         <translation>Skift tegnebog</translation>
     </message>
     <message>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ Vælg eller lås en tegnebog op for at sende transaktioner</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>Vælg eller lås en tegnebog op for at sende transaktioner</translation>
     </message>
     <message>
         <source>Wallet Switch Blocked</source>
@@ -3325,20 +3261,20 @@ Vælg Kryptér tegnebog for at beskytte private nøgler.</translation>
         <translation>Generér en ny Taproot-modtagelsesadresse (din1p...)</translation>
     </message>
     <message>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ Opret eller gendan en tegnebog for at sende transaktioner</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>Opret eller gendan en tegnebog for at sende transaktioner</translation>
     </message>
     <message>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 Scanner blockchainen igen… Vent venligst.</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>Scanner blockchainen igen… Vent venligst.</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 Tegnebogen er låst. Lås op for at sende transaktioner.</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>Tegnebogen er låst. Lås op for at sende transaktioner.</translation>
     </message>
     <message>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ Tegnebog låst op. Klar til at sende transaktioner.</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>Tegnebog låst op. Klar til at sende transaktioner.</translation>
     </message>
     <message>
         <source>Unlock wallet to use your Taproot address</source>
@@ -3349,7 +3285,7 @@ Vælg Kryptér tegnebog for at beskytte private nøgler.</translation>
         <translation>Brug tegnebogens første Taproot-modtagelsesadresse</translation>
     </message>
     <message>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -3358,7 +3294,7 @@ Vælg Kryptér tegnebog for at beskytte private nøgler.</translation>
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  Du er ved at kryptere din tegnebog.
+        <translation>Du er ved at kryptere din tegnebog.
 
 • Du skal bruge en adgangskode for at låse op og bruge mønter
 • Din tegnebog låses efter kryptering
@@ -3391,20 +3327,20 @@ Overvej at bruge en længere og stærkere adgangskode.</translation>
         <translation>Tegnebogen er krypteret og låst. Klik for at låse op til Taproot-signering.</translation>
     </message>
     <message>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ Tegnebogen er krypteret!
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>Tegnebogen er krypteret!
 
 • Din tegnebog er nu låst og beskyttet
 • Taproot-signering kræver oplåsning med adgangskode
 • Du skal bruge din adgangskode for at bruge midler
 
-🚨 VIGTIGT: Sørg for, at du har gemt din gendannelsesfrase på 12 ord!</translation>
+VIGTIGT: Sørg for, at du har gemt din gendannelsesfrase på 12 ord!</translation>
     </message>
     <message>
         <source>Address Derivation Unavailable</source>
@@ -3419,10 +3355,10 @@ Overvej at bruge en længere og stærkere adgangskode.</translation>
         <translation>Adressegenerering mislykkedes</translation>
     </message>
     <message>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ Adressegenereringen gav en tom adresse.
+        <translation>Adressegenereringen gav en tom adresse.
 
 Tjek tegnebogens status, og prøv igen.</translation>
     </message>
@@ -3431,46 +3367,46 @@ Tjek tegnebogens status, og prøv igen.</translation>
         <translation>Ny kvantesikker adresse</translation>
     </message>
     <message>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ Fejl: Modtageradresse påkrævet</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>Fejl: Modtageradresse påkrævet</translation>
     </message>
     <message>
         <source>A public withdrawal destination is required for this covenant.</source>
         <translation>Denne covenant kræver en offentlig udbetalingsadresse.</translation>
     </message>
     <message>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ Fejl: Beløbet skal være større end 0</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>Fejl: Beløbet skal være større end 0</translation>
     </message>
     <message>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ Fejl: Destinationen for afskærmning skal være en afskærmet dins1-adresse.
+        <translation>Fejl: Destinationen for afskærmning skal være en afskærmet dins1-adresse.
 Lad modtagerfeltet stå tomt for at afskærme til din egen private saldo.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ Fejl: Tegnebogen er låst. Lås den op først.</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>Fejl: Tegnebogen er låst. Lås den op først.</translation>
     </message>
     <message>
         <source>Please unlock your wallet before sending transactions.</source>
         <translation>Lås din tegnebog op, før du sender transaktioner.</translation>
     </message>
     <message>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 Opretter PSBT til hardwaretegnebog…</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>Opretter PSBT til hardwaretegnebog…</translation>
     </message>
     <message>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ Fejl: Kunne ikke forberede signering med hardwaretegnebog</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>Fejl: Kunne ikke forberede signering med hardwaretegnebog</translation>
     </message>
     <message>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ PSBT til hardwaretegnebog kan endnu ikke bruge P2MR-input.</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>PSBT til hardwaretegnebog kan endnu ikke bruge P2MR-input.</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ Transaktion fra hardwaretegnebog sendt!</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>Transaktion fra hardwaretegnebog sendt!</translation>
     </message>
     <message>
         <source>This recovered wallet can send public transfers only.</source>
@@ -3495,8 +3431,8 @@ Anslået total  %3 DIN</translation>
         <translation>Tegnebog, betaling eller gebyr er ændret. Gennemgå betalingen igen.</translation>
     </message>
     <message>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 Behandler transaktion…</translation>
+        <source>Processing transaction...</source>
+        <translation>Behandler transaktion…</translation>
     </message>
     <message>
         <source>Processing...</source>
@@ -3507,20 +3443,20 @@ Anslået total  %3 DIN</translation>
         <translation>Sender transaktion…</translation>
     </message>
     <message>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ Kontraktbeløbet er for lille efter fradrag af det faste forbrugsgebyr.</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>Kontraktbeløbet er for lille efter fradrag af det faste forbrugsgebyr.</translation>
     </message>
     <message>
         <source>Timelock funding requires an upgraded node with contextual lock enforcement active.</source>
         <translation>Finansiering af en tidslås kræver en opgraderet node med aktiv håndhævelse af kontekstafhængige låse.</translation>
     </message>
     <message>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ En relativ tidslås skal være mellem 1 og 65.535 blokke.</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>En relativ tidslås skal være mellem 1 og 65.535 blokke.</translation>
     </message>
     <message>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ Ukendt kontraktskabelon. Oprettelse af et reservescript afvises.</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>Ukendt kontraktskabelon. Oprettelse af et reservescript afvises.</translation>
     </message>
     <message>
         <source>Review Public Contract</source>
@@ -3689,8 +3625,8 @@ Label,Address</translation>
         <translation>Mærkatfejl</translation>
     </message>
     <message>
-        <source>✅ Synced</source>
-        <translation>✅ Synkroniseret</translation>
+        <source>Synced</source>
+        <translation>Synkroniseret</translation>
     </message>
     <message>
         <source>P2P disabled</source>
@@ -3869,10 +3805,6 @@ Indtast destinationsadresse:</translation>
     <message>
         <source>Location</source>
         <translation>Placering</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>Sidst set</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -4295,8 +4227,8 @@ Indtast destinationsadresse:</translation>
         <translation>timer (anslået)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ Betaling med hardwaretegnebog forberedt. Fortsæt under fanen Hardware.</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>Betaling med hardwaretegnebog forberedt. Fortsæt under fanen Hardware.</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -4446,6 +4378,98 @@ Indtast destinationsadresse:</translation>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>Én betaling kan kun tage en del af dine mønter. Send resten med en ny betaling.</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 af %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1 af %2 bekræftelser</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>Alle betalinger</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>Bekræftet</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>Hvordan denne node kontrollerer mønterne i hver blok, og hvad den skal bruge til det.</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>Intet sendt eller modtaget endnu.</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>Kun miningbelønninger på det seneste. Ældre betalinger findes under Alle betalinger.</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>Seneste betalinger</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>Andelen af denne wallets mønter på kvanteresistente (P2MR) adresser.</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>Venter på din wallet</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>Det, du senest har sendt og modtaget.</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>Mønter og halvering</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>Hver eneste er minet. Ingen blev lavet på forhånd.</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>Hvad en blok betaler gennem årene. Den fyldte del er alle mønter, der er minet indtil nu.</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>Åbn mining</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>%1% af vejen. En blok betaler %2 DIN nu og %3 DIN bagefter.</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>Denne computer miner ikke.</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>%1% af netværkets hastighed.</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>I gennemsnit én blok på %1.</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Sidst set</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>Dinero Core viser i øjeblikket tidsstempler for peeraktivitet, men ingen pingtid pr. peer.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Aktivitet</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>Detaljer om peers</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4574,12 +4598,12 @@ Indtast destinationsadresse:</translation>
         <translation>Afskærmede noter</translation>
     </message>
     <message>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ Private betalinger aktiveret af baggrundsprocessen</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>Private betalinger aktiveret af baggrundsprocessen</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 Tegnebogen er låst — lås op for at fortsætte med private betalinger.</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>Tegnebogen er låst — lås op for at fortsætte med private betalinger.</translation>
     </message>
     <message>
         <source>Wallet is locked — unlock wallet to continue.</source>
@@ -4712,8 +4736,8 @@ Indtast destinationsadresse:</translation>
         <translation>Din Dinero-tegnebog er klar til brug</translation>
     </message>
     <message>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ Din tegnebog er nu sat op.</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>Din tegnebog er nu sat op.</translation>
     </message>
     <message>
         <source>Wallet Name:</source>
@@ -4744,24 +4768,24 @@ Indtast destinationsadresse:</translation>
         <translation>Opretter tegnebog…</translation>
     </message>
     <message>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ Fejl: Guiden blev ikke fundet</translation>
+        <source>Error: Wizard not found</source>
+        <translation>Fejl: Guiden blev ikke fundet</translation>
     </message>
     <message>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ Fejl: Siderne blev ikke fundet</translation>
+        <source>Error: Pages not found</source>
+        <translation>Fejl: Siderne blev ikke fundet</translation>
     </message>
     <message>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ Tegnebogen kunne ikke gendannes</translation>
+        <source>Wallet restore failed</source>
+        <translation>Tegnebogen kunne ikke gendannes</translation>
     </message>
     <message>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ Tegnebogen kunne ikke oprettes</translation>
+        <source>Wallet creation failed</source>
+        <translation>Tegnebogen kunne ikke oprettes</translation>
     </message>
     <message>
-        <source>❌ No password provided</source>
-        <translation>❌ Ingen adgangskode angivet</translation>
+        <source>No password provided</source>
+        <translation>Ingen adgangskode angivet</translation>
     </message>
     <message>
         <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
@@ -4842,24 +4866,24 @@ Gå tilbage, og skriv omhyggeligt din gendannelsesfrase ned.</translation>
         <translation>Verificerer Orchard-historikken, før tegnebogen oprettes…</translation>
     </message>
     <message>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ Vis gendannelsesfrase</translation>
+        <source>Reveal Seed</source>
+        <translation>Vis gendannelsesfrase</translation>
     </message>
     <message>
         <source>Retry wallet creation</source>
         <translation>Prøv at oprette tegnebogen igen</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Kompatibilitet for gendannelsesfrase og adresser</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Kompatibilitet for gendannelsesfrase og adresser</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;Din BIP39-gendannelsesfrase gendanner Taproot-adresser i understøttede Dinero-tegnebøger.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86-adresser af typen &lt;code&gt;din1p...&lt;/code&gt; til mobilbetalinger&lt;br&gt;✅ &lt;b&gt;Kvantesikker:&lt;/b&gt; P2MR-adresser af typen &lt;code&gt;din1r...&lt;/code&gt; med formål 88 og ML-DSA-65 i Qt&lt;br&gt;&lt;br&gt;P2MR-nøgler afledes af den samme gendannelsesfrase. Når du gendanner den, får du også nøglerne og deres midler tilbage. Kun P2MR-nøgler importeret fra en anden gendannelsesfrase kræver en sikkerhedskopi af tegnebogen.</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Din BIP39-gendannelsesfrase gendanner Taproot-adresser i understøttede Dinero-tegnebøger.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot:&lt;/b&gt; BIP86-adresser af typen &lt;code&gt;din1p...&lt;/code&gt; til mobilbetalinger&lt;br&gt;&lt;b&gt;Kvantesikker:&lt;/b&gt; P2MR-adresser af typen &lt;code&gt;din1r...&lt;/code&gt; med formål 88 og ML-DSA-65 i Qt&lt;br&gt;&lt;br&gt;P2MR-nøgler afledes af den samme gendannelsesfrase. Når du gendanner den, får du også nøglerne og deres midler tilbage. Kun P2MR-nøgler importeret fra en anden gendannelsesfrase kræver en sikkerhedskopi af tegnebogen.</translation>
     </message>
     <message>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ Jeg har skrevet min gendannelsesfrase på papir</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>Jeg har skrevet min gendannelsesfrase på papir</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet '%1'. Keep them safe and NEVER share them.</source>
@@ -4890,12 +4914,12 @@ Gå tilbage, og skriv omhyggeligt din gendannelsesfrase ned.</translation>
         <translation>Tryk på Prøv igen, når noden er klar.</translation>
     </message>
     <message>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ Fejl: Forbindelsesstyring er ikke tilgængelig</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>Fejl: Forbindelsesstyring er ikke tilgængelig</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ Fejl: Tegnebogen mangler et navn. Gå tilbage, og vælg først et navn.</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>Fejl: Tegnebogen mangler et navn. Gå tilbage, og vælg først et navn.</translation>
     </message>
     <message>
         <source>Preparing wallet '%1'. Orchard history may continue loading after your wallet is ready...</source>
@@ -4906,8 +4930,8 @@ Gå tilbage, og skriv omhyggeligt din gendannelsesfrase ned.</translation>
         <translation>[Gendannelsesfrase ikke tilgængelig]</translation>
     </message>
     <message>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 Skjul gendannelsesfrase</translation>
+        <source>Hide Seed</source>
+        <translation>Skjul gendannelsesfrase</translation>
     </message>
     <message>
         <source>[Seed hidden. Click Reveal Seed]</source>
@@ -4938,8 +4962,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 Uden denne sikkerhedskopi kan du ikke gendanne din tegnebog, hvis din computer går tabt eller bliver beskadiget.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ Fejl: Tegnebogen blev oprettet, men der blev ikke returneret nogen gendannelsesfrase.</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>Fejl: Tegnebogen blev oprettet, men der blev ikke returneret nogen gendannelsesfrase.</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -4979,8 +5003,8 @@ Uden denne sikkerhedskopi kan du ikke gendanne din tegnebog, hvis din computer g
         <translation>Opret forbindelse</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 Pulje&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Pulje&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Hosting a pool</source>
@@ -5281,6 +5305,18 @@ Uden denne sikkerhedskopi kan du ikke gendanne din tegnebog, hvis din computer g
     <message>
         <source>&lt;span style='color:#ff6b6b;'&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style='color:#ff6b6b;'&gt;Noden returnerede ikke en gyldig bekræftet ubrugt saldo.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>Mine med puljen</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>Minere i en pulje leder efter blokke sammen og deler hver belønning efter det arbejde, hver enkelt har udført. Du får små beløb ofte, direkte fra blokken til din egen adresse. Dinero-puljen beholder et gebyr på 10%.</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>Opsæt puljemining</translation>
     </message>
 </context>
 <context>
@@ -6107,8 +6143,8 @@ Dette er en af dine konfigurerede bootstrap-peers. Bloker den kun ved fejlfindin
         <translation>Importér en privat Taproot-nøgle i deskriptorformat</translation>
     </message>
     <message>
-        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Avanceret funktion:&lt;/b&gt; Brug kun denne funktion, hvis du har en Taproot-deskriptor (f.eks. fra en miningopsætning eller en anden tegnebog). De fleste brugere bør gendanne fra en gendannelsesfrase.&lt;/p&gt;</translation>
+        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Avanceret funktion:&lt;/b&gt; Brug kun denne funktion, hvis du har en Taproot-deskriptor (f.eks. fra en miningopsætning eller en anden tegnebog). De fleste brugere bør gendanne fra en gendannelsesfrase.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>&lt;b&gt;Taproot Descriptor:&lt;/b&gt;</source>
@@ -6560,8 +6596,8 @@ Kode: %1</translation>
 <context>
     <name>VaultPanel</name>
     <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Opdater</translation>
+        <source>Refresh</source>
+        <translation>Opdater</translation>
     </message>
     <message>
         <source>–</source>
@@ -6580,8 +6616,8 @@ Kode: %1</translation>
         <translation>&lt;span style='color:#d8a37b;'&gt;tilknytter den aktive tegnebog igen…&lt;/span&gt;</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 Likviditetsboks&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Likviditetsboks&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Custodial deposit / withdrawal ledger backed by the daemon's Track-C vault service. Distinct from on-chain script vaults (see Contracts tab). When the daemon starts with an active wallet and no vault address configured, it auto-binds to your wallet's primary address and tracks deposits there; credits open at K=10 confirmations, settle at K=20. This is a separate vault ledger—not your normal wallet balance. Only new payments received at the Vault Deposit Address after binding are credited; existing wallet funds are never imported automatically.</source>
@@ -6745,16 +6781,16 @@ Du skal bruge adgangskoden for at låse tegnebogen op og sende mønter.</transla
         <translation>Indtast adgangskoden igen</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;Vigtigt:&lt;/b&gt; Opbevar din gendannelsesfrase sikkert. Den gendanner dine Taproot- og P2MR-adresser. Kun P2MR-nøgler importeret fra en anden frase kræver også en sikkerhedskopi af tegnebogen.</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;Vigtigt:&lt;/b&gt; Opbevar din gendannelsesfrase sikkert. Den gendanner dine Taproot- og P2MR-adresser. Kun P2MR-nøgler importeret fra en anden frase kræver også en sikkerhedskopi af tegnebogen.</translation>
     </message>
     <message>
-        <source>✅ Passwords match</source>
-        <translation>✅ Adgangskoderne er ens</translation>
+        <source>Passwords match</source>
+        <translation>Adgangskoderne er ens</translation>
     </message>
     <message>
-        <source>❌ Passwords don't match</source>
-        <translation>❌ Adgangskoderne er ikke ens</translation>
+        <source>Passwords don't match</source>
+        <translation>Adgangskoderne er ikke ens</translation>
     </message>
     <message>
         <source>Password must be at least 8 characters long.
@@ -7545,8 +7581,8 @@ Fortsæt først, når du har tjekket resultatet. Dette ophæver den lokale spær
         <translation>Opret en navngivet tegnebog fra en eksisterende BIP-39-gendannelsesfrase</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;Kun til gendannelse:&lt;/b&gt; Gendannelse opretter en ny navngivet tegnebog ud fra din gendannelsesfrase.&lt;br&gt;&lt;br&gt;Den nye tegnebog oprettes ved siden af dine eksisterende tegnebøger. Intet overskrives.&lt;br&gt;&lt;br&gt;📱 Import fra iOS-tegnebog: Indtast kun din gendannelsesfrase på 12 ord nedenfor ved flytning eller gendannelse.</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;Kun til gendannelse:&lt;/b&gt; Gendannelse opretter en ny navngivet tegnebog ud fra din gendannelsesfrase.&lt;br&gt;&lt;br&gt;Den nye tegnebog oprettes ved siden af dine eksisterende tegnebøger. Intet overskrives.&lt;br&gt;&lt;br&gt;Import fra iOS-tegnebog: Indtast kun din gendannelsesfrase på 12 ord nedenfor ved flytning eller gendannelse.</translation>
     </message>
     <message>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
@@ -7591,12 +7627,12 @@ able
         <translation>Aktivér dette, hvis din gendannelsesfrase blev oprettet med en ældre version af Dinero, der kan have haft en fejl i kontrolsummen.</translation>
     </message>
     <message>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ Formatet ser gyldigt ud - Fuld validering ved Næste &gt;</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>Formatet ser gyldigt ud - Fuld validering ved Næste &gt;</translation>
     </message>
     <message>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ Ugyldig gendannelsesfrase (skal være 12/15/18/21/24 gyldige BIP-39-ord)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>Ugyldig gendannelsesfrase (skal være 12/15/18/21/24 gyldige BIP-39-ord)</translation>
     </message>
     <message>
         <source>Wallet Name</source>
@@ -7627,8 +7663,8 @@ Kontrollér, at du har indtastet en gyldig BIP-39-gendannelsesfrase på 12/15/18
         <translation>Gendannelse ikke fuldført</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ Noden arbejder stadig på gendannelsen. Du kan følge status på siden Tegnebog. Tjek listen over tegnebøger om et øjeblik, før du prøver igen.</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>Noden arbejder stadig på gendannelsen. Du kan følge status på siden Tegnebog. Tjek listen over tegnebøger om et øjeblik, før du prøver igen.</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -7698,16 +7734,16 @@ Kode: %1</translation>
         <translation>Vælg en mulighed:</translation>
     </message>
     <message>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 Opret en ny tegnebog</translation>
+        <source>Create a new wallet</source>
+        <translation>Opret en ny tegnebog</translation>
     </message>
     <message>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ Nødgendannelse fra gendannelsesfrase</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>Nødgendannelse fra gendannelsesfrase</translation>
     </message>
     <message>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 Importér Taproot-deskriptor (avanceret)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>Importér Taproot-deskriptor (avanceret)</translation>
     </message>
     <message>
         <source>Wallet name</source>
@@ -7824,28 +7860,28 @@ Dine Taproot-adresser er gendannet. For at gendanne P2MR-midler skal du åbne Te
         <translation>Tegnebogen »%1« blev gendannet, men den nye scanning af kæden mislykkedes%2, så saldo og historik kan være ufuldstændige. Åbn Tegnebog, og klik på Scan tegnebogen igen.</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ Gendannelse fuldført: Tegnebogens historik og P2MR-adresser er tjekket frem til 20 ubrugte adresser i træk.</translation>
+        <source>Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>Gendannelse fuldført: Tegnebogens historik og P2MR-adresser er tjekket frem til 20 ubrugte adresser i træk.</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 Gendannelse ikke færdig: Lås tegnebogen op, så den kan finde sin historik og sine P2MR-midler. Indtil da kan saldi være ufuldstændige.</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>Gendannelse ikke færdig: Lås tegnebogen op, så den kan finde sin historik og sine P2MR-midler. Indtil da kan saldi være ufuldstændige.</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ Gendannelse i gang: Finder tegnebogens historik og P2MR-midler. Saldi kan være ufuldstændige, indtil det er færdigt.</translation>
+        <source>Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>Gendannelse i gang: Finder tegnebogens historik og P2MR-midler. Saldi kan være ufuldstændige, indtil det er færdigt.</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ Gendannelsen stoppede, før alle tegnebogens midler var fundet. Lås tegnebogen op, hvis den er låst, og klik derefter på Scan tegnebogen igen for at afslutte.</translation>
+        <source>The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>Gendannelsen stoppede, før alle tegnebogens midler var fundet. Lås tegnebogen op, hvis den er låst, og klik derefter på Scan tegnebogen igen for at afslutte.</translation>
     </message>
     <message>
-        <source>⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ Tegnebogens P2MR-midler kan ikke gendannes fra frasen, fordi den mangler en P2MR-hovednøgle. Gendan dem fra sikkerhedskopien af din tegnebog.</translation>
+        <source>This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>Tegnebogens P2MR-midler kan ikke gendannes fra frasen, fordi den mangler en P2MR-hovednøgle. Gendan dem fra sikkerhedskopien af din tegnebog.</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ Ikke alt blev gendannet%1. Lås tegnebogen op, hvis den er låst, og klik derefter på Scan tegnebogen igen.</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>Ikke alt blev gendannet%1. Lås tegnebogen op, hvis den er låst, og klik derefter på Scan tegnebogen igen.</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -8815,6 +8851,26 @@ Senest sprunget over — en node havde ingen brugbar adresse.</translation>
         <source>Ban 24 hours</source>
         <translation>Bloker i 24 timer</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>Kvalitet</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Retning</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>Peer</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Blokke</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>RecoveryWordsPolicy</name>
@@ -8874,8 +8930,8 @@ Senest sprunget over — en node havde ingen brugbar adresse.</translation>
         <translation>Venter på, at baggrundsprocessen starter helt op…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ Forbundet til baggrundsprocessen</translation>
+        <source>Connected to daemon</source>
+        <translation>Forbundet til baggrundsprocessen</translation>
     </message>
 </context>
 <context>
@@ -8925,7 +8981,105 @@ Senest sprunget over — en node havde ingen brugbar adresse.</translation>
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>Nyeste blokke</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Blok %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>Transaktioner: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>Denne blok gav dig %1</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>Næste blok</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>Søger</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>Synkroniserer</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>PEERS</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>Netværket live</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>Netværkshastighed</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>Ventende betalinger</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>Blokbelønning</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Næste halvering</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>Venter på din node</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>Synkroniserer %1%, %2 blokke tilbage</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>Leder efter nyere blokke</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Opdateret</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>BLOKHØJDE</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 indgående</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 udgående</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>Vis alle peers</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>Din node</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Netværk</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>PEERS</translation>

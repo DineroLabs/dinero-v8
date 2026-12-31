@@ -149,6 +149,25 @@ private Q_SLOTS:
         QCOMPARE(plot->grab().toImage(), empty);
         QVERIFY(!window->minerCtrl_->running());
     }
+    void miningPoolKeyChange() {
+        const QString current = "bd234fae178f4622a3d252b7badfd20916a632d5fffe9c8a2540d842f68cdf7c";
+        // A key saved for the Dinero pool before it changed gives way to the new one.
+        for (const auto* old : {"3c879d90c9bb430493dfbf02cecbb93c3ae0d9d6c31d0757595e353fbe927417",
+                                "bcaa90dba639e2d57baa4c6de8c88647a82f02669cb0395f0d9a44c0e4ec2931"}) {
+            QSettings().setValue("mining/sv2_server_pubkey", old);
+            auto window = makeWindow();
+            QVERIFY(window);
+            QCOMPARE(window->selectedPoolKey(), current);
+            QVERIFY(!QSettings().contains("mining/sv2_server_pubkey"));
+        }
+        // Another pool's key stays.
+        const QString other(64, 'b');
+        QSettings().setValue("mining/sv2_endpoint", "pool.example:9999");
+        QSettings().setValue("mining/sv2_server_pubkey", other);
+        auto window = makeWindow();
+        QVERIFY(window);
+        QCOMPARE(window->selectedPoolKey(), other);
+    }
     void miningPoolProfiles() {
         using namespace dinero::qt::pool;
         QVERIFY(validEndpoint("eu.pool.example:4444"));

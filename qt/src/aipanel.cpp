@@ -349,7 +349,7 @@ void AiPanel::buildConfigScreen()
 
     layout->addStretch();
 
-    saveBtn_ = new QPushButton(tr("Save & Start"));
+    saveBtn_ = new QPushButton(tr("Save & Start").replace("&", "&&"));
     saveBtn_->setMinimumHeight(38);
     saveBtn_->setStyleSheet(
         "QPushButton { background: #51cf66; color: #181b20; border: none; "
@@ -712,7 +712,7 @@ void AiPanel::buildChatScreen()
     connect(inputField_, &QLineEdit::returnPressed, this, &AiPanel::onSendClicked);
     inputLayout->addWidget(inputField_, 1);
 
-    attachButton_ = new QPushButton("📎");
+    attachButton_ = new QPushButton("+");
     attachButton_->setFixedSize(36, 36);
     attachButton_->setCursor(Qt::PointingHandCursor);
     attachButton_->setToolTip(tr("Attach image (vision models)"));
@@ -1059,7 +1059,7 @@ void AiPanel::rebuildChatHtml()
                         .arg(markdownToHtml(e.text));
             break;
         case ChatEntry::Tool:
-            html += QString("<div class='tool'>⚡ %1</div>").arg(e.text);
+            html += QString("<div class='tool'>%1</div>").arg(e.text);
             break;
         case ChatEntry::Error:
             html += QString("<div class='error'>%1</div>").arg(e.text);

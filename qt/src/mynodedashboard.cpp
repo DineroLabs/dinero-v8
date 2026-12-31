@@ -16,10 +16,12 @@
 #include "topologysection.h"
 
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QJsonObject>
 #include <QSettings>
 #include <QTabBar>
 #include <QTabWidget>
+#include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -40,7 +42,7 @@ MyNodeDashboard::MyNodeDashboard(RpcClient* rpc, QWidget* parent)
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
 
-    auto* scroll = new QScrollArea(this);
+    auto* scroll = scroll_ = new QScrollArea(this);
     scroll->setObjectName("nodeScroll");
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidgetResizable(true);
@@ -85,7 +87,7 @@ MyNodeDashboard::MyNodeDashboard(RpcClient* rpc, QWidget* parent)
     auto* advancedLayout = new QVBoxLayout(advancedContainer_);
     advancedLayout->setContentsMargins(0, 0, 0, 0);
     advancedLayout->setSpacing(0);
-    auto* diagnostics = new QTabWidget;
+    auto* diagnostics = diagnostics_ = new QTabWidget;
     diagnostics->setObjectName("nodeDiagnostics");
     diagnostics->setUsesScrollButtons(true);
     diagnostics->setElideMode(Qt::ElideNone);
@@ -273,6 +275,19 @@ MyNodeDashboard::MyNodeDashboard(RpcClient* rpc, QWidget* parent)
 
 void MyNodeDashboard::start() { poller_->start(); }
 void MyNodeDashboard::stop()  { poller_->stop();  }
+
+void MyNodeDashboard::addDiagnosticsPage(QWidget* page, const QString& title) {
+    diagnostics_->addTab(page, title);
+}
+
+void MyNodeDashboard::showPeers() {
+    advancedToggle_->setChecked(true);
+    diagnostics_->setCurrentWidget(peersSection_);
+    // The panel has its height only after the page was laid out.
+    QTimer::singleShot(0, this, [this] {
+        scroll_->verticalScrollBar()->setValue(diagnostics_->mapTo(scroll_->widget(), QPoint()).y());
+    });
+}
 
 void MyNodeDashboard::setLocalMiningProvider(LocalMiningProvider provider) {
     local_mining_provider_ = std::move(provider);

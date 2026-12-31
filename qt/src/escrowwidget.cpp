@@ -52,15 +52,15 @@ void EscrowWidget::setupUi()
     // ========== HEADER ==========
     auto* headerLayout = new QHBoxLayout();
 
-    titleLabel_ = new QLabel("<h2>⚖️ Smart Contract Escrow</h2>");
+    titleLabel_ = new QLabel("<h2>Smart Contract Escrow</h2>");
     statsLabel_ = new QLabel("0 active contracts");
     statsLabel_->setStyleSheet("color: #666; font-size: 12px;");
 
-    createButton_ = new QPushButton("➕ Create New Escrow");
+    createButton_ = new QPushButton("Create New Escrow");
     createButton_->setStyleSheet("font-weight: bold; padding: 8px 16px;");
 
-    refreshButton_ = new QPushButton("🔄 Refresh");
-    exportButton_ = new QPushButton("📥 Export CSV");
+    refreshButton_ = new QPushButton("Refresh");
+    exportButton_ = new QPushButton("Export CSV");
 
     headerLayout->addWidget(titleLabel_);
     headerLayout->addWidget(statsLabel_);
@@ -76,11 +76,11 @@ void EscrowWidget::setupUi()
     filterLabel_ = new QLabel("Filter:");
     filterCombo_ = new QComboBox();
     filterCombo_->addItem("All Contracts", QVariant::fromValue(StatusFilter::All));
-    filterCombo_->addItem("⏳ Pending", QVariant::fromValue(StatusFilter::Pending));
-    filterCombo_->addItem("🔒 Locked", QVariant::fromValue(StatusFilter::Locked));
-    filterCombo_->addItem("✅ Released", QVariant::fromValue(StatusFilter::Released));
-    filterCombo_->addItem("↩️  Refunded", QVariant::fromValue(StatusFilter::Refunded));
-    filterCombo_->addItem("⏰ Expired", QVariant::fromValue(StatusFilter::Expired));
+    filterCombo_->addItem("Pending", QVariant::fromValue(StatusFilter::Pending));
+    filterCombo_->addItem("Locked", QVariant::fromValue(StatusFilter::Locked));
+    filterCombo_->addItem("Released", QVariant::fromValue(StatusFilter::Released));
+    filterCombo_->addItem("Refunded", QVariant::fromValue(StatusFilter::Refunded));
+    filterCombo_->addItem("Expired", QVariant::fromValue(StatusFilter::Expired));
 
     filterLayout->addWidget(filterLabel_);
     filterLayout->addWidget(filterCombo_);
@@ -137,14 +137,14 @@ void EscrowWidget::setupUi()
     currentHeightLabel_ = new QLabel("-");
     timeRemainingLabel_ = new QLabel("-");
 
-    copyAddressButton_ = new QPushButton("📋 Copy P2SH");
+    copyAddressButton_ = new QPushButton("Copy P2SH");
     copyAddressButton_->setMaximumWidth(120);
-    showQRButton_ = new QPushButton("📱 Show QR");
+    showQRButton_ = new QPushButton("Show QR");
     showQRButton_->setMaximumWidth(120);
     showQRButton_->setEnabled(false);
-    viewScriptButton_ = new QPushButton("📜 View Script");
+    viewScriptButton_ = new QPushButton("View Script");
     viewScriptButton_->setMaximumWidth(120);
-    exportSighashButton_ = new QPushButton("💾 Export Sighash");
+    exportSighashButton_ = new QPushButton("Export Sighash");
     exportSighashButton_->setMaximumWidth(140);
     exportSighashButton_->setEnabled(false);
 
@@ -201,18 +201,18 @@ void EscrowWidget::setupUi()
     // ========== ACTION BUTTONS ==========
     auto* actionLayout = new QHBoxLayout();
 
-    releaseButton_ = new QPushButton("✅ Release Funds to Seller");
+    releaseButton_ = new QPushButton("Release Funds to Seller");
     releaseButton_->setStyleSheet("background-color: #4CAF50; color: white; font-weight: bold; padding: 10px;");
     releaseButton_->setEnabled(false);
 
-    refundButton_ = new QPushButton("↩️ Refund to Buyer");
+    refundButton_ = new QPushButton("Refund to Buyer");
     refundButton_->setStyleSheet("background-color: #FF9800; color: white; font-weight: bold; padding: 10px;");
     refundButton_->setEnabled(false);
 
-    viewDetailsButton_ = new QPushButton("🔍 View Full Details");
+    viewDetailsButton_ = new QPushButton("View Full Details");
     viewDetailsButton_->setEnabled(false);
 
-    importSigsButton_ = new QPushButton("📥 Import Signatures");
+    importSigsButton_ = new QPushButton("Import Signatures");
     importSigsButton_->setStyleSheet("background-color: #2196F3; color: white; font-weight: bold; padding: 10px;");
     importSigsButton_->setEnabled(false);
 
@@ -375,7 +375,7 @@ void EscrowWidget::onCopyAddress()
     if (address != "-") {
         QApplication::clipboard()->setText(address);
         appendLog(QString("Copied P2SH address: %1").arg(address));
-        statusLabel_->setText("✅ Copied!");
+        statusLabel_->setText("Copied!");
         QTimer::singleShot(2000, [this]() {
             statusLabel_->setText(formatStatus(statusLabel_->text()));
         });
@@ -666,15 +666,15 @@ void EscrowWidget::onContractSelected(const QModelIndex& index)
                 double releaseAmount = contract["amount"].toDouble() * rate;
                 amountText += QString(" → %1 %2").arg(releaseAmount, 0, 'f', 2).arg(outputCurrency);
 
-                // Show swap status with emoji indicator
+                // Show swap status
                 if (contract.contains("swap_status")) {
                     QString swapStatus = contract["swap_status"].toString();
                     if (swapStatus == "completed") {
-                        amountText += " ✅";
+                        amountText += " ✓";
                     } else if (swapStatus == "pending") {
-                        amountText += " ⏳";
+                        amountText += " (pending)";
                     } else if (swapStatus == "failed") {
-                        amountText += " ❌";
+                        amountText += " ✗";
                     }
                 }
             } else {
@@ -738,7 +738,7 @@ void EscrowWidget::onRpcResult(const QString& method, const QJsonValue& result)
         QString contractId = obj["contract_id"].toString();
         QString p2sh = obj["p2sh_address"].toString();
 
-        appendLog(QString("✅ Contract created: %1").arg(contractId));
+        appendLog(QString("Contract created: %1").arg(contractId));
         appendLog(QString("   P2SH: %1").arg(p2sh));
         appendLog(QString("   Send funds to this address to activate."));
 
@@ -787,7 +787,7 @@ void EscrowWidget::onRpcResult(const QString& method, const QJsonValue& result)
                 file.write(QJsonDocument(exportData).toJson(QJsonDocument::Indented));
                 file.close();
 
-                appendLog(QString("✅ Sighash exported to: %1").arg(pendingExportFile_));
+                appendLog(QString("Sighash exported to: %1").arg(pendingExportFile_));
 
                 // Ask if user wants to also display as QR code
                 QMessageBox msgBox(this);
@@ -797,7 +797,7 @@ void EscrowWidget::onRpcResult(const QString& method, const QJsonValue& result)
                                                   "Would you like to also display the sighash data as a QR code?\n"
                                                   "This allows scanning with mobile signing devices.")
                                           .arg(QFileInfo(pendingExportFile_).fileName()));
-                QPushButton* showQRBtn = msgBox.addButton("📱 Show QR Code", QMessageBox::ActionRole);
+                QPushButton* showQRBtn = msgBox.addButton("Show QR Code", QMessageBox::ActionRole);
                 QPushButton* doneBtn = msgBox.addButton("Done", QMessageBox::AcceptRole);
                 msgBox.exec();
 
@@ -807,7 +807,7 @@ void EscrowWidget::onRpcResult(const QString& method, const QJsonValue& result)
                     showSighashQRDialog(jsonCompact, exportData);
                 }
             } else {
-                appendLog(QString("❌ Failed to write file: %1").arg(pendingExportFile_));
+                appendLog(QString("Failed to write file: %1").arg(pendingExportFile_));
                 QMessageBox::critical(this, "Export Failed", "Could not write to file.");
             }
 
@@ -819,14 +819,14 @@ void EscrowWidget::onRpcResult(const QString& method, const QJsonValue& result)
         QString txHex = obj["tx_hex"].toString();
 
         if (!txHex.isEmpty()) {
-            appendLog(QString("✅ Transaction built successfully (length: %1 bytes)").arg(txHex.length() / 2));
+            appendLog(QString("Transaction built successfully (length: %1 bytes)").arg(txHex.length() / 2));
             appendLog("   Note: Transaction requires real signatures to broadcast.");
         }
 
         // Check for swap errors in multi-asset escrow
         if (obj.contains("swap_error") && !obj["swap_error"].toString().isEmpty()) {
             QString error = obj["swap_error"].toString();
-            appendLog(QString("⚠️ Swap Error: %1").arg(error));
+            appendLog(QString("Swap Error: %1").arg(error));
             QMessageBox::warning(this, "Swap Failed",
                 QString("Contract released successfully, but currency conversion failed:\n\n"
                         "%1\n\n"
@@ -840,7 +840,7 @@ void EscrowWidget::onRpcResult(const QString& method, const QJsonValue& result)
 
 void EscrowWidget::onRpcError(const QString& method, int code, const QString& message)
 {
-    appendLog(QString("❌ RPC Error [%1]: %2 - %3").arg(method).arg(code).arg(message));
+    appendLog(QString("RPC Error [%1]: %2 - %3").arg(method).arg(code).arg(message));
 
     // Don't show popup dialogs - user gets error in MainWindow status bar
     // Error is already logged above for debugging
@@ -861,7 +861,7 @@ void EscrowWidget::onWebSocketEvent(const QString& topic, const QJsonObject& dat
 
 void EscrowWidget::onContractStatusUpdate(const QString& contractId, const QString& status)
 {
-    appendLog(QString("🔔 Contract %1 status changed: %2").arg(contractId.left(20)).arg(status));
+    appendLog(QString("Contract %1 status changed: %2").arg(contractId.left(20)).arg(status));
 
     // Update cache
     if (contractsCache_.contains(contractId)) {
@@ -952,12 +952,12 @@ void EscrowWidget::populateTable(const QJsonArray& contracts)
         .arg(totalVolume, 0, 'f', 2);
 
     if (lockedCount > 0) {
-        statsText += QString("🔒 %1 locked (%2 DIN) | ")
+        statsText += QString("%1 locked (%2 DIN) | ")
             .arg(lockedCount)
             .arg(activeVolume, 0, 'f', 2);
     }
 
-    statsText += QString("⏳ %1 pending | ✅ %2 released | ↩️ %3 refunded")
+    statsText += QString("%1 pending | %2 released | %3 refunded")
         .arg(pendingCount)
         .arg(releasedCount)
         .arg(refundedCount);
@@ -973,11 +973,11 @@ void EscrowWidget::appendLog(const QString& message)
 
 QString EscrowWidget::formatStatus(const QString& status)
 {
-    if (status == "pending") return "⏳ Pending";
-    if (status == "locked") return "🔒 Locked";
-    if (status == "released") return "✅ Released";
-    if (status == "refunded") return "↩️ Refunded";
-    if (status == "expired") return "⏰ Expired";
+    if (status == "pending") return "Pending";
+    if (status == "locked") return "Locked";
+    if (status == "released") return "Released";
+    if (status == "refunded") return "Refunded";
+    if (status == "expired") return "Expired";
     return status;
 }
 
@@ -999,7 +999,7 @@ QString EscrowWidget::formatTimelock(int blockHeight, int currentHeight)
 
     int blocksRemaining = blockHeight - currentHeight;
     if (blocksRemaining <= 0) {
-        return "⏰ Expired (refund available)";
+        return "Expired (refund available)";
     }
 
     // Estimate time (assuming ~10 min blocks)
@@ -1041,8 +1041,8 @@ void EscrowWidget::showCreateDialog()
 
     // Output currency dropdown for multi-asset escrow
     auto* outputCurrencyCombo = new QComboBox();
-    outputCurrencyCombo->addItem("🪙 DIN (same currency)", "DIN");
-    outputCurrencyCombo->addItem("💵 USDT (via Bridge)", "USDT");
+    outputCurrencyCombo->addItem("DIN (same currency)", "DIN");
+    outputCurrencyCombo->addItem("USDT (via Bridge)", "USDT");
     outputCurrencyCombo->addItem("₿ BTC (via Bridge)", "BTC");
     outputCurrencyCombo->setToolTip("Select which currency to release to seller.\n"
                                    "Bridge conversion uses locked exchange rate.");
@@ -1156,11 +1156,11 @@ void EscrowWidget::showDetailsDialog(const QJsonObject& contract)
                     QString swapStatus = contract["swap_status"].toString();
                     QString statusText;
                     if (swapStatus == "completed") {
-                        statusText = "✅ Completed";
+                        statusText = "Completed";
                     } else if (swapStatus == "pending") {
-                        statusText = "⏳ Pending";
+                        statusText = "Pending";
                     } else if (swapStatus == "failed") {
-                        statusText = "❌ Failed";
+                        statusText = "Failed";
                         if (contract.contains("swap_error")) {
                             statusText += QString(" (%1)").arg(contract["swap_error"].toString());
                         }
@@ -1222,7 +1222,7 @@ void EscrowWidget::showScriptDialog(const QString& redeemScript)
     decodedEdit->setReadOnly(true);
     layout->addWidget(decodedEdit);
 
-    auto* copyButton = new QPushButton("📋 Copy Script");
+    auto* copyButton = new QPushButton("Copy Script");
     connect(copyButton, &QPushButton::clicked, [redeemScript]() {
         QApplication::clipboard()->setText(redeemScript);
     });
@@ -1307,7 +1307,7 @@ void EscrowWidget::showQRDialog(const QString& data, const QString& title, bool 
     auto* buttonLayout = new QHBoxLayout();
 
     // Copy button
-    auto* copyButton = new QPushButton("📋 Copy to Clipboard");
+    auto* copyButton = new QPushButton("Copy to Clipboard");
     connect(copyButton, &QPushButton::clicked, [data]() {
         QApplication::clipboard()->setText(data);
     });
@@ -1315,7 +1315,7 @@ void EscrowWidget::showQRDialog(const QString& data, const QString& title, bool 
 
     // Save QR button (if allowed)
     if (allowSave) {
-        auto* saveButton = new QPushButton("💾 Save QR Image");
+        auto* saveButton = new QPushButton("Save QR Image");
         connect(saveButton, &QPushButton::clicked, [this, &qrImage, &data]() {
             QString filename = QFileDialog::getSaveFileName(
                 this,
@@ -1354,7 +1354,7 @@ void EscrowWidget::showSighashQRDialog(const QString& jsonData, const QJsonObjec
     auto* layout = new QVBoxLayout(&dialog);
 
     // Title
-    auto* titleLabel = new QLabel("<h3>📱 Sighash QR Code</h3>");
+    auto* titleLabel = new QLabel("<h3>Sighash QR Code</h3>");
     titleLabel->setAlignment(Qt::AlignCenter);
     layout->addWidget(titleLabel);
 
@@ -1386,7 +1386,7 @@ void EscrowWidget::showSighashQRDialog(const QString& jsonData, const QJsonObjec
     int dataSize = jsonData.length();
     QString sizeWarning;
     if (dataSize > 1000) {
-        sizeWarning = QString("<b>⚠️ Large Data Warning:</b> This QR contains %1 bytes. "
+        sizeWarning = QString("<b>Large Data Warning:</b> This QR contains %1 bytes. "
                              "Some QR scanners may have difficulty with large QR codes. "
                              "Consider using the JSON file method instead.").arg(dataSize);
     } else {
@@ -1427,7 +1427,7 @@ void EscrowWidget::showSighashQRDialog(const QString& jsonData, const QJsonObjec
         "1. Scan this QR code with your offline signing device<br>"
         "2. Sign the sighash with your private key(s)<br>"
         "3. The signed transaction can be returned via QR or JSON file<br>"
-        "4. Use '📥 Import Signatures' to complete the transaction"
+        "4. Use 'Import Signatures' to complete the transaction"
     );
     instructionsLabel->setWordWrap(true);
     instructionsLabel->setStyleSheet("background-color: #f0f0f0; padding: 10px; border-radius: 5px;");
@@ -1437,14 +1437,14 @@ void EscrowWidget::showSighashQRDialog(const QString& jsonData, const QJsonObjec
     auto* buttonLayout = new QHBoxLayout();
 
     // Copy JSON button
-    auto* copyButton = new QPushButton("📋 Copy JSON");
+    auto* copyButton = new QPushButton("Copy JSON");
     connect(copyButton, &QPushButton::clicked, [jsonData]() {
         QApplication::clipboard()->setText(jsonData);
     });
     buttonLayout->addWidget(copyButton);
 
     // Save QR button
-    auto* saveButton = new QPushButton("💾 Save QR Image");
+    auto* saveButton = new QPushButton("Save QR Image");
     connect(saveButton, &QPushButton::clicked, [this, &qrImage]() {
         QString filename = QFileDialog::getSaveFileName(
             this,
@@ -1482,7 +1482,7 @@ void EscrowWidget::showImportQRDialog()
     auto* layout = new QVBoxLayout(&dialog);
 
     // Title
-    auto* titleLabel = new QLabel("<h3>📱 Import Signed Transaction</h3>");
+    auto* titleLabel = new QLabel("<h3>Import Signed Transaction</h3>");
     titleLabel->setAlignment(Qt::AlignCenter);
     layout->addWidget(titleLabel);
 
@@ -1490,7 +1490,7 @@ void EscrowWidget::showImportQRDialog()
     auto* instructionsLabel = new QLabel(
         "<b>Import Methods:</b><br><br>"
         "1. <b>Paste JSON Data:</b> Copy signed transaction JSON and paste below<br>"
-        "2. <b>Load from File:</b> Use the '📥 Import Signatures' button instead<br>"
+        "2. <b>Load from File:</b> Use the 'Import Signatures' button instead<br>"
         "3. <b>Scan QR (Future):</b> Camera-based QR scanning coming soon"
     );
     instructionsLabel->setWordWrap(true);
@@ -1506,7 +1506,7 @@ void EscrowWidget::showImportQRDialog()
     auto* buttonLayout = new QHBoxLayout();
 
     // Import button
-    auto* importButton = new QPushButton("✅ Import and Broadcast");
+    auto* importButton = new QPushButton("Import and Broadcast");
     importButton->setStyleSheet("background-color: #4CAF50; color: white; font-weight: bold; padding: 10px;");
     connect(importButton, &QPushButton::clicked, [this, &dialog, jsonEdit]() {
         QString jsonData = jsonEdit->toPlainText().trimmed();
@@ -1558,8 +1558,8 @@ void EscrowWidget::showImportQRDialog()
                                     "Proceed with broadcast?")
             .arg(sigData["contract_id"].toString())
             .arg(sigData["is_refund"].toBool() ? "Refund" : "Release")
-            .arg(hasBuyerSig ? "✅ Present" : "❌ Missing")
-            .arg(hasSellerSig ? "✅ Present" : "❌ Missing");
+            .arg(hasBuyerSig ? "Present" : "Missing")
+            .arg(hasSellerSig ? "Present" : "Missing");
 
         auto reply = QMessageBox::question(&dialog, "Confirm Broadcast", confirmMsg);
 
