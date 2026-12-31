@@ -2,6 +2,9 @@
 // side arms only on an answer naming exactly its package. No sockets: the
 // buyer's HTTP is wired straight to the tower's handler.
 #include "wallet/swap/tower_http.h"
+#include "wallet/swap/discovered_towers.h"
+#include "daemon/node_identity.h"
+#include "p2p/service_directory.h"
 
 #include <gtest/gtest.h>
 
@@ -190,4 +193,59 @@ TEST(SwapTowerHttp, MissingOrStaleRemoteAgeNeverAuthorizesFunding) {
         h.get = [body](const std::string&) { return BtcHttpResponse{200, body}; };
         EXPECT_FALSE(MakeHttpTowerAck("https://a.example", h)("id", TowerPackageHash(GoldenPackage())));
     }
+}
+
+TEST(SwapTowerHttp, DiscoveryPinsBothServicesAndRechecksBeforeEachRequest) {
+    using namespace dinero::p2p;
+    Tower first("swap_tower_discovery_a"), second("swap_tower_discovery_b");
+    dinero::daemon::NodeIdentity a, b;
+    ASSERT_TRUE(a.initialize(first.dir));
+    ASSERT_TRUE(b.initialize(second.dir));
+    const auto directory = std::make_shared<ServiceDirectory>();
+    const ServiceSpec one{ServiceKind::Tower, 443, 0, std::string(64, 'a')};
+    const ServiceSpec two{ServiceKind::Tower, 8443, 0, std::string(64, 'b')};
+    const auto primary = a.get_node_id() + ":" + one.key;
+    const auto backup = b.get_node_id() + ":" + two.key;
+    uint32_t now = kNow;
+    std::string last;
+    auto factory = [&](const std::string& pin) {
+        if (pin == "sha256//qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqo=") return first.Http();
+        EXPECT_EQ(pin, "sha256//u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7u7s=");
+        auto http = second.Http();
+        http.post = [&, send = http.post](const std::string& url, const std::string& body) {
+            last = url;
+            return send(url, body);
+        };
+        return http;
+    };
+    for (const auto& bad : {primary + ",", primary + "," + primary, backup + "," + backup + "," + primary,
+                            primary + "," + b.get_node_id() + ":" + one.key, std::string("https://host")}) {
+        EXPECT_THROW(MakeDiscoveredTowers(directory, bad, factory), std::invalid_argument);
+    }
+    auto towers = MakeDiscoveredTowers(directory, primary + "," + backup, factory, [&] { return now; });
+    const auto text = GoldenPackage(), hash = TowerPackageHash(text);
+    EXPECT_THROW(towers.store(text), std::runtime_error);
+    // Same service key under a different identity, or a different key for a known node.
+    ASSERT_TRUE(directory->Accept(SignService(a, 5, two, "8.8.8.1", now), 5, now));
+    EXPECT_THROW(towers.store(text), std::runtime_error);
+    EXPECT_EQ(first.posts + second.posts, 0);
+    ++now;
+    ASSERT_TRUE(directory->Accept(SignService(a, 5, one, "8.8.8.1", now), 5, now));
+    ASSERT_TRUE(directory->Accept(SignService(b, 5, two, "8.8.8.2", now), 5, now));
+    towers.store(text);
+    EXPECT_EQ(first.posts, 1);
+    EXPECT_EQ(second.posts, 1);
+    EXPECT_EQ(last, "https://8.8.8.2:8443/v1/packages");
+    EXPECT_FALSE(towers.armed("id", hash));
+    MarkTowerArmed(second.dir, hash, hash, kNow);
+    EXPECT_TRUE(towers.armed("id", hash));
+    EXPECT_FALSE(towers.armed("id", std::string(64, 'a')));
+    now += kServiceTTL;
+    EXPECT_FALSE(towers.armed("id", hash));
+    EXPECT_THROW(towers.store(text), std::runtime_error);
+    ASSERT_TRUE(directory->Accept(SignService(b, 5, two, "2606:4700::1", now), 5, now));
+    towers.store(text);
+    EXPECT_EQ(last, "https://[2606:4700::1]:8443/v1/packages");
+    EXPECT_EQ(first.posts, 1);
+    EXPECT_EQ(second.posts, 2);
 }

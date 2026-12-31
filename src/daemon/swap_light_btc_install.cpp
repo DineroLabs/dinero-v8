@@ -22,6 +22,9 @@
 // With it the node sells DIN for BTC, and buys DIN by paying BTC to a per-swap
 // deposit address from any wallet or exchange.
 #include "daemon/services/config_service.h"
+#include "daemon/daemon_context.h"
+#include "daemon/services/p2p_service.h"
+#include "wallet/swap/discovered_towers.h"
 #include "daemon/services/swap_service.h"
 #include "wallet/swap/btc_light_backend.h"
 #include "wallet/swap/btc_deposit.h"
@@ -230,6 +233,30 @@ std::function<void(uint32_t)> InstallLightBitcoin(swap::SwapManager& manager, co
 // here because it needs the HTTPS client, which only this dinerod links.
 bool InstallTowerUrl(swap::SwapManager& manager, const ConfigService& config) {
     const std::string url = config.GetString("swap.tower_url", "");
+    if (url.rfind("p2p:", 0) == 0) {
+        auto* ctx = DaemonContext::instance();
+        if (!ctx || !ctx->p2p || !config.GetBool("p2p.service_discovery", true) ||
+            !config.GetString("swap.backup_tower_url", "").empty() ||
+            !config.GetString("swap.backup_tower_pin", "").empty()) {
+            return SwapService::Refuse("P2P watchtowers require discovery and no manual backup URL or pin");
+        }
+        try {
+            auto pair = swap::MakeDiscoveredTowers(ctx->p2p->service_directory(), url.substr(4),
+                [](const std::string& pin) {
+                    swap::BtcHttpOptions options;
+                    options.max_body_bytes = 4096;
+                    options.connect_timeout_seconds = 4;
+                    options.total_timeout_seconds = 8;
+                    options.pinned_public_key = pin;
+                    return swap::MakeBtcHttp(options);
+                });
+            manager.SetTowerSink(std::move(pair.store));
+            manager.SetTowerAck(std::move(pair.armed));
+        } catch (const std::exception& error) {
+            return SwapService::Refuse(error.what());
+        }
+        return true;
+    }
     if (const std::string problem = swap::TowerUrlProblem(url); !problem.empty()) {
         return SwapService::Refuse("swap.tower_url: " + problem);
     }

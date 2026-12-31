@@ -2,6 +2,7 @@
 #include <QJsonArray>
 #include "swapformpolicy.h"
 #include "swaplaunchpolicy.h"
+#include "servicediscoverypolicy.h"
 
 class SwapFormPolicyTest : public QObject {
     Q_OBJECT
@@ -224,6 +225,43 @@ private Q_SLOTS:
         QVERIFY(SwapLaunchPolicy::enableQuestion().contains("watchtower"));  // and is told so before agreeing
         // The mainnet gate for swaps without Bitcoin Core is the node's to lift, not the switch's.
         for (const auto& a : args) QVERIFY2(!a.contains("rehearsal"), qPrintable(a));
+    }
+    void discoveryNeverPassesStaticAddressesOrFallsBackOnInvalidApprovals() {
+        using namespace ServiceDiscoveryPolicy;
+        const QString a = QString(40, 'a') + ":" + QString(64, '1');
+        const QString b = QString(40, 'b') + ":" + QString(64, '2');
+        const auto both = a + "," + b;
+        const auto args = SwapLaunchPolicy::daemonArgs(true, false, both);
+        QVERIFY(args.contains("--swap.tower_url=p2p:" + both));
+        QVERIFY(!args.join(" ").contains("https"));
+        QVERIFY(SwapLaunchPolicy::daemonArgs(false, false, both).isEmpty());
+        QVERIFY(SwapLaunchPolicy::enableQuestion(true).contains("approved P2P"));
+        const auto miner = minerArgs("/local", a + ":100," + b + ":25");
+        QVERIFY(miner.contains("--service-directory"));
+        QVERIFY(miner.contains("--backup-server-pubkey"));
+        QVERIFY(!miner.contains("--pool"));
+        QCOMPARE(miner.last(), QString("25"));
+        QVERIFY(minerArgs("/local", a + ":100," + a + ":10").isEmpty());
+        QVERIFY(minerArgs("/local", "garbage").isEmpty());
+        QVERIFY(minerArgs("/local", a + ":10001").isEmpty());
+        QVERIFY(minerArgs("", a + ":0").isEmpty());
+        QVERIFY(!independent({},b,false));
+        QVERIFY(!independent(a,a,false));
+    }
+    void discoveryOnlyDisplaysCurrentListingsFromTheLocalMainnetDirectory() {
+        using namespace ServiceDiscoveryPolicy;
+        QJsonObject pool{{"node", QString(40,'a')}, {"key", QString(64,'1')}, {"kind","pool"},
+                         {"issued",100}, {"expires",1000}, {"fee_bps",50}, {"endpoint","8.8.4.4:4444"}};
+        auto json = [&](QString network) {
+            return QJsonDocument(QJsonObject{{"version",1},{"network",network},{"services",QJsonArray{pool}}}).toJson();
+        };
+        auto live = listings(json("mainnet"),101);
+        QCOMPARE(live.size(),1);
+        QVERIFY(live.first().approval.endsWith(":50"));
+        QVERIFY(listings(json("test"),101).isEmpty());
+        QVERIFY(listings(json("mainnet"),1000).isEmpty());
+        pool["endpoint"]="untrusted.example:4444";
+        QVERIFY(listings(json("mainnet"),101).isEmpty());
     }
     void theNodesReasonIsReadFromItsRefusal() {
         using SwapLaunchPolicy::refusalReason;

@@ -23,10 +23,12 @@ inline QString publicTowerUrl() { return QStringLiteral("https://swaptower.diner
 // this wallet's Bitcoin account.
 inline QString bitcoinWalletKey() { return QStringLiteral("btcwallet/enabled_v1"); }
 
-inline QStringList daemonArgs(bool enabled, bool bitcoinWallet = false) {
+inline QString discoveredKey() { return QStringLiteral("swap/discoveredTowers_v1"); }
+
+inline QStringList daemonArgs(bool enabled, bool bitcoinWallet = false, const QString& towers = {}) {
     if (enabled) {  // swaps bring the Bitcoin client with them
         return {"--swap.enable=1", "--swap.optional=1", "--swap.btc_backend=light", "--swap.mainnet_beta=1",
-                "--swap.tower_url=" + publicTowerUrl()};
+                "--swap.tower_url=" + (towers.isEmpty() ? publicTowerUrl() : "p2p:" + towers)};
     }
     if (bitcoinWallet) return {"--swap.btc_wallet=1", "--swap.optional=1"};
     return {};
@@ -85,13 +87,14 @@ inline SwitchView switchView(bool wanted, Node node, const QString& reason, bool
 }
 
 // What the user agrees to when turning the switch on.
-inline QString enableQuestion() {
-    return "Swaps are a beta. Use small amounts only.\n\n"
+inline QString enableQuestion(bool discovered = false) {
+    return QStringLiteral("Swaps are a beta. Use small amounts only.\n\n"
            "While a swap is running, keep Dinero open and the wallet unlocked until it finishes. If you stop part "
            "way, your coins come back to you only after the swap's deadline.\n\n"
-           "When you buy DIN, your node sends the swap's terms and pre-signed transactions to the Dinero Labs "
-           "watchtower, which finishes the swap for you if Dinero is closed. It cannot take your coins.\n\n"
-           "Swaps start the next time Dinero starts. Turn them on?";
+           "When you buy DIN, your node sends the swap's terms and pre-signed transactions to %1. "
+           "A watchtower can finish the swap for you if Dinero is closed. It cannot take your coins.\n\n"
+           "Swaps start the next time Dinero starts. Turn them on?")
+        .arg(discovered ? "your approved P2P watchtowers" : "the Dinero Labs watchtower");
 }
 
 }  // namespace SwapLaunchPolicy

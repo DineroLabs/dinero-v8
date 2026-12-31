@@ -661,7 +661,8 @@ void SwapWidget::onSwitchClicked() {
     if (!wanted) {
         const bool yes = confirmEnable_
                              ? confirmEnable_()
-                             : QMessageBox::question(this, "Turn on swaps", SwapLaunchPolicy::enableQuestion()) ==
+                             : QMessageBox::question(this, "Turn on swaps", SwapLaunchPolicy::enableQuestion(
+                                   !QSettings().value(SwapLaunchPolicy::discoveredKey()).toString().isEmpty())) ==
                                    QMessageBox::Yes;
         if (!yes) return;
     }

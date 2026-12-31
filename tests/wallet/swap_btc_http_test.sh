@@ -93,4 +93,27 @@ check "the same server, trusted explicitly, answers"  '[[ "$("$TOOL" get https:/
 check "a trusted certificate for another name is no answer" \
   '[[ "$("$TOOL" get https://127.0.0.1:$TLS/ok 1000 5 "$DIR/cert.pem")" == "status 0 bytes 0" ]]'
 
+# P2P watchtowers use a numeric IP certificate and a separately approved SPKI pin.
+# Stop the hostname-only server before starting the IP-only fixture.
+kill "$TPID"
+wait "$TPID" 2>/dev/null || true
+TPID=
+IPTLS=$(( PORT + 2 ))
+openssl req -x509 -newkey rsa:2048 -nodes -keyout "$DIR/ip-key.pem" -out "$DIR/ip-cert.pem" -days 2 \
+  -subj "/CN=127.0.0.1" -addext "subjectAltName=IP:127.0.0.1" >/dev/null 2>&1
+pin_for() {
+  openssl x509 -in "$1" -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | openssl base64 -A
+}
+RIGHT="sha256//$(pin_for "$DIR/ip-cert.pem")"
+OTHER="sha256//$(pin_for "$DIR/cert.pem")"
+python3 "$DIR/server.py" "$IPTLS" "$DIR/ip-cert.pem" "$DIR/ip-key.pem" & TPID=$!
+for _ in $(seq 1 50); do (echo > /dev/tcp/127.0.0.1/$IPTLS) 2>/dev/null && break; sleep 0.2; done
+IPURL="https://127.0.0.1:$IPTLS/ok"
+check "IP certificate with the approved key" \
+  '[[ "$("$TOOL" get "$IPURL" 1000 5 "$DIR/ip-cert.pem" "$RIGHT")" == "status 200 bytes 5" ]]'
+check "a different pin blocks an otherwise trusted IP server" \
+  '[[ "$("$TOOL" get "$IPURL" 1000 5 "$DIR/ip-cert.pem" "$OTHER")" == "status 0 bytes 0" ]]'
+check "an approved pin still requires certificate trust" \
+  '[[ "$("$TOOL" get "$IPURL" 1000 5 "$DIR/cert.pem" "$RIGHT")" == "status 0 bytes 0" ]]'
+
 if [[ $FAILED == 0 ]]; then echo "SWAP BTC HTTP: PASS"; else echo "SWAP BTC HTTP: FAIL"; exit 1; fi

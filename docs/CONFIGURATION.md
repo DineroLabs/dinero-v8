@@ -334,6 +334,15 @@ listen=true
 
 ---
 
+### p2p.service_discovery
+
+Enabled by default. The node verifies and relays short-lived SV2 pool and swap watchtower listings.
+Publication requires the service operator's explicit configuration. See
+[P2P service discovery](P2P_SERVICE_DISCOVERY.md) for the public key options, fee declaration,
+client approvals, tower certificate requirements and opt-out instructions.
+
+---
+
 ### p2p.addnode
 
 **Flat Alias:** `addnode`
@@ -909,6 +918,7 @@ creates no swap files. See `docs/design/din-btc-atomic-swaps.md`.
 | `swap.btc_rpc` | (required) | Bitcoin Core RPC `HOST:PORT`. Bob's BTC funding uses that node's wallet, so load exactly one wallet. |
 | `swap.btc_rpc_user` / `swap.btc_rpc_pass` | | Bitcoin Core RPC credentials. The password is never logged. |
 | `swap.tick_seconds` | `30` | How often each swap is advanced |
+| `swap.tower_url` | (none) | HTTPS tower URL or [one or two approved P2P watchtowers](P2P_SERVICE_DISCOVERY.md). |
 | `swap.tower_inbox` | (none) | Directory of a `dinero-swap-tower` inbox. When set, Bob's swaps arm the watchtower. |
 | `swap.din_fee_una` | `100000` | DIN claim/refund fee when T_din is 24 h or more away |
 | `swap.din_fee_urgent_una` | `1000000` | DIN claim fee within 6 h of T_din (linear in between) |

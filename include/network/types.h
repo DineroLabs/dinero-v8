@@ -166,6 +166,8 @@ namespace ServiceFlags {
     // Understands the Dinero shielded pool that follows Orchard. Like the
     // timing and Orchard bits, a claim of support, not consensus validation.
     constexpr uint64_t NODE_DINERO_SHIELDED_V1 = 1ULL << 35;
+    // Understands bounded signed service advertisements. No authority or service implied.
+    constexpr uint64_t NODE_SERVICE_ADS = 1ULL << 36;
     static_assert(((NODE_P2P_QUIC | NODE_DIALBACK | NODE_HOLEPUNCH) &
         (NODE_COMPACT_TIMING_V1 | NODE_ORCHARD_V1 | NODE_ORCHARD_CATALOG_V1 |
          NODE_DINERO_SHIELDED_V1)) == 0,

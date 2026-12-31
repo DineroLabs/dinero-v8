@@ -1,0 +1,147 @@
+// Copyright (c) 2026 The Dinero Developers. Distributed under the MIT license.
+#include "consensus/chainparams.h"
+#include "daemon/node_identity.h"
+#include "p2p/service_directory.h"
+#include "p2p_manager.h"
+#include <filesystem>
+#include <fstream>
+#include <gtest/gtest.h>
+#ifndef _WIN32
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
+
+namespace {
+using namespace dinero::p2p;
+class ServiceDiscovery : public testing::Test {
+  protected:
+    const std::filesystem::path path =
+        std::filesystem::temp_directory_path() /
+        ("dinero-discovery-" +
+         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const uint32_t now = static_cast<uint32_t>(std::time(nullptr));
+    const uint32_t magic = dinero::Params().magic;
+    ServiceSpec pool{ServiceKind::Pool, 4444, 150, std::string(64, 'a')};
+    ServiceSpec tower{ServiceKind::Tower, 443, 0, std::string(64, 'b')};
+    dinero::daemon::NodeIdentity id;
+    void SetUp() override {
+        std::filesystem::create_directories(path);
+        ASSERT_TRUE(id.initialize(path.string()));
+    }
+    void TearDown() override {
+        std::filesystem::remove_all(path);
+    }
+};
+TEST_F(ServiceDiscovery, SignedFieldsDomainExpiryAndInvalidAddresses) {
+    const auto packet = SignService(id, magic, pool, "8.8.4.4", now);
+    ASSERT_FALSE(packet.empty());
+    const auto ad = VerifyService(packet, magic, now);
+    ASSERT_TRUE(ad);
+    EXPECT_EQ(ad->node, id.get_node_id());
+    EXPECT_EQ(ad->service.fee_bps, 150);
+    EXPECT_EQ(ad->endpoint(), "8.8.4.4:4444");
+    EXPECT_EQ(ad->service.key, pool.key);
+    EXPECT_FALSE(VerifyService(packet, magic + 1, now));
+    EXPECT_FALSE(VerifyService(packet, magic, now - 31));
+    EXPECT_FALSE(VerifyService(packet, magic, now + kServiceTTL));
+    for (size_t i = 0; i < packet.size(); ++i) {
+        auto bad = packet;
+        bad[i] ^= 1;
+        EXPECT_FALSE(VerifyService(bad, magic, now)) << i;
+        EXPECT_FALSE(VerifyService(std::span(packet).first(i), magic, now)) << i;
+    }
+    for (const auto ip :
+         {"host.example", "192.168.4.1", "10.0.0.1", "172.23.1.1", "192.0.2.1", "127.0.0.1",
+          "100.64.0.1", "0.0.0.0", "169.254.1.1", "198.18.0.2", "239.0.1.2", "::", "::1",
+          "::ffff:8.8.8.8", "2001:db8::1", "fc00::1", "fe80::3", "2002:1122::3"}) {
+        EXPECT_TRUE(SignService(id, magic, pool, ip, now).empty()) << ip;
+    }
+    tower.fee_bps = 1;
+    EXPECT_FALSE(ValidService(tower));
+    pool.fee_bps = 10001;
+    EXPECT_FALSE(ValidService(pool));
+    pool.fee_bps = 0;
+    pool.port = 0;
+    EXPECT_FALSE(ValidService(pool));
+    EXPECT_FALSE(ServiceApproval::Parse(id.get_node_id() + ":" + std::string(64, '0')));
+    EXPECT_FALSE(ServiceApproval::Parse(id.get_node_id() + ":" + std::string(64, 'Q')));
+}
+TEST_F(ServiceDiscovery, TwoRolesMoveReplayAndReapproval) {
+    ServiceDirectory cache;
+    const auto first = SignService(id, magic, pool, "8.8.4.4", now);
+    ASSERT_TRUE(cache.Accept(first, magic, now));
+    EXPECT_FALSE(cache.Accept(first, magic, now));
+    const auto approval = ServiceApproval::Parse(id.get_node_id() + ":" + pool.key);
+    ASSERT_TRUE(approval);
+    EXPECT_FALSE(cache.Resolve(ServiceKind::Tower, *approval, now));
+    ASSERT_TRUE(cache.Accept(SignService(id, magic, tower, "8.8.4.4", now), magic, now));
+    const auto entries = cache.Updates(0, now);
+    ASSERT_EQ(entries.size(), 2u);
+    ASSERT_TRUE(cache.Accept(SignService(id, magic, pool, "2606:4700::1", now + 1), magic, now + 1));
+    EXPECT_FALSE(cache.Accept(first, magic, now + 1));
+    auto moved = cache.Resolve(ServiceKind::Pool, *approval, now + 1);
+    ASSERT_TRUE(moved);
+    EXPECT_EQ(moved->endpoint(), "[2606:4700::1]:4444");
+    EXPECT_EQ(cache.Updates(entries.back().serial, now + 1).size(), 1u);
+    pool.key = std::string(64, 'c');
+    ASSERT_TRUE(cache.Accept(SignService(id, magic, pool, "8.8.4.4", now + 2), magic, now + 2));
+    EXPECT_FALSE(cache.Resolve(ServiceKind::Pool, *approval, now + 2));
+    EXPECT_TRUE(cache.List(now + kServiceTTL + 2).empty());
+    EXPECT_TRUE(cache.Updates(0, now + kServiceTTL + 2).empty());
+    EXPECT_EQ(cache.Snapshot(now + kServiceTTL + 2, true),
+              "{\"version\":1,\"network\":\"mainnet\",\"services\":[]}\n");
+}
+#ifndef _WIN32
+TEST_F(ServiceDiscovery, AuthenticatedNegotiationGossipOnceAndPrivateSnapshot) {
+    const std::string key = "8.8.4.4:20999";
+    auto relay = std::make_shared<ServiceDirectory>(), receiver = std::make_shared<ServiceDirectory>();
+    const auto file = (path / "directory.json").string();
+    int fds[2];
+    ASSERT_EQ(::socketpair(AF_UNIX, SOCK_STREAM, 0, fds), 0);
+    P2PManager middle(20999), end(20999);
+    middle.configure_service_discovery(relay, {}, file);
+    end.configure_service_discovery(receiver, {}, "");
+    const auto install = [&](P2PManager &m, int fd, bool proven, bool capable) {
+        m.test_install_connected_direct_peer(key, fd, true, proven, id.get_node_id_bytes());
+        m.test_set_release_capability(key, true, true);
+        m.test_set_peer_services(key, capable ? dinero::ServiceFlags::NODE_SERVICE_ADS : 0);
+    };
+    P2PMessage msg{};
+    msg.command = "svcann";
+    msg.payload = SignService(id, magic, pool, "8.8.4.4", now);
+    install(middle, -1, true, false);
+    middle.test_process_message(key, msg);
+    install(middle, -1, false, true);
+    middle.test_process_message(key, msg);
+    EXPECT_TRUE(relay->List(now).empty());
+    install(middle, fds[0], true, true);
+    install(end, fds[1], true, true);
+    middle.test_process_message(key, msg);
+    middle.test_process_message(key, msg);
+    ASSERT_EQ(relay->List(now).size(), 1u);
+    middle.test_set_peer_services(key, 0);
+    middle.test_service_tick();
+    char byte;
+    EXPECT_LT(::recv(fds[1], &byte, 1, MSG_DONTWAIT | MSG_PEEK), 0);
+    middle.test_set_peer_services(key, dinero::ServiceFlags::NODE_SERVICE_ADS);
+    middle.test_service_tick();
+    auto packet = end.test_receive_peer_message(key, std::chrono::milliseconds(300));
+    ASSERT_TRUE(packet);
+    ASSERT_EQ(packet->command, "svcann");
+    EXPECT_EQ(packet->payload, msg.payload);
+    end.test_process_message(key, *packet);
+    EXPECT_EQ(receiver->List(now).size(), 1u);
+    middle.test_service_tick();
+    EXPECT_LT(::recv(fds[1], &byte, 1, MSG_DONTWAIT | MSG_PEEK), 0);
+    struct stat metadata{};
+    ASSERT_EQ(::stat(file.c_str(), &metadata), 0);
+    EXPECT_EQ(metadata.st_mode & 0077, 0);
+    std::ifstream in(file);
+    EXPECT_EQ(std::string(std::istreambuf_iterator<char>(in), {}),
+              receiver->Snapshot(now, dinero::Params().name == "mainnet"));
+    middle.test_cleanup_peer(key);
+    end.test_cleanup_peer(key);
+}
+#endif
+} // namespace

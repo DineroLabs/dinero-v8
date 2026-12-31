@@ -233,6 +233,7 @@ public:
      * Get reference to wrapped P2PManager
      * Use this to access P2P functionality
      */
+    std::shared_ptr<p2p::ServiceDirectory> service_directory() const { return service_directory_; }
     ::P2PManager& get() { return *p2p_mgr_; }
     const ::P2PManager& get() const { return *p2p_mgr_; }
     // Unpublished downloaded proof data only. The closed-store handoff must
@@ -383,6 +384,8 @@ private:
     // Only after scheduler/network workers have joined. Break callback and
     // dependency cycles so a stopped service graph can actually be destroyed.
     void ReleaseStoppedDependencies();
+    const std::shared_ptr<p2p::ServiceDirectory> service_directory_ =
+        std::make_shared<p2p::ServiceDirectory>();
     std::unique_ptr<::P2PManager> p2p_mgr_;
     // P2P peer handlers are concurrent. Only one handler may ingest a given
     // block payload until its callback returns; different blocks stay parallel.

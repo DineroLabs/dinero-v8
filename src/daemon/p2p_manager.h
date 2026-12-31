@@ -25,6 +25,7 @@
 #include "network/clock_source.h"     // relay-hints Phase 1a: injectable time source for TTL logic
 #include "network/rolling_24h_counter.h"  // Phase 2b: rolling 24h byte counter for relay-virtual traffic
 #include "network/endpoint_format.h"   // [v6]:port peer keys
+#include "p2p/service_directory.h"
 #include "p2p/relay_hint_v2.h"         // relayhn2: target-signed, forwardable relay hints
 #include "p2p/self_reachability.h"      // dial-back verified self addresses
 #include "network/quic_session.h"     // NAT traversal Phase B2: encrypted relay virtual peers
@@ -243,6 +244,10 @@ struct PeerInfo : PeerSharedState {
     std::atomic<bool> orchard_capable{false};
     std::atomic<bool> dinero_shielded_capable{false};
     std::atomic<bool> release_handshake_complete{false};
+
+    // Accessed only under peers_mutex_. Reset on each new connection.
+    uint64_t service_cursor{0};
+    dinero::network::TokenBucket service_budget{2.0, 32.0};
 
     // Default constructor
     PeerInfo() = default;
@@ -546,6 +551,10 @@ public:
     // string (20 bytes encoded). Empty string if node_identity_ has not
     // yet been set. Safe to call before set_node_identity().
     std::string get_local_node_id_hex() const;
+    void configure_service_discovery(std::shared_ptr<dinero::p2p::ServiceDirectory> directory,
+                                      std::vector<dinero::p2p::ServiceSpec> services,
+                                      const std::string& snapshot_path);
+    bool service_discovery_enabled() const { return service_directory_ != nullptr; }
 
     // NAT traversal Phase C3 slice 4a: caller declares which peers we
     // want to register with as a relay. Strings are "host:port"
@@ -770,7 +779,7 @@ public:
     // to `peers_file_path + ".tmp"`, fsync()s the fd, then renames in
     // place. Survives mid-write crashes and power loss. Used by both
     // save_peers and save_peers_with_seeds.
-    void write_peers_file_atomic(const std::string& peers_file_path,
+    bool write_peers_file_atomic(const std::string& peers_file_path,
                                  const std::string& content, bool owner_only = false);
 
     // Phase B (v8 peer discovery): forward newly-received addresses to a
@@ -1131,6 +1140,7 @@ public:
     void test_maybe_auto_register_with_relays();
     void test_relay_registration_tick() { RelayRegistrationTick(); }
     void test_refresh_relay_registrations() { RefreshRelayRegistrations(); }
+    void test_service_tick() { ServiceDiscoveryTick(); }
     void test_signed_relay_hints_tick() { SignedRelayHintsTick(/*force=*/true); }
     void test_orchestrate_relay_dials() { OrchestrateRelayDials(); }
     size_t test_relay_hint_count(const std::array<uint8_t, 20>& target) const;
@@ -1688,6 +1698,14 @@ private:
         hint_ingest_windows_;
     void drop_relay_hints_via(const std::array<uint8_t, 20>& target, const std::string& relay_address);
     void SignedRelayHintsTick(bool force);
+    void ServiceDiscoveryTick();
+    void ReceiveService(const std::string& peer, const P2PMessage& message);
+    std::shared_ptr<dinero::p2p::ServiceDirectory> service_directory_;
+    std::vector<dinero::p2p::ServiceSpec> local_services_;
+    std::mutex service_tick_mutex_;
+    std::string service_snapshot_path_, last_service_snapshot_, published_service_ip_;
+    uint32_t last_service_publication_{};
+    dinero::network::TokenBucket service_verify_budget_{32.0, 256.0};
     size_t SendSignedRelayHint(const std::vector<uint8_t>& payload, const std::string& except_peer);
 
 public:

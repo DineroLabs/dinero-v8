@@ -2649,6 +2649,106 @@ size_t P2PManager::SendSignedRelayHint(const std::vector<uint8_t>& payload,
     return sent;
 }
 
+void P2PManager::configure_service_discovery(
+    std::shared_ptr<dinero::p2p::ServiceDirectory> directory,
+    std::vector<dinero::p2p::ServiceSpec> services, const std::string& snapshot_path) {
+    // Called before any network threads start. The local file is an output,
+    // never a source of P2P messages or wallet approvals.
+    service_directory_ = std::move(directory);
+    local_services_ = std::move(services);
+    service_snapshot_path_ = snapshot_path;
+    if (!service_directory_ && !snapshot_path.empty()) {
+        // Never leave a prior mainnet snapshot active after opting out.
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(snapshot_path, ec)) {
+            write_peers_file_atomic(snapshot_path, dinero::p2p::ServiceDirectory{}.Snapshot(0, false), true);
+        }
+    }
+}
+
+void P2PManager::ReceiveService(const std::string& address, const P2PMessage& message) {
+    if (!service_directory_ || message.payload.size() > dinero::p2p::kMaxServiceWire) return;
+    const auto now = clock_->SteadyNow();
+    {
+        std::lock_guard lock(peers_mutex_);
+        const auto it = connected_peers_.find(address);
+        if (it == connected_peers_.end()) return;
+        auto& peer = *it->second;
+        if (!peer.is_connected || !peer.release_handshake_complete.load(std::memory_order_acquire) ||
+            !peer.identity_proven || !(peer.service_flags & ServiceFlags::NODE_SERVICE_ADS) ||
+            !peer.service_budget.TryConsume(1, now) || !service_verify_budget_.TryConsume(1, now)) return;
+    }
+    service_directory_->Accept(message.payload, MagicBytes(), UnixSeconds(clock_->SystemNow()));
+}
+
+void P2PManager::ServiceDiscoveryTick() {
+    if (!service_directory_) return;
+    std::lock_guard tick_lock(service_tick_mutex_);
+    const auto now = UnixSeconds(clock_->SystemNow());
+    if (node_identity_ && !local_services_.empty()) {
+        std::string ip;
+        for (const auto& [host, port] : get_local_advertised_addresses()) {
+            if (!dinero::p2p::PublicServiceIP(host)) continue;
+            // Explicit externalip alone is insufficient for automatic publication.
+            std::lock_guard lock(reach_mutex_);
+            if (!self_reach_->IsVerified({host, port, dinero::p2p::Transport::Tcp,
+                                          dinero::p2p::CandidateSource::PeerVote})) continue;
+            ip = host;
+            if (host.find(':') == std::string::npos) break;
+        }
+        if (!ip.empty() && (published_service_ip_ != ip || now >= last_service_publication_ + 300)) {
+            for (const auto& service : local_services_) {
+                const auto packet = dinero::p2p::SignService(*node_identity_, MagicBytes(), service, ip, now);
+                service_directory_->Accept(packet, MagicBytes(), now, true);
+            }
+            published_service_ip_ = ip;
+            last_service_publication_ = now;
+        }
+    }
+
+    if (!service_snapshot_path_.empty()) {
+        const auto json = service_directory_->Snapshot(now, dinero::Params().name == "mainnet");
+        std::error_code ec;
+        if (json != last_service_snapshot_ || !std::filesystem::is_regular_file(service_snapshot_path_, ec)) {
+            if (write_peers_file_atomic(service_snapshot_path_, json, /*owner_only=*/true))
+                last_service_snapshot_ = json;
+        }
+    }
+
+    // Each new session receives a bounded catch-up. Every hop re-verifies
+    // the original signature. Forwarding does not extend the expiration.
+    auto updates = service_directory_->Updates(0, now);
+    if (updates.empty()) return;
+    struct Recipient { std::shared_ptr<PeerInfo> peer; uint64_t cursor; };
+    std::vector<Recipient> peers;
+    {
+        std::lock_guard lock(peers_mutex_);
+        for (const auto& [key, peer] : connected_peers_) {
+            if (peer->is_connected && peer->release_handshake_complete.load(std::memory_order_acquire) &&
+                peer->identity_proven && (peer->service_flags & ServiceFlags::NODE_SERVICE_ADS) &&
+                !peer->is_feeler && peer->service_cursor < updates.back().serial) {
+                peers.push_back({peer, peer->service_cursor});
+            }
+        }
+    }
+    for (const auto& dest : peers) {
+        uint64_t sent = dest.cursor;
+        size_t budget = 16;
+        for (const auto& item : updates) {
+            if (item.serial <= dest.cursor) continue;
+            if (shutdown_requested_ || !network_active_) return;
+            P2PMessage msg{};
+            msg.command = "svcann";
+            msg.payload = item.wire;
+            if (!send_peer_message(dest.peer.get(), msg)) break;
+            sent = item.serial;
+            if (--budget == 0) break;
+        }
+        std::lock_guard lock(peers_mutex_);
+        dest.peer->service_cursor = sent;
+    }
+}
+
 void P2PManager::SignedRelayHintsTick(bool force) {
     const auto now = clock_->SteadyNow();
     if (!force && last_signed_hint_round_.time_since_epoch().count() != 0 &&
@@ -7969,6 +8069,8 @@ void P2PManager::process_message(const std::string& peer_address, const P2PMessa
         handle_relay_ping(peer_address, message);
     } else if (message.command == "relayrok") {
         handle_relay_register_ok(peer_address, message);
+    } else if (message.command == "svcann") {
+        ReceiveService(peer_address, message);
     } else if (message.command == "relayhn2") {
         handle_relay_hint_v2(peer_address, message);
     } else if (message.command == "punchoff") {
@@ -10450,7 +10552,7 @@ bool HexToBytes(const std::string& hex, std::vector<uint8_t>* out) {
 }
 }  // namespace
 
-void P2PManager::write_peers_file_atomic(const std::string& peers_file_path,
+bool P2PManager::write_peers_file_atomic(const std::string& peers_file_path,
                                           const std::string& content, bool owner_only) {
     // Multiple save triggers exist (periodic maintenance, peer events and
     // shutdown). They all use the same .tmp name, so serialize the complete
@@ -10475,7 +10577,7 @@ void P2PManager::write_peers_file_atomic(const std::string& peers_file_path,
         if (!tmp.is_open()) {
             std::cerr << "[P2P] Failed to open " << tmp_path
                       << " for atomic peers save" << std::endl;
-            return;
+            return false;
         }
 #ifndef _WIN32
         if (owner_only && ::chmod(tmp_path.c_str(), S_IRUSR | S_IWUSR) != 0) {
@@ -10483,20 +10585,20 @@ void P2PManager::write_peers_file_atomic(const std::string& peers_file_path,
             std::error_code ec;
             std::filesystem::remove(tmp_path, ec);
             std::cerr << "[P2P] Could not secure local peer history" << std::endl;
-            return;
+            return false;
         }
 #else
         (void)owner_only;  // The data directory's ACL applies.
 #endif
         tmp.write(content.data(), static_cast<std::streamsize>(content.size()));
+        tmp.flush();
         if (!tmp) {
             std::cerr << "[P2P] write() failed for " << tmp_path << std::endl;
             tmp.close();
             std::error_code ec;
             std::filesystem::remove(tmp_path, ec);
-            return;
+            return false;
         }
-        tmp.flush();
         // ofstream destructor closes the fd.
     }
 
@@ -10561,7 +10663,9 @@ void P2PManager::write_peers_file_atomic(const std::string& peers_file_path,
         std::cerr << "[P2P] rename() failed: " << tmp_path << " -> "
                   << peers_file_path << ": " << ec.message() << std::endl;
         std::filesystem::remove(tmp_path, ec);
+        return false;
     }
+    return true;
 }
 
 void P2PManager::load_peers(const std::string& peers_file_path) {
@@ -10904,6 +11008,7 @@ void P2PManager::keepalive_loop() {
     while (!shutdown_requested_) {
         // Dial-back verification of our own addresses (30 s cadence).
         run_reachability_tick();
+        if (network_active_.load(std::memory_order_acquire)) ServiceDiscoveryTick();
         // Ring 3 Phase 4e: TS3 Fix - Interruptible wait instead of sleep_for
         // Allows immediate wakeup on shutdown, fixing TS3.1 and TS3.4 violations
         // 30 s keepalive cadence, but RELAY_CONNECT timeouts are swept every
