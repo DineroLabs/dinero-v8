@@ -28,6 +28,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <csignal>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
@@ -902,11 +903,49 @@ TEST(P2PManager_TS1_Integration, NetworkDisableRefusesPeerThatIsStillHandshaking
     manager.stop();
 }
 
+// Reads whole messages from a connection.
+struct Reader {
+    int fd{-1};
+    std::vector<uint8_t> wire{};
+    std::vector<std::string> seen{};
+
+    // Until one with this command arrives. False if anything else than whole
+    // messages comes in.
+    bool until(const std::string& command, std::chrono::seconds within) {
+        const auto deadline = std::chrono::steady_clock::now() + within;
+        while (std::chrono::steady_clock::now() < deadline) {
+            while (wire.size() >= 24) {
+                size_t size = 24;
+                for (int i = 0; i < 4; ++i) size += static_cast<size_t>(wire[16 + i]) << (8 * i);
+                if (wire.size() < size) break;
+                const auto message = P2PMessage::deserialize({wire.begin(), wire.begin() + size});
+                if (!message) return false;
+                wire.erase(wire.begin(), wire.begin() + size);
+                seen.push_back(message->command);
+                if (message->command == command) return true;
+            }
+            fd_set readable;
+            FD_ZERO(&readable);
+            FD_SET(fd, &readable);
+            timeval wait{0, 100000};
+            if (select(fd + 1, &readable, nullptr, nullptr, &wait) != 1) continue;
+            uint8_t part[16384];
+            const auto got = recv(fd, part, sizeof(part), 0);
+            if (got <= 0) return false;
+            wire.insert(wire.end(), part, part + got);
+        }
+        return false;
+    }
+};
+
 // A node on this computer that the manager dials. It answers the handshake
 // and then only what a test tells it to.
 class RemoteNode {
 public:
-    RemoteNode() : listener_(socket(AF_INET, SOCK_STREAM, 0)) {
+    // window: how much it takes in while nobody reads, 0 for the usual.
+    explicit RemoteNode(int window = 0) : listener_(socket(AF_INET, SOCK_STREAM, 0)) {
+        if (window > 0)
+            EXPECT_EQ(setsockopt(listener_, SOL_SOCKET, SO_RCVBUF, &window, sizeof(window)), 0);
         sockaddr_in address{};
         address.sin_family = AF_INET;
         address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
@@ -933,31 +972,8 @@ public:
         return send(fd, wire.data(), wire.size(), 0) == static_cast<ssize_t>(wire.size());
     }
 
-    // Reads whole messages until one with this command arrives.
     static bool receives(int fd, const std::string& command, std::chrono::seconds within) {
-        const auto deadline = std::chrono::steady_clock::now() + within;
-        std::vector<uint8_t> wire;
-        while (std::chrono::steady_clock::now() < deadline) {
-            while (wire.size() >= 24) {
-                size_t size = 24;
-                for (int i = 0; i < 4; ++i) size += static_cast<size_t>(wire[16 + i]) << (8 * i);
-                if (wire.size() < size) break;
-                const auto message = P2PMessage::deserialize({wire.begin(), wire.begin() + size});
-                if (!message) return false;
-                if (message->command == command) return true;
-                wire.erase(wire.begin(), wire.begin() + size);
-            }
-            fd_set readable;
-            FD_ZERO(&readable);
-            FD_SET(fd, &readable);
-            timeval wait{0, 100000};
-            if (select(fd + 1, &readable, nullptr, nullptr, &wait) != 1) continue;
-            uint8_t part[4096];
-            const auto got = recv(fd, part, sizeof(part), 0);
-            if (got <= 0) return false;
-            wire.insert(wire.end(), part, part + got);
-        }
-        return false;
+        return Reader{fd}.until(command, within);
     }
 
     // The manager answers a ping, now and after everything has settled.
@@ -1167,6 +1183,215 @@ TEST(P2PManager_TS1_Integration, WaitingMessageIsNotSentToANewConnection) {
     sender.join();
     close(first);
     close(second);
+    manager.stop();
+}
+
+// Two peers: one reads all it gets, the other one only when a test says so.
+class StuckPeer : public ::testing::Test {
+protected:
+    void SetUp() override {
+        manager.set_listen_enabled(false);
+        ASSERT_TRUE(manager.start());
+        ASSERT_TRUE(manager.connect_to_peer("127.0.0.1", stuck_node.port));
+        stuck.fd = stuck_node.greet(1);
+        ASSERT_TRUE(manager.connect_to_peer("127.0.0.1", good_node.port));
+        good.fd = good_node.greet(2);
+        ASSERT_GE(stuck.fd, 0);
+        ASSERT_GE(good.fd, 0);
+        ASSERT_TRUE(WaitForPeers(manager, 2));
+    }
+    void TearDown() override {
+        if (stuck.fd >= 0) close(stuck.fd);
+        if (good.fd >= 0) close(good.fd);
+        manager.stop();
+    }
+    static P2PMessage message(const char* command, size_t size = 0) {
+        P2PMessage result;
+        result.command = command;
+        result.payload.assign(size, 0xd1);
+        return result;
+    }
+    bool send_to_stuck(const P2PMessage& what) {
+        return manager.send_to_peer("127.0.0.1:" + std::to_string(stuck_node.port), what);
+    }
+    auto times_seen(const char* command) const {
+        return std::count(stuck.seen.begin(), stuck.seen.end(), command);
+    }
+
+    // The largest message there is. A connection does not take all of it while
+    // nobody reads at the other end.
+    static constexpr size_t kLarge = 4 * 1024 * 1024 - 24;
+    P2PManager manager{0};
+    RemoteNode stuck_node{65536}, good_node;
+    Reader stuck, good;
+};
+
+// Whoever is sending to the stuck peer, the others get their messages.
+TEST_F(StuckPeer, DoesNotHoldUpBroadcasts) {
+    manager.broadcast_message_async(message("first", kLarge));
+    ASSERT_TRUE(good.until("first", std::chrono::seconds(10)));
+    manager.broadcast_message_async(message("second"));
+    EXPECT_TRUE(good.until("second", std::chrono::seconds(2)))
+        << "the broadcast waited for the peer that does not read";
+}
+
+TEST_F(StuckPeer, DoesNotHoldUpBroadcastsWhileAnotherThreadSendsToIt) {
+    std::thread direct([&] { EXPECT_TRUE(send_to_stuck(message("direct", kLarge))); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    manager.broadcast_message_async(message("old news"));
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    manager.broadcast_message_async(message("news"));
+    EXPECT_TRUE(good.until("news", std::chrono::seconds(2)))
+        << "the broadcast waited for the thread that sends to the peer that does not read";
+    // It gets both as soon as it reads again.
+    EXPECT_TRUE(stuck.until("news", std::chrono::seconds(10)));
+    direct.join();
+    EXPECT_EQ(times_seen("direct"), 1);
+    EXPECT_EQ(manager.get_peer_count(), 2u);
+}
+
+// A new block goes to one peer after the other.
+TEST_F(StuckPeer, DoesNotHoldUpWhatIsSentToEach) {
+    const std::vector<std::string> peers{"127.0.0.1:" + std::to_string(stuck_node.port),
+                                         "127.0.0.1:" + std::to_string(good_node.port)};
+    EXPECT_FALSE(manager.send_would_wait(peers[0]));
+    std::thread direct([&] { EXPECT_TRUE(send_to_stuck(message("direct", kLarge))); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    EXPECT_TRUE(manager.send_would_wait(peers[0]));
+    EXPECT_FALSE(manager.send_would_wait(peers[1]));
+    int sent = 0;
+    std::thread each([&] { sent = manager.send_to_each(peers, message("block")); });
+    EXPECT_TRUE(good.until("block", std::chrono::seconds(2)))
+        << "the block waited for the peer that does not read";
+    EXPECT_TRUE(stuck.until("block", std::chrono::seconds(10)));
+    direct.join();
+    each.join();
+    EXPECT_EQ(sent, 2);
+    EXPECT_FALSE(manager.send_would_wait(peers[0]));
+}
+
+// A message that was begun is finished first, whoever sends the next one.
+TEST_F(StuckPeer, GetsWholeMessagesWhenItReadsAgain) {
+    manager.broadcast_message_async(message("first", kLarge));
+    ASSERT_TRUE(good.until("first", std::chrono::seconds(10)));
+    manager.broadcast_message_async(message("second"));
+    std::thread direct([&] { EXPECT_TRUE(send_to_stuck(message("direct"))); });
+    const auto worked = std::clock();
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    EXPECT_LT(std::clock() - worked, CLOCKS_PER_SEC / 2) << "waiting for a peer is no work";
+    EXPECT_EQ(manager.get_peer_count(), 2u) << "a pause of a second is no reason to disconnect";
+    EXPECT_TRUE(stuck.until("direct", std::chrono::seconds(10)))
+        << "another message got into the middle of the first one";
+    direct.join();
+    EXPECT_TRUE(times_seen("second") == 1 || stuck.until("second", std::chrono::seconds(3)));
+    EXPECT_EQ(times_seen("first"), 1);
+}
+
+// The same after a send that was given up in the middle of its message.
+TEST_F(StuckPeer, GetsWholeMessagesAfterASendThatWasGivenUp) {
+    manager.test_set_send_limits(std::chrono::milliseconds(300), std::chrono::seconds(60));
+    EXPECT_FALSE(send_to_stuck(message("direct", kLarge)));
+    std::thread next([&] { EXPECT_TRUE(send_to_stuck(message("next"))); });
+    EXPECT_TRUE(stuck.until("next", std::chrono::seconds(10)))
+        << "another message got into the middle of the one that was given up";
+    next.join();
+    EXPECT_EQ(times_seen("direct"), 1);
+    EXPECT_EQ(manager.get_peer_count(), 2u);
+}
+
+TEST_F(StuckPeer, IsDisconnectedOnceItHasTakenNothingForTooLong) {
+    manager.test_set_send_limits(std::chrono::milliseconds(1000), std::chrono::seconds(60));
+    std::thread other([&] { EXPECT_TRUE(good.until("first", std::chrono::seconds(10))); });
+    manager.broadcast_message_async(message("first", kLarge));
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    EXPECT_EQ(manager.get_peer_count(), 2u);
+    EXPECT_TRUE(WaitForPeers(manager, 1));
+    other.join();
+    EXPECT_TRUE(RemoteNode::alive(good.fd));
+}
+
+// Slow is not stuck: it takes longer than the limit, but never stops as long.
+TEST_F(StuckPeer, IsKeptWhileItReadsSlowly) {
+    constexpr auto kLimit = std::chrono::milliseconds(800);
+    manager.test_set_send_limits(kLimit, std::chrono::seconds(60));
+    for (const bool broadcast : {true, false}) {
+        SCOPED_TRACE(broadcast ? "broadcast" : "sent directly");
+        std::thread sending([&] {
+            if (broadcast) {
+                manager.broadcast_message_async(message("first", kLarge));
+                EXPECT_TRUE(good.until("first", std::chrono::seconds(10)));
+            } else {
+                EXPECT_TRUE(send_to_stuck(message("first", kLarge)));
+            }
+        });
+        const auto begun = std::chrono::steady_clock::now();
+        std::vector<uint8_t> part(256 * 1024);
+        while (stuck.wire.size() + part.size() <= kLarge) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            const auto got = recv(stuck.fd, part.data(), part.size(), MSG_WAITALL);
+            EXPECT_GT(got, 0) << "disconnected after " << stuck.wire.size() << " bytes";
+            if (got <= 0) break;
+            stuck.wire.insert(stuck.wire.end(), part.begin(), part.begin() + got);
+        }
+        EXPECT_GT(std::chrono::steady_clock::now() - begun, kLimit);
+        EXPECT_TRUE(stuck.until("first", std::chrono::seconds(5)));
+        sending.join();
+        EXPECT_EQ(manager.get_peer_count(), 2u);
+    }
+}
+
+TEST_F(StuckPeer, IsNotSentOldBroadcasts) {
+    manager.test_set_send_limits(std::chrono::seconds(60), std::chrono::milliseconds(300));
+    manager.broadcast_message_async(message("first", kLarge));
+    ASSERT_TRUE(good.until("first", std::chrono::seconds(10)));
+    manager.broadcast_message_async(message("old"));
+    EXPECT_TRUE(good.until("old", std::chrono::seconds(2)));
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    std::thread news([&] { EXPECT_TRUE(send_to_stuck(message("direct"))); });
+    EXPECT_TRUE(stuck.until("direct", std::chrono::seconds(10)));
+    news.join();
+    manager.broadcast_message_async(message("new"));
+    EXPECT_TRUE(stuck.until("new", std::chrono::seconds(3)));
+    EXPECT_FALSE(stuck.until("old", std::chrono::seconds(1)));
+    EXPECT_EQ(times_seen("first"), 1) << "it was begun";
+    EXPECT_EQ(times_seen("old"), 0);
+}
+
+TEST_F(StuckPeer, SendToItEndsWithTheConnection) {
+    std::thread direct([&] { EXPECT_FALSE(send_to_stuck(message("direct", kLarge))); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(300));
+    const auto begun = std::chrono::steady_clock::now();
+    manager.disconnect_peer("127.0.0.1:" + std::to_string(stuck_node.port));
+    direct.join();
+    EXPECT_LT(std::chrono::steady_clock::now() - begun, std::chrono::seconds(2));
+}
+
+// The same for a peer that has connected to this node.
+TEST(P2PManager_TS1_Integration, StuckInboundPeerDoesNotHoldUpTheSender) {
+    constexpr uint16_t kListenPort = 30112;
+    P2PManager manager(kListenPort);
+    ASSERT_TRUE(manager.start());
+    ASSERT_TRUE(manager.WaitUntilListening(std::chrono::seconds(5)));
+    const int fd = socket(AF_INET, SOCK_STREAM, 0);
+    const int window = 65536;
+    ASSERT_EQ(setsockopt(fd, SOL_SOCKET, SO_RCVBUF, &window, sizeof(window)), 0);
+    sockaddr_in server{};
+    server.sin_family = AF_INET;
+    server.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    server.sin_port = htons(kListenPort);
+    ASSERT_EQ(connect(fd, reinterpret_cast<sockaddr*>(&server), sizeof(server)), 0);
+    RemoteNode::send_all(fd, P2PMessage::create_version(70016, 1, dinero::ServiceFlags::NODE_NETWORK, "/test/", 1));
+    RemoteNode::send_all(fd, P2PMessage::create_verack());
+    ASSERT_TRUE(WaitForPeers(manager, 1));
+
+    // A send that waits in the system does not look at the limit.
+    manager.test_set_send_limits(std::chrono::milliseconds(300), std::chrono::seconds(60));
+    P2PMessage large;
+    large.command = "large";
+    large.payload.assign(4 * 1024 * 1024 - 24, 0xd1);
+    manager.broadcast_message_async(large);
+    EXPECT_TRUE(WaitForPeers(manager, 0)) << "the sender still waits for the peer that does not read";
+    close(fd);
     manager.stop();
 }
 
