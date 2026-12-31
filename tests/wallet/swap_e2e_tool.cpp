@@ -609,6 +609,9 @@ int main(int argc, char** argv) {
                     mine();
                 }
                 Check(bob.State() == SwapState::Done, std::string("returning bob reconciles to Done (is ") + StateName(bob.State()) + ")");
+                if (failover)
+                    Check(bob.runner->session().din_claim_txid.empty(),
+                          "returning wallet did not submit another DIN claim");
             } else {
                 // Alice vanishes too; Bitcoin time passes T_btc and only the tower can refund Bob.
                 std::cout << "  alice goes offline; bitcoind: mock time to T_btc + 1 h\n";

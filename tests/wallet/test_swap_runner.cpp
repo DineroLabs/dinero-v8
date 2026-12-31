@@ -1117,6 +1117,43 @@ TEST(SwapRunner, BobBumpsAStuckDinClaimWithOneChild) {
     EXPECT_TRUE(child);
 }
 
+TEST(SwapRunner, ReturningBuyerRecognizesTowerClaimAndStillRecoversAfterAReorg) {
+    Log log;
+    FakeStore store(log);
+    FakeChains chains(log);
+    auto s = CpfpBob(SwapState::BtcLocked);
+    s.record.secret.reset();
+    s.tower_armed = true;
+    s.tower_package_hash = std::string(64, 'c');
+    BothLocksSeen(chains, s);
+    chains.btc.htlc.spent = chains.btc.htlc.spent_by_claim = true;
+    chains.btc.htlc.revealed_preimage = kSecret;
+    chains.din.htlc.spent = chains.din.htlc.spent_by_claim = true;
+    chains.din.htlc.spend_confirmations = 1;
+    FundingOutput claim;
+    claim.txid = TxId(uint256::FromHexUnsafe(std::string(64, 'd')));
+    claim.value = AmountUna::Una(s.record.offer.din_amount_una - 200'000);
+    claim.script_pubkey = BuildDinSweepOutput(s.din_sweep_pubkey).script_pubkey;
+    chains.din.claim_output = claim;
+    chains.sweep_output_unspent = true;
+    SwapRunner bob(s, CpfpKeys(), Config(), chains, store);
+    bob.Tick(kNow + 3600);
+    EXPECT_EQ(bob.session().record.state, SwapState::DinClaimBroadcast);
+    EXPECT_EQ(bob.session().record.secret, kSecret);
+    EXPECT_TRUE(bob.session().din_claim_txid.empty());
+    ASSERT_EQ(chains.din_broadcasts.size(), 1u) << "sweep only, no duplicate claim";
+    EXPECT_EQ(Parse(chains.din_broadcasts.front()).vin.at(0).prevout.txid, claim.txid);
+
+    // A shallow claim was reorganized away. Bob must still take the DIN.
+    chains.din.htlc.spent = chains.din.htlc.spent_by_claim = false;
+    chains.din.htlc.spend_confirmations = 0;
+    chains.din.claim_output.reset();
+    bob.Tick(kNow + 3601);
+    ASSERT_EQ(chains.din_broadcasts.size(), 2u);
+    EXPECT_EQ(Parse(chains.din_broadcasts.back()).vin.at(0).prevout.txid, chains.din.funding->txid);
+    EXPECT_FALSE(bob.session().din_claim_txid.empty());
+}
+
 TEST(SwapRunner, BobSweepsHisClaimToTheWalletOnceItIsMined) {
     Log log;
     FakeStore store(log);

@@ -1067,6 +1067,14 @@ void SwapRunner::Execute(const Action& action, const DinWatchReport& din, const 
                                                                io_.CounterSpendFee(session_, config_, now))));
         case ActionKind::ClaimDin: {
             if (!din.funding) throw std::runtime_error("DIN HTLC output unknown");
+            // On return the buyer can learn the secret and observe the tower's
+            // mined claim in the same tick. Sweep its actual output below.
+            // Stay in DinClaimBroadcast so a reorg still retries the claim.
+            if (session_.tower_armed && din.htlc.spent && din.htlc.spent_by_claim &&
+                din.htlc.spend_confirmations > 0) {
+                events.push_back("DIN claim already confirmed. Checking the payout.");
+                return;
+            }
             std::vector<uint8_t> raw;
             const auto armed_btc = ArmedBtcFunding(btc);
             if (session_.tower_armed && armed_btc && session_.din_sweep_pubkey != Bytes32{}) {
