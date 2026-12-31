@@ -72,6 +72,27 @@ def main():
                 coverage.get("stop_reason") != "count_limit" or coverage.get("skipped_heights") != 0:
             print(f"FAIL count-limited history: error={lerror} reply={str(limited)[:300]}")
             return 1
+        # A wallet that knows the older payments asks for the newer blocks only.
+        # The scan stops at that block; what it found and where it stopped is reported.
+        def since(height, count=50):
+            reply, err = call("blockchain.getaddressbatch",
+                              {"addresses": [payee, miner], "history_count": count, "since_height": height})
+            if err is not None: return err
+            cov = reply["history_coverage"]
+            rows = [row for a in reply["addresses"].values() for row in a["transactions"]]
+            return (sorted({row["height"] for row in rows}), cov["lowest_scanned_height"], cov["stop_reason"],
+                    reply["history_complete"], reply["addresses"][payee]["confirmed"])
+        paid = 100000000
+        for args, want in (((tip,), ([tip], tip, "since_height", True, paid)),
+                           ((tip - 2,), ([tip - 2, tip - 1, tip], tip - 2, "since_height", True, paid)),
+                           ((tip - 2, 1), ([tip], tip, "count_limit", True, paid)),
+                           ((tip + 5,), ([], -1, "since_height", True, paid)),
+                           ((0, 1), ([tip], tip, "count_limit", True, paid))):
+            got = since(*args)
+            if got != want:
+                print(f"FAIL since_height {args}: got {got} want {want}"); return 1
+        if not all(since(bad).get("code") == -8 for bad in (-1, "5", 1.5)):
+            print("FAIL malformed since_height was accepted"); return 1
         # Cross-page anchor: every page reports the canonical hash at its scan
         # start; a later page passed page 1's (height, hash) must report
         # chain_changed if that block is no longer canonical, even though the
