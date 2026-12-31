@@ -58,7 +58,7 @@ permissions:
   contents: write        # required to attach artifacts to the release
 
 env:
-  SV2_REF: 4f3d0c64b903c521c1fedbd4b7f22ab9394f677f
+  SV2_REF: 534be7ac30a33bd2bdb686307a2c982f8a1f5297
 
 jobs:
   shielded-candidate:
