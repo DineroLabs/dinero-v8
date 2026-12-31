@@ -43,7 +43,8 @@ TEST_F(ServiceDiscovery, SignedFieldsDomainExpiryAndInvalidAddresses) {
     EXPECT_EQ(ad->endpoint(), "8.8.4.4:4444");
     EXPECT_EQ(ad->service.key, pool.key);
     EXPECT_FALSE(VerifyService(packet, magic + 1, now));
-    EXPECT_FALSE(VerifyService(packet, magic, now - 31));
+    EXPECT_TRUE(VerifyService(packet, magic, now - 600));
+    EXPECT_FALSE(VerifyService(packet, magic, now - 601));
     EXPECT_FALSE(VerifyService(packet, magic, now + kServiceTTL));
     for (size_t i = 0; i < packet.size(); ++i) {
         auto bad = packet;
@@ -66,6 +67,51 @@ TEST_F(ServiceDiscovery, SignedFieldsDomainExpiryAndInvalidAddresses) {
     EXPECT_FALSE(ValidService(pool));
     EXPECT_FALSE(ServiceApproval::Parse(id.get_node_id() + ":" + std::string(64, '0')));
     EXPECT_FALSE(ServiceApproval::Parse(id.get_node_id() + ":" + std::string(64, 'Q')));
+}
+TEST_F(ServiceDiscovery, ConsistentListingTimes) {
+    ServiceDirectory cache;
+    const ServiceApproval approval{id.get_node_id(), pool.key};
+    const auto packet = SignService(id, magic, pool, "8.8.4.4", now);
+    ASSERT_TRUE(cache.Accept(packet, magic, now - 600));
+    for (const auto t : {now - 601, now - 600, now, now + kServiceTTL - 1, now + kServiceTTL}) {
+        const bool live = t >= now - 600 && t < now + kServiceTTL;
+        EXPECT_EQ(cache.Resolve(pool.kind, approval, t).has_value(), live);
+        EXPECT_EQ(!cache.List(t).empty(), live);
+        EXPECT_EQ(!cache.Updates(0, t).empty(), live);
+    }
+}
+TEST_F(ServiceDiscovery, RotateRemoteListingsWhileKeepingLocalRoles) {
+    ServiceDirectory cache(5);
+    dinero::daemon::NodeIdentity a, b, c;
+    for (const auto name : {"a", "b", "c"}) std::filesystem::create_directories(path / name);
+    ASSERT_TRUE(a.initialize((path / "a").string()));
+    ASSERT_TRUE(b.initialize((path / "b").string()));
+    ASSERT_TRUE(c.initialize((path / "c").string()));
+    auto accept = [&](const auto &signer, const auto &service, const std::string &peer) {
+        return cache.Accept(SignService(signer, magic, service, "8.8.4.4", now), magic, now,
+                            peer.empty(), peer);
+    };
+    auto found = [&](const auto &signer, const auto &service) {
+        return cache.Resolve(service.kind, {signer.get_node_id(), service.key}, now).has_value();
+    };
+    ASSERT_TRUE(accept(b, tower, "two"));
+    ASSERT_TRUE(accept(a, pool, "one"));
+    ASSERT_TRUE(accept(a, tower, "one"));
+    ASSERT_TRUE(accept(b, pool, "two"));
+    EXPECT_FALSE(found(a, pool));
+    EXPECT_TRUE(found(b, tower));
+    ASSERT_TRUE(accept(id, tower, ""));
+    ASSERT_TRUE(accept(id, pool, ""));
+    const auto cursor = cache.Updates(0, now).back().serial;
+    ASSERT_TRUE(accept(c, tower, "three"));
+    EXPECT_EQ(cache.List(now).size(), 5u);
+    EXPECT_EQ(cache.Updates(cursor, now).size(), 1u);
+    EXPECT_FALSE(found(b, tower));
+    EXPECT_TRUE(found(a, tower));
+    EXPECT_TRUE(found(b, pool));
+    EXPECT_TRUE(found(c, tower));
+    EXPECT_TRUE(found(id, tower));
+    EXPECT_TRUE(found(id, pool));
 }
 TEST_F(ServiceDiscovery, TwoRolesMoveReplayAndReapproval) {
     ServiceDirectory cache;

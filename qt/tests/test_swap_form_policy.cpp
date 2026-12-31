@@ -271,6 +271,13 @@ private Q_SLOTS:
         QVERIFY(live.first().approval.endsWith(":50"));
         QVERIFY(listings(json("test"),101).isEmpty());
         QVERIFY(listings(json("mainnet"),1000).isEmpty());
+        pool["issued"] = 800;
+        pool["expires"] = 1700;
+        QCOMPARE(listings(json("mainnet"),200).size(),1);
+        QVERIFY(listings(json("mainnet"),199).isEmpty());
+        QVERIFY(listings(json("mainnet"),1700).isEmpty());
+        pool["issued"] = 100;
+        pool["expires"] = 1000;
         pool["endpoint"]="untrusted.example:4444";
         QVERIFY(listings(json("mainnet"),101).isEmpty());
     }

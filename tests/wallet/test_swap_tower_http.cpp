@@ -168,6 +168,46 @@ TEST(SwapTowerHttp, MissingOrStaleRemoteAgeNeverAuthorizesFunding) {
     }
 }
 
+TEST(SwapTowerHttp, ApprovedMainnetRecipientUsesTheSamePinAcrossRoutes) {
+    Tower tower("swap_tower_mainnet_route");
+    const auto directory = std::make_shared<dinero::p2p::ServiceDirectory>();
+    const std::string node = "706080cc098b9b657d33d29a1776bbae9f4480a6";
+    const std::string key = "2496a5f4dd90e883d1c6f4cb731d2a83cf48cd5469818f322a64a441bdebd976";
+    std::string last, pin, ip = "127.0.0.1";
+    int requests = 0;
+    auto factory = [&](const std::string& expected) {
+        pin = expected;
+        auto http = tower.Http();
+        http.post = [&, post = http.post](const std::string& url, const std::string& body) {
+            last = url;
+            return post(url, body);
+        };
+        return http;
+    };
+    auto lookup = [&] { ++requests; return ip; };
+    const auto text = GoldenPackage(), hash = TowerPackageHash(text);
+    const auto clock = [] { return kNow; };
+    for (const auto& entry : {node + ":" + std::string(64, 'a'), std::string(40, 'a') + ":" + key}) {
+        auto other = MakeDiscoveredTowers(directory, entry, factory, clock, lookup);
+        EXPECT_THROW(other.deliver(text, {}), std::runtime_error);
+    }
+    EXPECT_EQ(requests, 0);
+    auto client = MakeDiscoveredTowers(directory, node + ":" + key, factory, clock, lookup);
+    EXPECT_EQ(pin, "sha256//JJal9N2Q6IPRxvTLcx0qg89IzVRpgY8yKmSkQb3r2XY=");
+    EXPECT_THROW(client.deliver(text, {}), std::runtime_error);
+    EXPECT_EQ(tower.posts, 0);
+    ip = "8.8.4.4";
+    EXPECT_TRUE(client.deliver(text, {}).empty());
+    EXPECT_EQ(last, "https://8.8.4.4:443/v1/packages");
+    EXPECT_FALSE(client.armed("id", hash));
+    MarkTowerArmed(tower.dir, hash, hash, kNow);
+    EXPECT_TRUE(client.armed("id", hash));
+    ip.clear();
+    EXPECT_FALSE(client.armed("id", hash));
+    auto disabled = MakeDiscoveredTowers(directory, node + ":" + key, factory, clock);
+    EXPECT_THROW(disabled.deliver(text, {}), std::runtime_error);
+}
+
 TEST(SwapTowerHttp, DiscoveryPinsBothServicesAndRechecksBeforeEachRequest) {
     using namespace dinero::p2p;
     Tower first("swap_tower_discovery_a"), second("swap_tower_discovery_b");

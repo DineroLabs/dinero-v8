@@ -21,6 +21,7 @@
 //
 // With it the node sells DIN for BTC, and buys DIN by paying BTC to a per-swap
 // deposit address from any wallet or exchange.
+#include "consensus/chainparams.h"
 #include "daemon/services/config_service.h"
 #include "daemon/daemon_context.h"
 #include "daemon/services/p2p_service.h"
@@ -249,6 +250,11 @@ bool InstallTowerUrl(swap::SwapManager& manager, const ConfigService& config) {
                     options.total_timeout_seconds = 8;
                     options.pinned_public_key = pin;
                     return swap::MakeBtcHttp(options);
+                },
+                [] { return static_cast<uint32_t>(std::time(nullptr)); },
+                [] {
+                    if (Params().name != "mainnet") return std::string{};
+                    return P2PManager::resolve_service_ipv4("swaptower.dinerolabs.org");
                 });
             manager.SetTowerDelivery(std::move(pair.deliver));
             manager.SetTowerAck(std::move(pair.armed));

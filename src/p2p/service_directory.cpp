@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstring>
 #include <sstream>
+#include <tuple>
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -123,7 +124,7 @@ std::optional<ServiceListing> VerifyService(std::span<const uint8_t> v, uint32_t
     ServiceListing ad;
     ad.issued = Read(v.subspan(6), 4);
     ad.expires = Read(v.subspan(10), 4);
-    if (ad.expires <= now || ad.issued > uint64_t(now) + 30 ||
+    if (ad.expires <= now || ad.issued > uint64_t(now) + kServiceClockAllowance ||
         uint64_t(ad.issued) + kServiceTTL != ad.expires)
         return {};
     ad.service = {static_cast<ServiceKind>(v[5]), static_cast<uint16_t>(Read(v.subspan(64), 2)),
@@ -148,7 +149,8 @@ std::optional<ServiceListing> VerifyService(std::span<const uint8_t> v, uint32_t
     return ad;
 }
 
-bool ServiceDirectory::Accept(std::span<const uint8_t> wire, uint32_t magic, uint32_t now, bool local) {
+bool ServiceDirectory::Accept(std::span<const uint8_t> wire, uint32_t magic, uint32_t now,
+                              bool local, const std::string &source) {
     auto ad = VerifyService(wire, magic, now);
     if (!ad) return false;
     std::lock_guard lock(mutex_);
@@ -156,11 +158,33 @@ bool ServiceDirectory::Accept(std::span<const uint8_t> wire, uint32_t magic, uin
     const auto key = std::make_pair(ad->node, ad->service.kind);
     const auto old = entries_.find(key);
     if (old != entries_.end()) {
-        if (old->second.listing.issued >= ad->issued) return false;
-    } else if (entries_.size() >= kMaxRecords - (local ? 0u : 2u)) {
-        return false;
+        if (old->second.listing.issued >= ad->issued || (old->second.local && !local)) return false;
+    } else if (entries_.size() >= capacity_ - 2) {
+        // Keep space for our two local roles. Rotate the oldest listing
+        // from the largest source group, preferring our own group on ties.
+        std::map<std::string, size_t> counts;
+        size_t remote = 0;
+        for (const auto &[_, record] : entries_) {
+            if (record.local) continue;
+            ++counts[record.source];
+            ++remote;
+        }
+        if ((!local && remote >= capacity_ - 2) || entries_.size() >= capacity_) {
+            auto victim = entries_.end();
+            const auto priority = [&](const Record &record) {
+                return std::tuple{counts.at(record.source), !local && record.source == source,
+                                  serial_ - record.update.serial};
+            };
+            for (auto it = entries_.begin(); it != entries_.end(); ++it) {
+                if (it->second.local) continue;
+                if (victim == entries_.end() || priority(it->second) > priority(victim->second))
+                    victim = it;
+            }
+            if (victim == entries_.end()) return false;
+            entries_.erase(victim);
+        }
     }
-    entries_[key] = Record{*ad, {++serial_, {wire.begin(), wire.end()}}};
+    entries_[key] = Record{*ad, {++serial_, {wire.begin(), wire.end()}}, source, local};
     return true;
 }
 
@@ -168,19 +192,25 @@ std::vector<ServiceListing> ServiceDirectory::List(uint32_t now) const {
     std::lock_guard lock(mutex_);
     std::vector<ServiceListing> result;
     for (const auto &[key, record] : entries_) {
-        if (record.listing.expires > now && record.listing.issued <= uint64_t(now) + 30)
+        if (record.listing.expires > now && record.listing.issued <= uint64_t(now) + kServiceClockAllowance)
             result.push_back(record.listing);
     }
     return result;
 }
 
 std::optional<ServiceListing>
-ServiceDirectory::Resolve(ServiceKind kind, const ServiceApproval &approval, uint32_t now) const {
+ServiceDirectory::Resolve(ServiceKind kind, const ServiceApproval &approval, uint32_t now,
+                          bool *key_changed) const {
+    if (key_changed) *key_changed = false;
     std::lock_guard lock(mutex_);
     const auto it = entries_.find({approval.node, kind});
     if (it == entries_.end()) return {};
     const auto &ad = it->second.listing;
-    if (ad.expires <= now || ad.issued > uint64_t(now) + 30 || ad.service.key != approval.key) return {};
+    if (ad.expires <= now || ad.issued > uint64_t(now) + kServiceClockAllowance) return {};
+    if (ad.service.key != approval.key) {
+        if (key_changed) *key_changed = true;
+        return {};
+    }
     return ad;
 }
 
@@ -189,7 +219,7 @@ std::vector<ServiceDirectory::Update> ServiceDirectory::Updates(uint64_t after, 
     std::vector<Update> result;
     for (const auto &[key, record] : entries_) {
         if (record.update.serial > after && record.listing.expires > now &&
-            record.listing.issued <= uint64_t(now) + 30)
+            record.listing.issued <= uint64_t(now) + kServiceClockAllowance)
             result.push_back(record.update);
     }
     std::sort(result.begin(), result.end(),

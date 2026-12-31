@@ -15,5 +15,6 @@ namespace dinero::swap {
 TowerClient MakeDiscoveredTowers(
     std::shared_ptr<const p2p::ServiceDirectory> directory, const std::string &approvals,
     std::function<BtcHttp(const std::string &)> pinned_http,
-    std::function<uint32_t()> clock = [] { return static_cast<uint32_t>(std::time(nullptr)); });
+    std::function<uint32_t()> clock = [] { return static_cast<uint32_t>(std::time(nullptr)); },
+    std::function<std::string()> mainnet_tower_ip = {});
 } // namespace dinero::swap

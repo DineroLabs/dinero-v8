@@ -64,7 +64,8 @@ inline QList<Listing> listings(const QByteArray &bytes, qint64 now) {
                    expires = obj.value("expires").toInteger(-1);
         const int fee = obj.value("fee_bps").toInt(-1);
         const auto endpoint = obj.value("endpoint").toString();
-        if ((!pool && kind != "tower") || (!pool && fee != 0) || issued < 0 || issued > now + 30 ||
+        if ((!pool && kind != "tower") || (!pool && fee != 0) || issued < 0 ||
+            issued > 0xffffffffLL - 900 || issued - 600 > now ||
             expires <= now || expires != issued + 900 || endpoint.size() > 48 ||
             !socket.match(endpoint).hasMatch())
             continue;

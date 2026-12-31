@@ -2649,6 +2649,11 @@ size_t P2PManager::SendSignedRelayHint(const std::vector<uint8_t>& payload,
     return sent;
 }
 
+std::string P2PManager::resolve_service_ipv4(const std::string& host) {
+    return ResolveIpv4Bounded(host, ResolveIpv4System, [] { return false; },
+                              std::chrono::seconds(2)).value_or("");
+}
+
 void P2PManager::configure_service_discovery(
     std::shared_ptr<dinero::p2p::ServiceDirectory> directory,
     std::vector<dinero::p2p::ServiceSpec> services, const std::string& snapshot_path) {
@@ -2668,6 +2673,7 @@ void P2PManager::configure_service_discovery(
 
 void P2PManager::ReceiveService(const std::string& address, const P2PMessage& message) {
     if (!service_directory_ || message.payload.size() > dinero::p2p::kMaxServiceWire) return;
+    std::string source;
     const auto now = clock_->SteadyNow();
     {
         std::lock_guard lock(peers_mutex_);
@@ -2677,8 +2683,10 @@ void P2PManager::ReceiveService(const std::string& address, const P2PMessage& me
         if (!peer.is_connected || !peer.release_handshake_complete.load(std::memory_order_acquire) ||
             !peer.identity_proven || !(peer.service_flags & ServiceFlags::NODE_SERVICE_ADS) ||
             !peer.service_budget.TryConsume(1, now) || !service_verify_budget_.TryConsume(1, now)) return;
+        source = NodeIdHex(peer.their_node_id);
     }
-    service_directory_->Accept(message.payload, MagicBytes(), UnixSeconds(clock_->SystemNow()));
+    service_directory_->Accept(message.payload, MagicBytes(), UnixSeconds(clock_->SystemNow()),
+                               false, source);
 }
 
 void P2PManager::ServiceDiscoveryTick() {

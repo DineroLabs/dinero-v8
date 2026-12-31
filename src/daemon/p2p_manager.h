@@ -551,6 +551,7 @@ public:
     // string (20 bytes encoded). Empty string if node_identity_ has not
     // yet been set. Safe to call before set_node_identity().
     std::string get_local_node_id_hex() const;
+    static std::string resolve_service_ipv4(const std::string& host);
     void configure_service_discovery(std::shared_ptr<dinero::p2p::ServiceDirectory> directory,
                                       std::vector<dinero::p2p::ServiceSpec> services,
                                       const std::string& snapshot_path);
