@@ -2311,10 +2311,18 @@ void P2PService::EnsureSnapshotHistoryWorkers() {
                 // target matches nothing and reads as "history not ready".
                 const auto selected_target=std::make_shared<p2p::CachedSource<p2p::OrchardPhoneHistoryTarget>>(
                     [source=chainstate_]{return source->PhoneHistoryTarget();},std::chrono::seconds(5));
+                // The worker asks for its target twice per block. A proof file
+                // that was found is not looked for again for 5 s; whoever reads
+                // it still checks the file itself. "Not found" is never kept.
+                const auto proof_found_until=std::make_shared<std::atomic<std::chrono::steady_clock::rep>>(0);
                 auto history=std::make_shared<p2p::OrchardPhoneHistoryDownload>(headers,
-                    std::filesystem::path(config_->DataDir()),[this,source=chainstate_,cached_proof,selected_target]()
+                    std::filesystem::path(config_->DataDir()),[this,source=chainstate_,cached_proof,selected_target,proof_found_until]()
                             ->std::optional<p2p::OrchardPhoneHistoryTarget> {
-                        const bool retained=bool(cached_proof());
+                        const auto now=std::chrono::steady_clock::now().time_since_epoch();
+                        bool retained=now.count()<proof_found_until->load();
+                        if(!retained&&cached_proof()){
+                            retained=true;proof_found_until->store((now+std::chrono::seconds(5)).count());
+                        }
                         if(retained)source->RequestRetainedPhoneHistoryData(); // PUBLIC DATA scheduling only.
                         if(!retained&&(!p2p_mgr_||!p2p_mgr_->is_network_active()))return std::nullopt;
                         return selected_target->Get();

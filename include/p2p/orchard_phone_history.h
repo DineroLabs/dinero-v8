@@ -13,8 +13,8 @@
 #include <atomic>
 
 namespace dinero::p2p {
-// Public block DATA in a private disposable MAC spool. The verifier-root-bound
-// index preserves the original validated byte digests independently of the MAC.
+// Public block DATA in a private disposable MAC spool. The digests of the
+// bytes as they were validated stay in memory, independently of the MAC.
 // This is neither a canonical runtime log nor a wallet-completion capability.
 // Consumers must reauthenticate the proof/target and replay through genuine
 // constructors; no serialized row can mint a seal or an applied cursor.
@@ -26,30 +26,32 @@ public:
     Bytes Body(uint32_t height)const {
         Require(height>=target.activation&&height<=target.height);
         std::lock_guard lock(corpus_->mutex);
-        const auto digest=corpus_->index.Get(Key(height));
-        const auto bytes=corpus_->spool.Get(BodyKey(height));
-        Require(digest&&digest->size()==32&&bytes&&Hash(*bytes)==*digest);return *bytes;
+        const auto at=height-corpus_->first;Require(height>=corpus_->first&&at<corpus_->digests.size());
+        auto bytes=corpus_->spool.Get(BodyKey(height));
+        Require(bytes&&Hash(*bytes)==corpus_->digests[at]);return std::move(*bytes);
     }
 private:
     friend class OrchardPhoneHistoryDownload;
+    using Digest=std::array<uint8_t,32>;
     struct Corpus {
         std::mutex mutex;
         wallet::detail::RuntimeReplaySpool spool;
-        wallet::detail::RuntimeReplayIndex index{spool};
-        explicit Corpus(const std::filesystem::path& work):spool(work){}
+        // What each body was when it was verified: 32 bytes a block, in height
+        // order. In memory, so a changed work file can never pass for it.
+        uint32_t first=0;std::vector<Digest> digests;
+        explicit Corpus(const std::filesystem::path& work):spool(work,true){}
         void Append(uint32_t height,std::span<const uint8_t> body){
-            std::lock_guard lock(mutex);Require(!index.Get(Key(height)));
+            std::lock_guard lock(mutex);Require(digests.empty()||(height>first&&height-first==digests.size()));
+            const auto digest=Hash(body);
             {wallet::detail::RuntimeReplaySpool::Batch batch(spool);spool.Insert(BodyKey(height),body);batch.Commit();}
-            index.Set(Key(height),Hash(body));
+            if(digests.empty())first=height;digests.push_back(digest);
         }
     };
     const std::shared_ptr<Corpus> corpus_;
     OrchardPhoneHistoryData(OrchardPhoneHistoryTarget t,std::shared_ptr<const consensus::OrchardSnapshotSection> p,
         std::shared_ptr<Corpus> c):target(t),activation_proof(std::move(p)),corpus_(std::move(c)){}
     static void Require(bool ok){if(!ok)throw std::runtime_error("Orchard phone history DATA refused");}
-    static Bytes Hash(std::span<const uint8_t> body){Bytes out(32);SHA256(body.data(),body.size(),out.data());return out;}
-    static wallet::detail::RuntimeReplayIndex::Key Key(uint32_t height){
-        wallet::detail::RuntimeReplayIndex::Key k{'h'};for(unsigned i=0;i<4;++i)k[i+1]=uint8_t(height>>(8*i));return k;}
+    static Digest Hash(std::span<const uint8_t> body){Digest out{};SHA256(body.data(),body.size(),out.data());return out;}
     static Bytes BodyKey(uint32_t height){Bytes k{'b'};for(unsigned i=0;i<4;++i)k.push_back(uint8_t(height>>(8*i)));return k;}
 };
 

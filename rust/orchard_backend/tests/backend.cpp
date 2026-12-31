@@ -2,11 +2,13 @@
 #include "orchard_transaction.h"
 #include "consensus/limits.h"
 #include <algorithm>
+#include <atomic>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <source_location>
 #include <string>
+#include <thread>
 #include <type_traits>
 #include <vector>
 using namespace dinero::orchard;
@@ -54,6 +56,61 @@ template<class F> static void Invalid(F f) {
     bool rejected=false;
     try { f(); } catch (const std::invalid_argument&) { rejected=true; }
     Require(rejected);
+}
+// A block without private payments leaves the tree as it was. Reading it again
+// must not calculate it again, and must never give another tree's answer.
+static void RecentTreeTests() {
+    std::vector<OrchardFrontier> trees{OrchardFrontier::Empty()};
+    for (std::uint8_t i = 1; i <= 40; ++i) {
+        Hash leaf{}; leaf[0] = i;
+        trees.push_back(trees.back().Append(std::span(&leaf, 1)));
+    }
+    const auto same = [&](std::size_t i) {
+        const auto read = OrchardFrontier::Decode(trees[i].Bytes());
+        return read.Root() == trees[i].Root() && read.Size() == trees[i].Size() && read.Bytes() == trees[i].Bytes();
+    };
+    // What Append has written is calculated once more when it is first read,
+    // and then not again for as long as it does not change.
+    auto before = OrchardFrontier::Calculated();
+    Require(same(40) && OrchardFrontier::Calculated() == before + 1);
+    for (int i = 0; i < 1000; ++i) Require(same(40));
+    Require(OrchardFrontier::Calculated() == before + 1);
+    // A few trees in turn (several blocks and threads) stay known as well.
+    for (int round = 0; round < 50; ++round) for (std::size_t i = 36; i <= 40; ++i) Require(same(i));
+    Require(OrchardFrontier::Calculated() == before + 5);
+    // More trees than are kept: calculated again, always the right one. Leaf 2
+    // is the padding value, so trees 1 and 2 even have the same root.
+    Require(trees[1].Root() == trees[2].Root() && trees[1].Bytes() != trees[2].Bytes());
+    for (int round = 0; round < 3; ++round) for (std::size_t i = 0; i < trees.size(); ++i) Require(same(i));
+    // One changed, missing or added byte is another tree or none at all, and a
+    // refusal is not remembered as anything.
+    Require(same(40));
+    for (std::size_t at = 0; at < trees[40].Bytes().size(); ++at) {
+        auto bytes = trees[40].Bytes(); bytes[at] ^= 1;
+        for (int again = 0; again < 2; ++again)
+            try {
+                const auto read = OrchardFrontier::Decode(bytes);
+                Require(read.Bytes() == bytes && read.Root() != trees[40].Root());
+            } catch (const BackendError&) {}
+    }
+    for (const int change : {-1, 1}) {
+        auto bytes = trees[40].Bytes(); bytes.resize(bytes.size() + change);
+        for (int again = 0; again < 2; ++again) {
+            bool refused = false;
+            try { (void)OrchardFrontier::Decode(bytes); } catch (const BackendError&) { refused = true; }
+            Require(refused);
+        }
+    }
+    Require(same(40));
+    // Several threads at once, on more trees than are kept.
+    std::atomic<int> wrong{0};
+    std::vector<std::thread> threads;
+    for (std::size_t t = 0; t < 8; ++t) threads.emplace_back([&, t] {
+        for (std::size_t i = 0; i < 400; ++i) if (!same((i * (t + 3) + t) % (i % 2 ? 6 : trees.size()))) ++wrong;
+    });
+    for (auto& thread : threads) thread.join();
+    Require(wrong == 0);
+    std::cout << "Orchard trees read again: same answer, calculated once\n";
 }
 // Reject-only draft-envelope regression; no chain, wallet or peer involved.
 static void EnvelopeReviewTests(const std::string& base) {
@@ -319,6 +376,7 @@ int main(int argc, char** argv) {
         Require(rejected);
         // Canonical upstream frontier survives a storage round-trip; immutable
         // parents remain usable for rollback and competing branch construction.
+        RecentTreeTests();
         const auto empty = OrchardFrontier::Empty();
         Require(empty.Size() == 0 && empty.Bytes().size() == 16);
         Hash cmx1{}, cmx2{}; cmx1[0]=1; cmx2[0]=3;

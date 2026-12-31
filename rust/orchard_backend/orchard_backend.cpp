@@ -1,6 +1,10 @@
 #include "orchard_backend.h"
+#include <array>
+#include <atomic>
 #include <cstddef>
 #include <exception>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <utility>
 #include <algorithm>
@@ -34,7 +38,48 @@ OrchardFrontier OrchardFrontier::Empty() {
     Check(dinero_orchard_frontier_empty_v1(&result));
     return OrchardFrontier(result);
 }
+namespace {
+std::atomic<std::uint64_t> g_trees_calculated{0};
+// A block without private payments leaves the tree as it was, and checking one
+// block decodes the tree more than once. Calculating its root costs a curve
+// hash for each of the 32 levels, which was more than half of the time a node
+// needs to check its private history after a start.
+// What Decode returns depends on the bytes alone, so the last few answers are
+// kept and given again for exactly the same bytes. Refusals are never kept,
+// and neither are results of Append: decoding what Append has written still
+// calculates the root once more, independently.
+class RecentTrees {
+public:
+    std::shared_ptr<const OrchardFrontier> Find(std::span<const std::uint8_t> bytes) {
+        std::lock_guard lock(mutex_);
+        for (auto it = trees_.begin(); it != trees_.end() && *it; ++it)
+            if (std::equal((*it)->Bytes().begin(), (*it)->Bytes().end(), bytes.begin(), bytes.end())) {
+                std::rotate(trees_.begin(), it, it + 1); // most recently used first
+                return trees_.front();
+            }
+        return nullptr;
+    }
+    void Keep(std::shared_ptr<const OrchardFrontier> tree) {
+        std::lock_guard lock(mutex_);
+        std::rotate(trees_.begin(), trees_.end() - 1, trees_.end());
+        trees_.front() = std::move(tree);
+    }
+private:
+    std::mutex mutex_;
+    std::array<std::shared_ptr<const OrchardFrontier>, 8> trees_;
+};
+// Never destroyed: other threads may still decode while the process ends.
+RecentTrees& Recent() { static RecentTrees& recent = *new RecentTrees; return recent; }
+}
 OrchardFrontier OrchardFrontier::Decode(std::span<const uint8_t> bytes) {
+    if (const auto known = Recent().Find(bytes)) return *known;
+    const auto tree = std::make_shared<const OrchardFrontier>(Calculate(bytes));
+    if (std::equal(tree->bytes_.begin(), tree->bytes_.end(), bytes.begin(), bytes.end())) Recent().Keep(tree);
+    return *tree;
+}
+std::uint64_t OrchardFrontier::Calculated() noexcept { return g_trees_calculated.load(); }
+OrchardFrontier OrchardFrontier::Calculate(std::span<const uint8_t> bytes) {
+    ++g_trees_calculated;
     if (bytes.size()>=8 && std::equal(bytes.begin(),bytes.begin()+8,"DNFORK01")) return DecodeNative(bytes);
     DineroOrchardFrontier result{};
     Check(dinero_orchard_frontier_append_v1(bytes.data(), bytes.size(), nullptr, 0, &result));

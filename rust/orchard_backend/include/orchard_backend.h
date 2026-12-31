@@ -20,6 +20,9 @@ class OrchardFrontier {
 public:
     [[nodiscard]] static OrchardFrontier Empty();
     [[nodiscard]] static OrchardFrontier Decode(std::span<const std::uint8_t> bytes);
+    // How many trees Decode has really calculated in this process, instead of
+    // giving a recent answer for the same bytes again.
+    [[nodiscard]] static std::uint64_t Calculated() noexcept;
     [[nodiscard]] OrchardFrontier Append(std::span<const Hash> commitments) const;
     [[nodiscard]] OrchardFrontier AppendNative(std::span<const Hash>, uint32_t exit_count) const;
     [[nodiscard]] OrchardFrontier HistoricalTree() const;
@@ -31,6 +34,7 @@ private:
     explicit OrchardFrontier(const DineroOrchardFrontier& result);
     OrchardFrontier(Hash root, uint64_t size, std::vector<uint8_t> bytes)
         : root_(root), size_(size), bytes_(std::move(bytes)) {}
+    static OrchardFrontier Calculate(std::span<const uint8_t>);
     static OrchardFrontier DecodeNative(std::span<const uint8_t>);
     static OrchardFrontier Native(std::span<const uint8_t> historical, uint64_t exits, const dinero_shielded_v2_frontier&);
     const Hash root_;

@@ -13,6 +13,7 @@
 #include "wallet/runtime_replay_index.h"
 #include "wallet/runtime_replay_spool_codec.h"
 #include <thread>
+#include <unordered_map>
 
 namespace dinero {
 class OrchardSnapshotStore;
@@ -40,6 +41,28 @@ private:
     std::vector<uint256> nullifiers_;
     std::vector<std::pair<uint256,uint64_t>> anchors_;
     storage::OrchardCommitmentSets sets_=ComputeOrchardCommitmentSets({},{});
+};
+// Catalog nodes that were read or written lately. A node is named by the hash
+// of its bytes and never changes, and the tree that asks for one checks that
+// hash itself, so it does not matter that the bytes come from here. A block
+// walks almost the same upper nodes as the block before it; each of them used
+// to be a query of its own to one or two work files. At most 2 * Most nodes of
+// about a hundred bytes; the ones not used for longest go first.
+class OrchardRecentNodes final {
+public:
+    static constexpr size_t Most=16384;
+    const std::string* Find(const uint256& id) {
+        if(const auto it=recent_.find(id);it!=recent_.end())return &it->second;
+        const auto it=older_.find(id);if(it==older_.end())return nullptr;
+        auto bytes=std::move(it->second);older_.erase(it);return &Keep(id,std::move(bytes));
+    }
+    const std::string& Keep(const uint256& id,std::string bytes) {
+        if(recent_.size()>=Most){older_=std::move(recent_);recent_.clear();}
+        return recent_.insert_or_assign(id,std::move(bytes)).first->second;
+    }
+    size_t Size()const{return recent_.size()+older_.size();}
+private:
+    std::unordered_map<uint256,std::string> recent_,older_;
 };
 // Streaming private validation from an authenticated activation PARENT.
 // Unlike a snapshot-floor suffix, Append validates the first Orchard block.
@@ -131,6 +154,7 @@ private:
                     Require(storage::catalog::ValidNode(id,bytes));const auto key=Key(3,id);
                     if(const auto old=spool_.Get(key))Require(std::string(old->begin(),old->end())==bytes);
                     else spool_.Insert(key,{reinterpret_cast<const uint8_t*>(bytes.data()),bytes.size()});
+                    nodes_.Keep(id,bytes);
                 });
             if(height==baseline_->state.height)Require(next.Encode()==baseline_->base_catalog.Encode()&&state.Next()==baseline_->state);
             verified.reset(new ValidatedOrchardBlock(profile_,block,*context,header_,coins,state,retirement_,before,
@@ -186,6 +210,8 @@ public:
     const storage::OrchardStoredState& State()const{Check();Require(state_.has_value());return *state_;}
     const storage::catalog::State& Catalog()const{Check();return catalog_;}
     uint64_t SpoolPagesRead()const{Check();return spool_.PagesRead();}
+    // Catalog nodes that had to come from a work file.
+    uint64_t NodesFetched()const{Check();return nodes_fetched_;}
 private:
     friend class OrchardSnapshotStore;
     using Bytes=std::vector<uint8_t>;
@@ -193,7 +219,8 @@ private:
         std::shared_ptr<const consensus::HeaderChainSelector> headers,uint32_t height,uint256 hash,bool events=false)
         :baseline_(std::move(proof)),headers_(std::move(headers)),target_height_(height),target_hash_(hash),
          profile_(consensus::ValidatedOrchardBlock::CaptureProfile()),
-         spool_(baseline_->disk_nodes?baseline_->disk_nodes->WorkDirectory():std::filesystem::path{},true),checkpoints_(spool_),events_(events),height_(baseline_->parent_catalog.height),
+         spool_(baseline_->disk_nodes?baseline_->disk_nodes->WorkDirectory():std::filesystem::path{},true,
+             wallet::detail::RuntimeReplaySpool::MaximumPagerCacheKiB),checkpoints_(spool_),events_(events),height_(baseline_->parent_catalog.height),
          retirement_(baseline_->retirement.record),catalog_(baseline_->parent_catalog){
         Require(headers_&&target_height_>=(events_?baseline_->parent_catalog.height:baseline_->state.height)&&height_+1==baseline_->state.height&&TargetSelected());
         const auto parent=headers_->GetHeaderValue(catalog_.block);Require(parent&&parent->height==height_);header_=parent->header;
@@ -259,8 +286,10 @@ private:
     static Bytes Key(uint8_t space,const uint256& hash){Bytes bytes{space};bytes.insert(bytes.end(),hash.begin(),hash.end());return bytes;}
     static void Number(Bytes& bytes,uint64_t n){for(unsigned i=0;i<8;++i)bytes.push_back(uint8_t(n>>(8*i)));}
     storage::catalog::Tree::Read Read()const{return [this](const uint256& id){
-        if(const auto value=spool_.Get(Key(3,id)))return std::string(value->begin(),value->end());
-        return consensus::ReadOrchardSnapshotNode(*baseline_,id);
+        if(const auto* known=nodes_.Find(id))return *known;
+        ++nodes_fetched_;
+        if(const auto value=spool_.Get(Key(3,id)))return nodes_.Keep(id,std::string(value->begin(),value->end()));
+        return nodes_.Keep(id,consensus::ReadOrchardSnapshotNode(*baseline_,id));
     };}
     storage::OrchardCommitmentSets Commitments(const uint256& event_tip={},uint32_t event_height=0)const{
         Require(events_);
@@ -297,5 +326,6 @@ private:
     uint32_t height_;storage::LegacyRetirementRecord retirement_;storage::catalog::State catalog_;
     BlockHeader header_;std::optional<storage::OrchardStoredState> state_;bool poisoned_=false,finished_=false;
     OrchardHistorySets history_; // Empty in event mode.
+    mutable OrchardRecentNodes nodes_;mutable uint64_t nodes_fetched_=0;
 };
 } // namespace dinero
