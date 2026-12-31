@@ -86,7 +86,7 @@ private:
     static constexpr size_t CacheEntries=4,CacheBytes=RuntimeReplaySpool::MaximumRecordBytes;
     struct Cached {uint64_t id;std::array<uint8_t,32> digest;Handle value;size_t charge;};
     const std::shared_ptr<const Identity> identity_=std::make_shared<const Identity>();
-    RuntimeReplaySpool spool_;
+    RuntimeReplaySpool spool_{{},true}; // One write and one read statement, prepared once.
     uint64_t next_=1;bool frozen_=false;
     mutable std::mutex mutex_;
     mutable std::list<Cached> cache_;

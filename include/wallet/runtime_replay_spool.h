@@ -59,6 +59,11 @@ public:
         // scratch batch as though it were canonical durable state: interrupted
         // spools are discarded, and every value is MAC-checked before use.
         if(!work_directory.empty())Exec("PRAGMA synchronous=OFF");
+        // For the same reason the undo record of an open batch stays in memory.
+        // As a file it was created, written and deleted again for every block.
+        // It only holds pages that a batch changes, and a batch that builds a
+        // whole inventory starts from an empty table.
+        Exec("PRAGMA journal_mode=MEMORY");
         Exec("CREATE TABLE records(k BLOB PRIMARY KEY NOT NULL,v BLOB NOT NULL,tag BLOB NOT NULL) WITHOUT ROWID");
     }
     RuntimeReplaySpool(const RuntimeReplaySpool&)=delete;
