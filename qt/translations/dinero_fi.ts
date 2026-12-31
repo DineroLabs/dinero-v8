@@ -869,16 +869,12 @@
         <translation>Valitse ilmoitus nähdäksesi ylläpitäjän koko tunnuksen ja palveluavaimen.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>Ilmoitettu maksu on suurin kyseiselle poolille hyväksymäsi maksu. Muutokset tulevat voimaan, kun seuraavan kerran käynnistät louhinnan. Kun käynnistät Dineron uudelleen, molemmat valitut vartiotornit saavat vaihtojen ehdot ja ennalta allekirjoitetut tapahtumat. Säilytä nykyiset tornit, kunnes käynnissä olevat vaihdot ovat valmiit.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Ilmoitettu maksu on suurin kyseiselle poolille hyväksymäsi maksu. Muutokset tulevat voimaan, kun seuraavan kerran käynnistät louhinnan. Kun käynnistät Dineron uudelleen, valitut vartiotornit saavat vaihtojen ehdot ja ennalta allekirjoitetut tapahtumat. Säilytä nykyiset tornit, kunnes käynnissä olevat vaihdot ovat valmiit.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Päivitä</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>Käytä N5:tä ja DineroTX:ää</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -907,10 +903,6 @@
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   vanhenee %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   odotetaan allekirjoitettua ilmoitusta</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

@@ -8182,16 +8182,12 @@ Continúe solo tras comprobar su resultado. Esto libera la retención local; no 
         <translation>Seleccione un anuncio para ver el ID completo del operador y la clave del servicio.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>La comisión anunciada será el máximo que acepte para ese pool. Los cambios de minería se aplicarán al volver a iniciarla. Tras reiniciar Dinero, ambas torres seleccionadas recibirán las condiciones de los intercambios y las transacciones prefirmadas. Mantenga las torres actuales hasta que terminen los intercambios activos.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>La comisión anunciada será el máximo que acepte para ese pool. Los cambios de minería se aplicarán al volver a iniciarla. Tras reiniciar Dinero, las torres seleccionadas recibirán las condiciones de los intercambios y las transacciones prefirmadas. Mantenga las torres actuales hasta que terminen los intercambios activos.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Actualizar</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>Usar N5 y DineroTX</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -8220,10 +8216,6 @@ Continúe solo tras comprobar su resultado. Esto libera la retención local; no 
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   caduca a las %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   esperando un anuncio firmado</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

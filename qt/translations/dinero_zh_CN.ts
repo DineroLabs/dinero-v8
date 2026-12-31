@@ -8175,16 +8175,12 @@ Only continue after checking its outcome. This clears the local hold; it does no
         <translation>选择一条公告，查看完整的运营方 ID 和服务密钥。</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>公告中的费率将成为您为该矿池接受的最高费率。挖矿设置的更改在下次启动挖矿时生效。重启 Dinero 后，两座选中的瞭望塔都会收到兑换条款和预签名交易。请等到正在进行的兑换全部完成后再更换瞭望塔。</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>公告中的费率将成为您为该矿池接受的最高费率。挖矿设置的更改在下次启动挖矿时生效。重启 Dinero 后，选中的瞭望塔会收到兑换条款和预签名交易。请等到正在进行的兑换全部完成后再更换瞭望塔。</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>刷新</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>使用 N5 和 DineroTX</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -8213,10 +8209,6 @@ Only continue after checking its outcome. This clears the local hold; it does no
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   到期时间 %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   正在等待签名公告</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

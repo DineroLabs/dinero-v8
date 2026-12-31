@@ -869,16 +869,12 @@
         <translation>آپریٹر کی مکمل شناخت اور سروس کی کلید دیکھنے کے لیے ایک اعلان منتخب کریں۔</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>درج فیس اس پول کے لیے آپ کی زیادہ سے زیادہ قابل قبول فیس ہوگی۔ اگلی بار مائننگ شروع کرنے پر تبدیلیاں لاگو ہوں گی۔ Dinero دوبارہ شروع کرنے کے بعد دونوں منتخب ٹاورز کو تبادلے کی شرائط اور پہلے سے دستخط شدہ لین دین ملیں گے۔ جاری تبادلے مکمل ہونے تک موجودہ ٹاورز برقرار رکھیں۔</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>درج فیس اس پول کے لیے آپ کی زیادہ سے زیادہ قابل قبول فیس ہوگی۔ اگلی بار مائننگ شروع کرنے پر تبدیلیاں لاگو ہوں گی۔ Dinero دوبارہ شروع کرنے کے بعد منتخب ٹاورز کو تبادلے کی شرائط اور پہلے سے دستخط شدہ لین دین ملیں گے۔ جاری تبادلے مکمل ہونے تک موجودہ ٹاورز برقرار رکھیں۔</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>تازہ کریں</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>N5 اور DineroTX استعمال کریں</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -907,10 +903,6 @@
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   میعاد ختم ہونے کا وقت %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   دستخط شدہ اعلان کا انتظار ہے</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

@@ -869,16 +869,12 @@
         <translation>Pilih penyenaraian untuk melihat ID penuh pengendali dan kunci perkhidmatan.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>Fi yang disenaraikan menjadi had maksimum anda untuk kolam itu. Perubahan berkuat kuasa apabila perlombongan dimulakan semula. Selepas Dinero dimulakan semula, kedua-dua menara terpilih menerima syarat pertukaran dan transaksi yang telah ditandatangani lebih awal. Kekalkan menara semasa sehingga pertukaran aktif selesai.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Fi yang disenaraikan menjadi had maksimum anda untuk kolam itu. Perubahan berkuat kuasa apabila perlombongan dimulakan semula. Selepas Dinero dimulakan semula, menara yang dipilih menerima syarat pertukaran dan transaksi yang telah ditandatangani lebih awal. Kekalkan menara semasa sehingga pertukaran aktif selesai.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Muat semula</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>Gunakan N5 dan DineroTX</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -907,10 +903,6 @@
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   tamat pada %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   menunggu penyenaraian bertandatangan</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

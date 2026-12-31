@@ -34,8 +34,8 @@ inline bool editServices(QWidget *parent, const QString &datadir) {
     box->addLayout(form);
     QSettings settings;
     const auto oldPools = settings.value(poolKey()).toString();
-    // A new wallet will offer the pair when swaps are enabled. Displaying
-    // those defaults or saving a pool here does not turn on swap delivery.
+    // A new wallet will offer DineroTX when swaps are enabled. Displaying
+    // that default or saving a pool here does not turn on swap delivery.
     const auto fallback = settings.value(SwapLaunchPolicy::enabledKey(), false).toBool()
                               ? QString() : SwapLaunchPolicy::defaultTowers();
     const auto oldTowers = settings.value(SwapLaunchPolicy::discoveredKey(), fallback).toString();
@@ -57,13 +57,12 @@ inline bool editServices(QWidget *parent, const QString &datadir) {
     auto *note = new QLabel(QObject::tr(
         "The listed pool fee becomes your maximum for that pool. Mining changes apply on the next "
         "start. "
-        "Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. "
+        "Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. "
         "Keep your current towers until active swaps finish."));
     note->setWordWrap(true);
     box->addWidget(note);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel);
     auto *refresh = buttons->addButton(QObject::tr("Refresh"), QDialogButtonBox::ActionRole);
-    auto *both = buttons->addButton(QObject::tr("Use N5 and DineroTX"), QDialogButtonBox::ActionRole);
     box->addWidget(buttons);
     auto preview = [&] {
         QStringList lines;
@@ -107,13 +106,11 @@ inline bool editServices(QWidget *parent, const QString &datadir) {
                     row.approval);
             }
             if (i >= 2) {
-                const auto defaults = SwapLaunchPolicy::defaultTowers().split(',');
-                for (int j = 0; j < defaults.size(); ++j) {
-                    const auto name = j == 0 ? QStringLiteral("N5") : QStringLiteral("DineroTX");
-                    const int index = choice->findData(defaults[j]);
-                    if (index >= 0) choice->setItemText(index, name + "   " + choice->itemText(index));
-                    else choice->addItem(QObject::tr("%1   waiting for a signed listing").arg(name), defaults[j]);
-                }
+                const auto tower = SwapLaunchPolicy::defaultTowers();
+                const auto name = QStringLiteral("DineroTX");
+                const int index = choice->findData(tower);
+                if (index >= 0) choice->setItemText(index, name + "   " + choice->itemText(index));
+                else choice->addItem(name, tower);
             }
             if (!prior.isEmpty()) {
                 if (choice->findData(prior) < 0)
@@ -128,11 +125,6 @@ inline bool editServices(QWidget *parent, const QString &datadir) {
     for (auto *choice : options)
         QObject::connect(choice, &QComboBox::currentIndexChanged, &dialog, preview);
     QObject::connect(refresh, &QPushButton::clicked, &dialog, reload);
-    QObject::connect(both, &QPushButton::clicked, &dialog, [&] {
-        const auto pair = SwapLaunchPolicy::defaultTowers().split(',');
-        for (int i = 0; i < 2; ++i)
-            options[i + 2]->setCurrentIndex(options[i + 2]->findData(pair[i]));
-    });
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, [&] {
         QStringList selected;

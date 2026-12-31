@@ -869,16 +869,12 @@
         <translation>Vælg et opslag for at se operatørens fulde id og tjenestens nøgle.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>Det oplyste gebyr bliver din øvre grænse for puljen. Ændringerne gælder næste gang, du starter mining. Når Dinero genstartes, modtager begge valgte vagttårne byttevilkårene og de forhåndsunderskrevne transaktioner. Behold dine nuværende vagttårne, indtil de igangværende byttehandler er afsluttet.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Det oplyste gebyr bliver din øvre grænse for puljen. Ændringerne gælder næste gang, du starter mining. Når Dinero genstartes, modtager de valgte vagttårne byttevilkårene og de forhåndsunderskrevne transaktioner. Behold dine nuværende vagttårne, indtil de igangværende byttehandler er afsluttet.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Opdater</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>Brug N5 og DineroTX</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -907,10 +903,6 @@
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   udløber %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   venter på et signeret opslag</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

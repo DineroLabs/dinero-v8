@@ -869,16 +869,12 @@
         <translation>掲載情報を選ぶと、運営者 ID の全文とサービスキーが表示されます。</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>掲載された手数料が、そのプールで許容する上限になります。マイニング設定の変更は次回のマイニング開始時に適用されます。Dinero を再起動すると、選択した両方のタワーにスワップ条件と署名済みのトランザクションが送られます。進行中のスワップが完了するまで現在のタワーを変更しないでください。</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>掲載された手数料が、そのプールで許容する上限になります。マイニング設定の変更は次回のマイニング開始時に適用されます。Dinero を再起動すると、選択したタワーにスワップ条件と署名済みのトランザクションが送られます。進行中のスワップが完了するまで現在のタワーを変更しないでください。</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>更新</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>N5 と DineroTX を使用</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -907,10 +903,6 @@
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   有効期限 %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   署名済みの掲載情報を待機中</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

@@ -221,12 +221,13 @@ private Q_SLOTS:
         QVERIFY(args.contains("--swap.btc_backend=light"));  // no Bitcoin Core to install
         QVERIFY(args.contains("--swap.mainnet_beta=1"));     // accepted in the switch's question
         const auto defaults = SwapLaunchPolicy::defaultTowers();
-        const auto pair = defaults.split(',');
-        QCOMPARE(pair.size(), 2);
-        QVERIFY(ServiceDiscoveryPolicy::independent(pair[0], pair[1], false));
+        QVERIFY(!defaults.contains(','));
+        QVERIFY(ServiceDiscoveryPolicy::valid(defaults, false));
+        QVERIFY(defaults.startsWith("706080cc098b9b657d33d29a1776bbae9f4480a6:"));
+        QVERIFY(!SwapLaunchPolicy::enableQuestion().contains("Either tower"));
         QVERIFY(args.contains("--swap.tower_url=p2p:" + defaults));
         QVERIFY(!args.join(" ").contains("https"));
-        QVERIFY(SwapLaunchPolicy::enableQuestion().contains("N5 and DineroTX"));
+        QVERIFY(SwapLaunchPolicy::enableQuestion().contains("the DineroTX watchtower"));
         QVERIFY(SwapLaunchPolicy::enableQuestion().contains("pre-signed"));
         // Only a previously enabled wallet with no saved P2P recipients keeps the legacy route.
         QVERIFY(SwapLaunchPolicy::daemonArgs(true, false, QString()).contains(
@@ -240,6 +241,7 @@ private Q_SLOTS:
         const QString a = QString(40, 'a') + ":" + QString(64, '1');
         const QString b = QString(40, 'b') + ":" + QString(64, '2');
         const auto both = a + "," + b;
+        QVERIFY(SwapLaunchPolicy::enableQuestion(both).contains("Either tower"));
         const auto args = SwapLaunchPolicy::daemonArgs(true, false, both);
         QVERIFY(args.contains("--swap.tower_url=p2p:" + both));
         QVERIFY(!args.join(" ").contains("https"));

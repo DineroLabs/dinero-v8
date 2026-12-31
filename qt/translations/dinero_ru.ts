@@ -8175,16 +8175,12 @@ Only continue after checking its outcome. This clears the local hold; it does no
         <translation>Выберите объявление, чтобы увидеть полный идентификатор оператора и ключ службы.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>Указанная комиссия станет верхним пределом для этого пула. Изменения вступят в силу при следующем запуске майнинга. После перезапуска Dinero обе выбранные башни получат условия обменов и заранее подписанные транзакции. Сохраните текущие башни до завершения активных обменов.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Указанная комиссия станет верхним пределом для этого пула. Изменения вступят в силу при следующем запуске майнинга. После перезапуска Dinero выбранные башни получат условия обменов и заранее подписанные транзакции. Сохраните текущие башни до завершения активных обменов.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Обновить</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>Использовать N5 и DineroTX</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -8213,10 +8209,6 @@ Only continue after checking its outcome. This clears the local hold; it does no
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   действует до %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   ожидание подписанного объявления</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

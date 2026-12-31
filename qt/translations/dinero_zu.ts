@@ -869,16 +869,12 @@
         <translation>Khetha isimemezelo ukuze ubone i-ID ephelele yomphathi nokhiye wesevisi.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>Imali eshiwo iba umkhawulo ozowamukela kulelo qoqo. Izinguquko zisebenza uma uphinda uqala ukumba. Lapho uqala kabusha i-Dinero, yomibili imibhoshongo ekhethiwe izothola imigomo yokushintshisana nemisebenzi esayinwe kusengaphambili. Gcina imibhoshongo yamanje kuze kuphele konke ukushintshisana okuqhubekayo.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Imali eshiwo iba umkhawulo ozowamukela kulelo qoqo. Izinguquko zisebenza uma uphinda uqala ukumba. Lapho uqala kabusha i-Dinero, imibhoshongo ekhethiwe izothola imigomo yokushintshisana nemisebenzi esayinwe kusengaphambili. Gcina imibhoshongo yamanje kuze kuphele konke ukushintshisana okuqhubekayo.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Vuselela</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>Sebenzisa i-N5 ne-DineroTX</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -907,10 +903,6 @@
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   kuphelelwa yisikhathi ngo-%4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   kulindwe isimemezelo esisayiniwe</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

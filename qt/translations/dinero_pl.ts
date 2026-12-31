@@ -8175,16 +8175,12 @@ Kontynuuj dopiero po sprawdzeniu jej wyniku. To zdejmuje lokalną blokadę; nicz
         <translation>Wybierz ogłoszenie, aby zobaczyć pełny identyfikator operatora i klucz usługi.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>Podana opłata staje się limitem dla tej puli. Zmiany zaczną obowiązywać przy kolejnym uruchomieniu wydobycia. Po ponownym uruchomieniu Dinero obie wybrane wieże otrzymają warunki wymian i wstępnie podpisane transakcje. Zachowaj obecne wieże do zakończenia trwających wymian.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Podana opłata staje się limitem dla tej puli. Zmiany zaczną obowiązywać przy kolejnym uruchomieniu wydobycia. Po ponownym uruchomieniu Dinero wybrane wieże otrzymają warunki wymian i wstępnie podpisane transakcje. Zachowaj obecne wieże do zakończenia trwających wymian.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Odśwież</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>Użyj N5 i DineroTX</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -8213,10 +8209,6 @@ Kontynuuj dopiero po sprawdzeniu jej wyniku. To zdejmuje lokalną blokadę; nicz
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   wygasa o %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   oczekiwanie na podpisane ogłoszenie</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

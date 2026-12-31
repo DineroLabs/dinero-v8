@@ -8175,16 +8175,12 @@ Nastavite tek nakon što provjerite njen ishod. Ovo uklanja lokalno zadržavanje
         <translation>Odaberite oglas da vidite puni ID operatera i ključ usluge.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>Objavljena naknada postaje najveća koju prihvatate za taj pool. Promjene se primjenjuju pri sljedećem pokretanju rudarenja. Nakon ponovnog pokretanja aplikacije Dinero obje odabrane kule primaju uslove razmjena i unaprijed potpisane transakcije. Zadržite trenutne kule dok se aktivne razmjene ne završe.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Objavljena naknada postaje najveća koju prihvatate za taj pool. Promjene se primjenjuju pri sljedećem pokretanju rudarenja. Nakon ponovnog pokretanja aplikacije Dinero odabrane kule primaju uslove razmjena i unaprijed potpisane transakcije. Zadržite trenutne kule dok se aktivne razmjene ne završe.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Osvježi</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>Koristi N5 i DineroTX</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -8213,10 +8209,6 @@ Nastavite tek nakon što provjerite njen ishod. Ovo uklanja lokalno zadržavanje
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   ističe u %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   čeka se potpisan oglas</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

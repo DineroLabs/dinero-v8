@@ -869,16 +869,12 @@
         <translation>Chagua tangazo ili uone kitambulisho kamili cha mwendeshaji na ufunguo wa huduma.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>Ada iliyotangazwa ndiyo kiwango cha juu utakachokubali kwa kikundi hicho. Mabadiliko yataanza kutumika utakapoanza uchimbaji tena. Baada ya kuanzisha Dinero upya, minara yote miwili iliyochaguliwa itapokea masharti ya ubadilishaji na miamala iliyotiwa sahihi mapema. Endelea kutumia minara yako ya sasa hadi ubadilishaji unaoendelea ukamilike.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Ada iliyotangazwa ndiyo kiwango cha juu utakachokubali kwa kikundi hicho. Mabadiliko yataanza kutumika utakapoanza uchimbaji tena. Baada ya kuanzisha Dinero upya, minara iliyochaguliwa itapokea masharti ya ubadilishaji na miamala iliyotiwa sahihi mapema. Endelea kutumia minara yako ya sasa hadi ubadilishaji unaoendelea ukamilike.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Onyesha upya</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>Tumia N5 na DineroTX</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -907,10 +903,6 @@
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   muda unaisha saa %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   inasubiri tangazo lililotiwa sahihi</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

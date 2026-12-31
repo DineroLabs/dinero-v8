@@ -869,16 +869,12 @@
         <translation>اختر إعلاناً للاطلاع على معرّف المشغّل بالكامل ومفتاح الخدمة.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>تصبح الرسوم المعلنة الحد الأقصى الذي تقبله لهذا المجمّع. تُطبّق التغييرات عند بدء التعدين في المرة التالية. بعد إعادة تشغيل Dinero، يتلقى البرجان المختاران شروط المبادلات والمعاملات الموقّعة مسبقاً. أبقِ على الأبراج الحالية حتى تكتمل المبادلات الجارية.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>تصبح الرسوم المعلنة الحد الأقصى الذي تقبله لهذا المجمّع. تُطبّق التغييرات عند بدء التعدين في المرة التالية. بعد إعادة تشغيل Dinero، تتلقى الأبراج المختارة شروط المبادلات والمعاملات الموقّعة مسبقاً. أبقِ على الأبراج الحالية حتى تكتمل المبادلات الجارية.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>تحديث</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>استخدام N5 وDineroTX</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -907,10 +903,6 @@
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   تنتهي الصلاحية في %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   بانتظار إعلان موقّع</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

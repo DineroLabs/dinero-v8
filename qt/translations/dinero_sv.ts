@@ -8175,16 +8175,12 @@ Fortsätt först när du kontrollerat resultatet. Detta släpper den lokala spä
         <translation>Välj en annons för att se operatörens fullständiga ID och tjänstenyckeln.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>Den angivna avgiften blir din övre gräns för poolen. Ändringarna gäller nästa gång du startar utvinningen. När Dinero startas om får båda valda vakttornen bytesvillkor och försignerade transaktioner. Behåll dina nuvarande vakttorn tills alla pågående byten är klara.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Den angivna avgiften blir din övre gräns för poolen. Ändringarna gäller nästa gång du startar utvinningen. När Dinero startas om får de valda vakttornen bytesvillkor och försignerade transaktioner. Behåll dina nuvarande vakttorn tills alla pågående byten är klara.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Uppdatera</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>Använd N5 och DineroTX</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -8213,10 +8209,6 @@ Fortsätt först när du kontrollerat resultatet. Detta släpper den lokala spä
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   gäller till %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   väntar på en signerad annons</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

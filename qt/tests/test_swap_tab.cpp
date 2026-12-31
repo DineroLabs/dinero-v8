@@ -300,7 +300,7 @@ private Q_SLOTS:
     }
 
     // --- The "Enable swaps" switch ---
-    void dualTowersAreSavedOnlyOnConsentAndRespectManualApprovals() {
+    void towerSelectionRequiresConsentAndRespectsManualApprovals() {
         auto* button = Find<QPushButton>(tab_, "swapSwitchButton");
         QSettings settings;
         const auto key = SwapLaunchPolicy::discoveredKey();
@@ -314,40 +314,13 @@ private Q_SLOTS:
                                              settings.value(key).toString())
                     .contains("--swap.tower_url=p2p:" + SwapLaunchPolicy::defaultTowers()));
         button->click();
-        const QString custom = QString(40, 'd') + ":" + QString(64, '3');
+        const QString custom = QString(40, 'd') + ":" + QString(64, '3') + "," +
+                               QString(40, 'a') + ":" + QString(64, '4');
         settings.setValue(key, custom);
         button->click();
         QCOMPARE(settings.value(key).toString(), custom);
         Q_EMIT rpc_->rpcResult("swaptab.list", QJsonArray{});
-        QVERIFY(!Find<QPushButton>(tab_, "swapDualTowers")->isVisible());
-    }
-    void previousSingleTowerUsersCanUpgradeBetweenSwaps() {
-        auto* upgrade = Find<QPushButton>(tab_, "swapDualTowers");
-        QSettings settings;
-        settings.setValue(SwapLaunchPolicy::enabledKey(), true);
-        QVERIFY(!upgrade->isVisible());
-        Q_EMIT rpc_->rpcResult("swaptab.list", QJsonArray{QJsonObject{{"state","btc-locked"}}});
-        QVERIFY(!upgrade->isVisible());
-        Q_EMIT rpc_->rpcResult("swaptab.list", QJsonArray{});
-        QVERIFY(upgrade->isVisible());
-        Q_EMIT rpc_->rpcError("swaptab.list", -1, "Connection refused");
-        QVERIFY(!upgrade->isVisible());
-        Q_EMIT rpc_->rpcResult("swaptab.list", QJsonArray{});
-        QVERIFY(upgrade->isVisible());
-        const QString dir = qEnvironmentVariable("SWAP_TAB_SHOTS");
-        if (!dir.isEmpty()) {
-            tab_->setStyleSheet(appPageStyle());
-            tab_->resize(1440, 900);
-            QVERIFY(tab_->grab().save(dir + "/swap-use-both.png"));
-        }
-        tab_->setEnableConfirmer([] { return false; });
-        upgrade->click();
-        QVERIFY(!settings.contains(SwapLaunchPolicy::discoveredKey()));
-        tab_->setEnableConfirmer([] { return true; });
-        upgrade->click();
-        QCOMPARE(settings.value(SwapLaunchPolicy::discoveredKey()).toString(), SwapLaunchPolicy::defaultTowers());
-        QVERIFY(!upgrade->isVisible());
-        QVERIFY(Find<QLabel>(tab_, "swapSwitchText")->text().contains("Restart Dinero"));
+        QVERIFY(!Find<QLabel>(tab_, "swapSwitchText")->text().contains("DineroTX is selected"));
     }
 
     void choosingLegacyHttpsPersistsAcrossDisablingAndEnabling() {
@@ -358,7 +331,7 @@ private Q_SLOTS:
         button->click();
         QVERIFY(settings.value(SwapLaunchPolicy::enabledKey()).toBool());
         QVERIFY(settings.value(SwapLaunchPolicy::discoveredKey()).toString().isEmpty());
-        QVERIFY(!SwapLaunchPolicy::enableQuestion(QString()).contains("N5"));
+        QVERIFY(SwapLaunchPolicy::enableQuestion(QString()).contains("the DineroTX watchtower"));
     }
 
     void partialDeliveryIsVisibleUntilTheSecondTowerReceivesItsCopy() {
@@ -412,14 +385,14 @@ private Q_SLOTS:
         QVERIFY2(text->text().contains("still open"), qPrintable(text->text()));
         QVERIFY(!button->isEnabled());
         Q_EMIT rpc_->rpcResult("swaptab.list", QJsonArray{QJsonObject{{"id", "aa"}, {"state", "done"}}});
-        QVERIFY(text->text().contains("N5 and DineroTX are selected"));
+        QVERIFY(text->text().contains("DineroTX is selected"));
         QVERIFY(button->isEnabled());
 
         // The same refusal arriving inside a result is read the same way.
         Q_EMIT rpc_->rpcResult("swaptab.list", QJsonObject{{"error", "swaps are disabled: swap.btc_backend must be core or light"}});
         QVERIFY2(text->text().contains("cannot start here: swap.btc_backend must be core or light"), qPrintable(text->text()));
         Q_EMIT rpc_->rpcResult("swaptab.list", QJsonArray{});
-        QVERIFY(text->text().contains("N5 and DineroTX are selected"));
+        QVERIFY(text->text().contains("DineroTX is selected"));
 
         button->click();  // turning off needs no question
         QCOMPARE(asked, 2);

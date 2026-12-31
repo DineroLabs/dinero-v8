@@ -869,16 +869,12 @@
         <translation>Válasszon egy hirdetményt a teljes üzemeltetői azonosító és a szolgáltatáskulcs megtekintéséhez.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>A feltüntetett díj lesz a társulásnál elfogadott felső határ. A módosítások a bányászat következő indításakor lépnek érvénybe. A Dinero újraindítása után mindkét kijelölt őrtorony megkapja a cserefeltételeket és az előre aláírt tranzakciókat. A folyamatban lévő cserék lezárásáig tartsa meg a jelenlegi őrtornyokat.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>A feltüntetett díj lesz a társulásnál elfogadott felső határ. A módosítások a bányászat következő indításakor lépnek érvénybe. A Dinero újraindítása után a kijelölt őrtornyok megkapják a cserefeltételeket és az előre aláírt tranzakciókat. A folyamatban lévő cserék lezárásáig tartsa meg a jelenlegi őrtornyokat.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Frissítés</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>Az N5 és a DineroTX használata</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -907,10 +903,6 @@
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   lejárati idő %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   várakozás aláírt hirdetményre</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

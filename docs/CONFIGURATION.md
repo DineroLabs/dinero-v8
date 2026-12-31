@@ -931,7 +931,7 @@ unlocked to start a swap. While it is locked, swaps are paused and
 `swap.status` says so. Bob should run a watchtower if his wallet may be locked
 or offline near a deadline.
 
-The desktop wallet offers [N5 and DineroTX together](P2P_SERVICE_DISCOVERY.md#automatic-protection-for-dinbtc-swaps)
+The desktop wallet offers [DineroTX as the default watchtower](P2P_SERVICE_DISCOVERY.md#automatic-protection-for-dinbtc-swaps)
 when enabling DIN/BTC swaps. In `swap.list` and `swap.status`, `tower_delivery_pending`
 indicates that one approved tower still needs a copy. The existing `tower_armed`
 field records receipt of the package. Funding separately requires a fresh

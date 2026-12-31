@@ -869,16 +869,12 @@
         <translation>Selecione um anúncio para consultar o ID completo do operador e a chave do serviço.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>A comissão anunciada passa a ser o seu limite para esse pool. As alterações aplicam-se da próxima vez que iniciar a mineração. Depois de reiniciar o Dinero, ambas as torres selecionadas receberão as condições das trocas e as transações pré-assinadas. Mantenha as torres atuais até terminarem as trocas em curso.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>A comissão anunciada passa a ser o seu limite para esse pool. As alterações aplicam-se da próxima vez que iniciar a mineração. Depois de reiniciar o Dinero, as torres selecionadas receberão as condições das trocas e as transações pré-assinadas. Mantenha as torres atuais até terminarem as trocas em curso.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Atualizar</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>Utilizar N5 e DineroTX</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -907,10 +903,6 @@
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   expira às %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   a aguardar um anúncio assinado</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

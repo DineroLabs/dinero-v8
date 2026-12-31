@@ -8175,16 +8175,12 @@ Yalnızca sonucunu denetledikten sonra devam edin. Bu, yerel beklemeyi kaldırı
         <translation>İşletmeci kimliğinin tamamını ve hizmet anahtarını görmek için bir ilan seçin.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>İlanda belirtilen ücret, bu havuz için kabul edeceğiniz üst sınır olur. Değişiklikler madenciliği bir sonraki başlatışınızda uygulanır. Dinero yeniden başlatıldığında seçilen iki kule de takas koşullarını ve önceden imzalanmış işlemleri alır. Devam eden takaslar bitene kadar mevcut kulelerinizi koruyun.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>İlanda belirtilen ücret, bu havuz için kabul edeceğiniz üst sınır olur. Değişiklikler madenciliği bir sonraki başlatışınızda uygulanır. Dinero yeniden başlatıldığında seçilen kuleler takas koşullarını ve önceden imzalanmış işlemleri alır. Devam eden takaslar bitene kadar mevcut kulelerinizi koruyun.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Yenile</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>N5 ve DineroTX kullan</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -8213,10 +8209,6 @@ Yalnızca sonucunu denetledikten sonra devam edin. Bu, yerel beklemeyi kaldırı
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   son geçerlilik saati %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   imzalı ilan bekleniyor</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

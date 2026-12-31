@@ -204,27 +204,7 @@ void SwapWidget::setupUi() {
                                                   "effect the next time Dinero starts.",
                                  "swapSwitchButton", this);
     connect(switchButton_, &QPushButton::clicked, this, &SwapWidget::onSwitchClicked);
-    dualTowers_ = ChromeButton("Use both watchtowers", "Use N5 and DineroTX after restarting Dinero.",
-                               "swapDualTowers", this);
-    connect(dualTowers_, &QPushButton::clicked, this, [this] {
-        if (!dualTowers_->isVisible() || unfinishedSwaps_ ||
-            nodeSwaps_ != static_cast<int>(SwapLaunchPolicy::Node::On)) return;
-        const auto pair = SwapLaunchPolicy::defaultTowers();
-        const bool accepted = confirmEnable_ ? confirmEnable_() :
-            QMessageBox::question(this, "Use both watchtowers?",
-                SwapLaunchPolicy::towerNotice(pair) + "\n\nUse both after restarting Dinero?",
-                QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) == QMessageBox::Yes;
-        QSettings settings;
-        if (!accepted || !dualTowers_->isVisible() || unfinishedSwaps_ ||
-            nodeSwaps_ != static_cast<int>(SwapLaunchPolicy::Node::On) ||
-            !settings.value(SwapLaunchPolicy::enabledKey()).toBool() ||
-            !settings.value(SwapLaunchPolicy::discoveredKey()).toString().isEmpty()) return;
-        settings.setValue(SwapLaunchPolicy::discoveredKey(), pair);
-        towerRestartPending_ = true;
-        updateSwitch();
-    });
     switchRow->addWidget(switchText_, 1);
-    switchRow->addWidget(dualTowers_);
     switchRow->addWidget(switchButton_);
     root->addLayout(switchRow);
     updateSwitch();
@@ -665,11 +645,9 @@ void SwapWidget::updateSwitch() {
     const bool running = nodeSwaps_ == static_cast<int>(SwapLaunchPolicy::Node::On);
     const auto v = SwapLaunchPolicy::switchView(wanted, static_cast<SwapLaunchPolicy::Node>(nodeSwaps_), offReason_,
                                                 unfinishedSwaps_);
-    dualTowers_->setVisible(wanted && running && !unfinishedSwaps_ && towers.isEmpty());
     QString text = v.text;
     if (wanted && running && towers == SwapLaunchPolicy::defaultTowers())
-        text += towerRestartPending_ ? " Restart Dinero after open swaps finish to use N5 and DineroTX."
-                                     : " N5 and DineroTX are selected for BTC swaps.";
+        text += " DineroTX is selected for BTC swaps.";
     switchText_->setText(text);
     switchButton_->setText(v.button);
     switchButton_->setEnabled(v.buttonEnabled);
@@ -717,7 +695,6 @@ void SwapWidget::showStatus(const QString& text, bool error) {
 // shown, and taken down again by the next refresh that works. An answer to
 // something the user did stays until they do something else.
 void SwapWidget::showRefreshError(const QString& text) {
-    dualTowers_->hide();  // wait for a current list of open swaps
     showStatus(text, true);
     refreshErrorShown_ = true;
 }

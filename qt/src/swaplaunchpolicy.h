@@ -14,16 +14,14 @@ inline QString enabledKey() { return QStringLiteral("swap/enabled_v1"); }
 // node still starts. Bitcoin is reached without Bitcoin Core; on mainnet swaps
 // are a beta with small caps, which the user accepts when turning the switch on.
 // Preserve the previous recipient for wallets already enabled without
-// discovery consent. New approvals save the exact two identities below.
+// discovery consent. New approvals save the exact identity below.
 inline QString publicTowerUrl() { return QStringLiteral("https://swaptower.dinerolabs.org"); }
 
-// Verified against each operator's node identity and IP certificate, 2026-12-31.
-// These are public identities, never locations. Do not follow key changes
+// Verified against DineroTX's node identity and IP certificate, 2026-12-31.
+// Store the operator identity and key. Do not follow key changes
 // automatically: persist this value, not a flag that tracks future defaults.
 inline QString defaultTowers() {
-    return QStringLiteral("b9dbcabe905497dfdbb29c66dd89f02bb43c96d1:"
-                          "e47c06e07d1f36dddd45a8621514ab127466488d58b94792c9dd716c9e156d4f,"
-                          "706080cc098b9b657d33d29a1776bbae9f4480a6:"
+    return QStringLiteral("706080cc098b9b657d33d29a1776bbae9f4480a6:"
                           "2496a5f4dd90e883d1c6f4cb731d2a83cf48cd5469818f322a64a441bdebd976");
 }
 
@@ -97,8 +95,8 @@ inline SwitchView switchView(bool wanted, Node node, const QString& reason, bool
 
 // What the user agrees to when turning the switch on.
 inline QString towerNotice(const QString& towers) {
-    const auto who = towers.isEmpty() ? QStringLiteral("the DineroTX watchtower")
-                     : towers == defaultTowers() ? QStringLiteral("the N5 and DineroTX watchtowers")
+    const auto who = (towers.isEmpty() || towers == defaultTowers())
+                     ? QStringLiteral("the DineroTX watchtower")
                      : towers.contains(',') ? QStringLiteral("both of your approved P2P watchtowers")
                                             : QStringLiteral("your approved P2P watchtower");
     return QStringLiteral("When you buy DIN with BTC, your wallet sends swap terms, addresses and pre-signed "

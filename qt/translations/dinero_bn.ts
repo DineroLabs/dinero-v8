@@ -869,16 +869,12 @@
         <translation>অপারেটরের পুরো আইডি ও পরিষেবার কী দেখতে একটি বিজ্ঞপ্তি বেছে নিন।</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>ঘোষিত ফি ওই পুলের জন্য আপনার সর্বোচ্চ সীমা হবে। পরের বার মাইনিং শুরু করলে পরিবর্তন কার্যকর হবে। Dinero আবার চালু করলে নির্বাচিত দুটি টাওয়ারই বিনিময়ের শর্ত ও আগে থেকে স্বাক্ষরিত লেনদেন পাবে। চলমান বিনিময় শেষ না হওয়া পর্যন্ত বর্তমান টাওয়ারগুলো রাখুন।</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>ঘোষিত ফি ওই পুলের জন্য আপনার সর্বোচ্চ সীমা হবে। পরের বার মাইনিং শুরু করলে পরিবর্তন কার্যকর হবে। Dinero আবার চালু করলে নির্বাচিত টাওয়ারগুলো বিনিময়ের শর্ত ও আগে থেকে স্বাক্ষরিত লেনদেন পাবে। চলমান বিনিময় শেষ না হওয়া পর্যন্ত বর্তমান টাওয়ারগুলো রাখুন।</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>হালনাগাদ করুন</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>N5 ও DineroTX ব্যবহার করুন</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -907,10 +903,6 @@
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   মেয়াদ শেষ %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   স্বাক্ষরিত বিজ্ঞপ্তির অপেক্ষায়</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

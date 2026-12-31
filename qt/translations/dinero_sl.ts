@@ -1375,16 +1375,12 @@ Po vnosu veljavnega deskriptorja kliknite »Uvozi ključ Taproot«.</translation
         <translation>Izberite objavo, da si ogledate celoten ID upravljavca in ključ storitve.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>Objavljena provizija je najvišja, ki jo sprejmete za ta pool. Spremembe se uveljavijo ob naslednjem zagonu rudarjenja. Po ponovnem zagonu aplikacije Dinero bosta oba izbrana stolpa prejela pogoje menjav in vnaprej podpisane transakcije. Trenutna stolpa obdržite do konca aktivnih menjav.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Objavljena provizija je najvišja, ki jo sprejmete za ta pool. Spremembe se uveljavijo ob naslednjem zagonu rudarjenja. Po ponovnem zagonu aplikacije Dinero bodo izbrani stolpi prejeli pogoje menjav in vnaprej podpisane transakcije. Trenutna stolpa obdržite do konca aktivnih menjav.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Osveži</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>Uporabi N5 in DineroTX</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -1413,10 +1409,6 @@ Po vnosu veljavnega deskriptorja kliknite »Uvozi ključ Taproot«.</translation
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   poteče ob %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   čakanje na podpisano objavo</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>

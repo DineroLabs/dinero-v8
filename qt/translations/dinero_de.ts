@@ -8175,16 +8175,12 @@ Fahren Sie erst fort, nachdem Sie ihr Ergebnis geprüft haben. Dies hebt nur die
         <translation>Wählen Sie einen Eintrag aus, um die vollständige Betreiber-ID und den Dienstschlüssel zu sehen.</translation>
     </message>
     <message>
-        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
-        <translation>Die angegebene Gebühr wird zu Ihrer Obergrenze für diesen Pool. Änderungen am Mining gelten ab dem nächsten Mining-Start. Nach dem Neustart von Dinero erhalten beide ausgewählten Watchtower die Tauschbedingungen und die vorab signierten Transaktionen. Behalten Sie Ihre bisherigen Watchtower bei, bis alle laufenden Tauschgeschäfte abgeschlossen sind.</translation>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Die angegebene Gebühr wird zu Ihrer Obergrenze für diesen Pool. Änderungen am Mining gelten ab dem nächsten Mining-Start. Nach dem Neustart von Dinero erhalten die ausgewählten Watchtower die Tauschbedingungen und die vorab signierten Transaktionen. Behalten Sie Ihre bisherigen Watchtower bei, bis alle laufenden Tauschgeschäfte abgeschlossen sind.</translation>
     </message>
     <message>
         <source>Refresh</source>
         <translation>Aktualisieren</translation>
-    </message>
-    <message>
-        <source>Use N5 and DineroTX</source>
-        <translation>N5 und DineroTX verwenden</translation>
     </message>
     <message>
         <source>Noise public key</source>
@@ -8213,10 +8209,6 @@ Fahren Sie erst fort, nachdem Sie ihr Ergebnis geprüft haben. Dies hebt nur die
     <message>
         <source>%1   %2%3   expires %4</source>
         <translation>%1   %2%3   gültig bis %4</translation>
-    </message>
-    <message>
-        <source>%1   waiting for a signed listing</source>
-        <translation>%1   warte auf signierten Eintrag</translation>
     </message>
     <message>
         <source>%1   saved approval, no exact listing</source>
