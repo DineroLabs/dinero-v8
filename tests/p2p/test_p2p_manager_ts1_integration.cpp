@@ -27,6 +27,7 @@
 #include <chrono>
 #include <atomic>
 #include <condition_variable>
+#include <csignal>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
@@ -901,6 +902,274 @@ TEST(P2PManager_TS1_Integration, NetworkDisableRefusesPeerThatIsStillHandshaking
     manager.stop();
 }
 
+// A node on this computer that the manager dials. It answers the handshake
+// and then only what a test tells it to.
+class RemoteNode {
+public:
+    RemoteNode() : listener_(socket(AF_INET, SOCK_STREAM, 0)) {
+        sockaddr_in address{};
+        address.sin_family = AF_INET;
+        address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        socklen_t length = sizeof(address);
+        EXPECT_EQ(bind(listener_, reinterpret_cast<sockaddr*>(&address), length), 0);
+        EXPECT_EQ(listen(listener_, 8), 0);
+        EXPECT_EQ(getsockname(listener_, reinterpret_cast<sockaddr*>(&address), &length), 0);
+        port = ntohs(address.sin_port);
+    }
+    ~RemoteNode() { close(listener_); }
+
+    // Takes the next connection and answers its handshake.
+    int greet(uint64_t nonce) const {
+        const int fd = AcceptWithin(listener_, std::chrono::seconds(5));
+        if (fd < 0) return -1;
+        send_all(fd, P2PMessage::create_version(
+            70016, 1, dinero::ServiceFlags::NODE_NETWORK, "/test/", nonce));
+        send_all(fd, P2PMessage::create_verack());
+        return fd;
+    }
+
+    static bool send_all(int fd, const P2PMessage& message) {
+        const auto wire = message.serialize();
+        return send(fd, wire.data(), wire.size(), 0) == static_cast<ssize_t>(wire.size());
+    }
+
+    // Reads whole messages until one with this command arrives.
+    static bool receives(int fd, const std::string& command, std::chrono::seconds within) {
+        const auto deadline = std::chrono::steady_clock::now() + within;
+        std::vector<uint8_t> wire;
+        while (std::chrono::steady_clock::now() < deadline) {
+            while (wire.size() >= 24) {
+                size_t size = 24;
+                for (int i = 0; i < 4; ++i) size += static_cast<size_t>(wire[16 + i]) << (8 * i);
+                if (wire.size() < size) break;
+                const auto message = P2PMessage::deserialize({wire.begin(), wire.begin() + size});
+                if (!message) return false;
+                if (message->command == command) return true;
+                wire.erase(wire.begin(), wire.begin() + size);
+            }
+            fd_set readable;
+            FD_ZERO(&readable);
+            FD_SET(fd, &readable);
+            timeval wait{0, 100000};
+            if (select(fd + 1, &readable, nullptr, nullptr, &wait) != 1) continue;
+            uint8_t part[4096];
+            const auto got = recv(fd, part, sizeof(part), 0);
+            if (got <= 0) return false;
+            wire.insert(wire.end(), part, part + got);
+        }
+        return false;
+    }
+
+    // The manager answers a ping, now and after everything has settled.
+    static bool alive(int fd) {
+        if (!send_all(fd, P2PMessage::create_ping(1)) || !receives(fd, "pong", std::chrono::seconds(3)))
+            return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1200));
+        return send_all(fd, P2PMessage::create_ping(2)) && receives(fd, "pong", std::chrono::seconds(3));
+    }
+
+    uint16_t port{0};
+
+private:
+    int listener_;
+};
+
+// Two threads end a connection: its own and the one that disconnects it. Both
+// report it by address at the end. This holds one of them at that step.
+class HeldEnd {
+public:
+    HeldEnd(P2PManager& manager, bool own_thread) {
+        manager.set_peer_disconnected_handler([this, own_thread](const std::string&) {
+            if ((std::this_thread::get_id() != disconnecting) != own_thread) return;
+            std::unique_lock<std::mutex> lock(mutex_);
+            held_ = true;
+            changed_.notify_all();
+            changed_.wait_for(lock, std::chrono::seconds(10), [&] { return released_; });
+        });
+    }
+    bool held() {
+        std::unique_lock<std::mutex> lock(mutex_);
+        return changed_.wait_for(lock, std::chrono::seconds(5), [&] { return held_; });
+    }
+    void release() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        released_ = true;
+        changed_.notify_all();
+    }
+
+    std::atomic<std::thread::id> disconnecting{};
+
+private:
+    std::mutex mutex_;
+    std::condition_variable changed_;
+    bool held_{false};
+    bool released_{false};
+};
+
+bool WaitForPeers(P2PManager& manager, size_t count) {
+    for (int i = 0; i < 100 && manager.get_peer_count() != count; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    return manager.get_peer_count() == count;
+}
+
+TEST(P2PManager_TS1_Integration, PeerCanBeConnectedAgainRightAfterItWasDisconnected) {
+    P2PManager manager(0);
+    manager.set_listen_enabled(false);
+    ASSERT_TRUE(manager.start());
+    RemoteNode remote;
+    const std::string key = "127.0.0.1:" + std::to_string(remote.port);
+
+    ASSERT_TRUE(manager.connect_to_peer("127.0.0.1", remote.port));
+    int link = remote.greet(1);
+    ASSERT_GE(link, 0);
+    ASSERT_TRUE(WaitForPeers(manager, 1));
+
+    for (const bool ban : {false, true}) {
+        SCOPED_TRACE(ban ? "banned and unbanned" : "disconnected");
+        const int before = link;
+        if (ban) {
+            ASSERT_TRUE(manager.ban_peer("127.0.0.1", std::chrono::seconds(60)));
+            ASSERT_TRUE(manager.unban_peer("127.0.0.1"));
+        } else {
+            manager.disconnect_peer(key);
+        }
+        ASSERT_TRUE(manager.connect_to_peer("127.0.0.1", remote.port));
+        link = remote.greet(2);
+        ASSERT_GE(link, 0);
+        EXPECT_TRUE(RemoteNode::alive(link)) << "the end of the old connection took the new one down";
+        EXPECT_EQ(manager.get_peer_count(), 1u);
+        close(before);
+    }
+    close(link);
+    manager.stop();
+}
+
+// The same on every system: the end of the old connection is held up.
+TEST(P2PManager_TS1_Integration, NewConnectionWaitsForTheEndOfThePreviousOne) {
+    for (const bool own_thread : {true, false}) {
+        SCOPED_TRACE(own_thread ? "its own thread is held" : "the disconnecting thread is held");
+        P2PManager manager(0);
+        manager.set_listen_enabled(false);
+        HeldEnd end(manager, own_thread);
+        ASSERT_TRUE(manager.start());
+        RemoteNode remote;
+        const std::string key = "127.0.0.1:" + std::to_string(remote.port);
+        ASSERT_TRUE(manager.connect_to_peer("127.0.0.1", remote.port));
+        const int first = remote.greet(1);
+        ASSERT_GE(first, 0);
+        ASSERT_TRUE(WaitForPeers(manager, 1));
+        const int number = manager.test_peer_socket_fd(key);
+        ASSERT_GE(number, 0);
+
+        std::thread disconnect([&] {
+            end.disconnecting = std::this_thread::get_id();
+            manager.disconnect_peer(key);
+        });
+        EXPECT_TRUE(end.held());
+        // Over for the peer at once. The number is not free for others while
+        // the connection's own thread may still use it.
+        EXPECT_FALSE(RemoteNode::receives(first, "nothing", std::chrono::seconds(3)));
+        if (own_thread) {
+            EXPECT_NE(fcntl(number, F_GETFD), -1)
+                << "the descriptor was given back while a thread was still using it";
+        }
+        EXPECT_FALSE(manager.connect_to_peer("127.0.0.1", remote.port))
+            << "a new connection was started before the old one was over";
+
+        std::thread later([&] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(300));
+            end.release();
+        });
+        const bool connected = manager.connect_to_peer("127.0.0.1", remote.port);
+        later.join();
+        disconnect.join();
+        EXPECT_TRUE(connected);
+        const int second = remote.greet(2);
+        EXPECT_GE(second, 0);
+        EXPECT_TRUE(RemoteNode::alive(second));
+        EXPECT_EQ(manager.get_peer_count(), 1u);
+
+        close(first);
+        close(second);
+        manager.stop();
+    }
+}
+
+TEST(P2PManager_TS1_Integration, InboundPeerMayReturnFromTheSamePort) {
+    constexpr uint16_t kListenPort = 30111;
+    P2PManager manager(kListenPort);
+    ASSERT_TRUE(manager.start());
+    ASSERT_TRUE(manager.WaitUntilListening(std::chrono::seconds(5)));
+
+    uint16_t own_port = 0;
+    const auto join = [&] {
+        const int fd = socket(AF_INET, SOCK_STREAM, 0);
+        const int on = 1;
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on));
+        // Closing resets the connection, so the port is free again at once.
+        const linger reset{1, 0};
+        setsockopt(fd, SOL_SOCKET, SO_LINGER, &reset, sizeof(reset));
+        sockaddr_in own{}, server{};
+        own.sin_family = server.sin_family = AF_INET;
+        own.sin_addr.s_addr = server.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        own.sin_port = htons(own_port);
+        server.sin_port = htons(kListenPort);
+        socklen_t length = sizeof(own);
+        EXPECT_EQ(bind(fd, reinterpret_cast<sockaddr*>(&own), length), 0);
+        EXPECT_EQ(getsockname(fd, reinterpret_cast<sockaddr*>(&own), &length), 0);
+        own_port = ntohs(own.sin_port);
+        EXPECT_EQ(connect(fd, reinterpret_cast<sockaddr*>(&server), sizeof(server)), 0);
+        RemoteNode::send_all(fd, P2PMessage::create_version(
+            70016, 1, dinero::ServiceFlags::NODE_NETWORK, "/test/", 1));
+        RemoteNode::send_all(fd, P2PMessage::create_verack());
+        return fd;
+    };
+
+    const int first = join();
+    ASSERT_TRUE(WaitForPeers(manager, 1));
+    close(first);
+    ASSERT_TRUE(WaitForPeers(manager, 0));
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+    const int second = join();
+    EXPECT_TRUE(WaitForPeers(manager, 1)) << "the address stayed taken after its connection ended";
+    EXPECT_TRUE(RemoteNode::alive(second));
+    close(second);
+    manager.stop();
+}
+
+// A message, or the rest of one, can still be waiting when its connection
+// ends. It must not be sent into a new connection to that peer.
+TEST(P2PManager_TS1_Integration, WaitingMessageIsNotSentToANewConnection) {
+    P2PManager manager(0);
+    manager.test_set_running(true);  // not start(): messages wait until the sender runs below
+    RemoteNode remote;
+    ASSERT_TRUE(manager.connect_to_peer("127.0.0.1", remote.port));
+    const int first = remote.greet(1);
+    ASSERT_GE(first, 0);
+    ASSERT_TRUE(WaitForPeers(manager, 1));
+    P2PMessage waiting;
+    waiting.command = "waiting";
+    manager.broadcast_message_async(waiting);
+
+    manager.disconnect_peer("127.0.0.1:" + std::to_string(remote.port));
+    ASSERT_TRUE(manager.connect_to_peer("127.0.0.1", remote.port));
+    const int second = remote.greet(2);
+    ASSERT_GE(second, 0);
+    ASSERT_TRUE(WaitForPeers(manager, 1));
+
+    std::thread sender([&] { manager.test_run_outbox(); });
+    EXPECT_FALSE(RemoteNode::receives(second, "waiting", std::chrono::seconds(1)));
+    manager.broadcast_message_async(P2PMessage::create_ping(3));
+    EXPECT_TRUE(RemoteNode::receives(second, "ping", std::chrono::seconds(3)));
+
+    manager.test_stop_outbox();
+    sender.join();
+    close(first);
+    close(second);
+    manager.stop();
+}
+
 TEST(P2PManager_TS1_Integration, OutboundDialPassRunsNormallyWithoutStop) {
     P2PManager manager(0);
     std::mutex gate_mutex;
@@ -1416,6 +1685,7 @@ TEST(P2PManager_TS1_Integration, InboundAcceptedSocketHasKeepaliveEnabled) {
 } // namespace dinero::p2p::integration::test
 
 int main(int argc, char** argv) {
+    std::signal(SIGPIPE, SIG_IGN);  // a lost connection is a failure to report
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
 }

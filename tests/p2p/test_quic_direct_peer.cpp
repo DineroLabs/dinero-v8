@@ -300,6 +300,53 @@ TEST(QuicPeer, PendingTcpAcceptBlocksDirectQuicInstall) {
 }
 #endif
 
+// A direct peer keeps its address when it comes back. Its earlier connection
+// ends with a clean-up by address, so that has to be over first.
+TEST(QuicPeer, AddressIsFreeOnlyWhenThePreviousConnectionIsOver) {
+    std::mutex mutex;
+    std::condition_variable changed;
+    bool held = false, released = false;
+    Node a("again-a"), b("again-b");
+    const auto ending = std::this_thread::get_id();
+    a.mgr->set_peer_disconnected_handler([&](const std::string&) {
+        if (std::this_thread::get_id() == ending) return;
+        std::unique_lock<std::mutex> lock(mutex);
+        held = true;
+        changed.notify_all();
+        changed.wait_for(lock, std::chrono::seconds(20), [&] { return released; });
+    });
+    ASSERT_TRUE(a.mgr->start_quic_endpoint(0));
+    ASSERT_TRUE(b.mgr->start_quic_endpoint(0));
+    const uint16_t ap = a.mgr->quic_endpoint()->Port(), bp = b.mgr->quic_endpoint()->Port();
+    ASSERT_TRUE(a.mgr->connect_to_peer_quic("127.0.0.1", bp));
+    ASSERT_TRUE(WaitConnected(*a.mgr, LoopKey(bp)));
+    ASSERT_TRUE(WaitConnected(*b.mgr, LoopKey(ap)));
+
+    a.mgr->disconnect_peer(LoopKey(bp));
+    {
+        std::unique_lock<std::mutex> lock(mutex);
+        ASSERT_TRUE(changed.wait_for(lock, std::chrono::seconds(12), [&] { return held; }));
+    }
+    EXPECT_FALSE(a.mgr->connect_to_peer_quic("127.0.0.1", bp))
+        << "a new connection was started before the old one was over";
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        released = true;
+        changed.notify_all();
+    }
+
+    bool again = false;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    while (!again && std::chrono::steady_clock::now() < deadline) {
+        a.mgr->connect_to_peer_quic("127.0.0.1", bp);
+        again = WaitConnected(*a.mgr, LoopKey(bp), 1);
+    }
+    ASSERT_TRUE(again) << "the peer could not be connected again";
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    EXPECT_TRUE(WaitConnected(*a.mgr, LoopKey(bp), 1));
+    EXPECT_TRUE(WaitConnected(*b.mgr, LoopKey(ap), 1));
+}
+
 TEST(QuicPeer, BannedIpCannotConnectOverQuic) {
     Node a("ban-a"), b("ban-b");
     ASSERT_TRUE(a.mgr->start_quic_endpoint(0));
