@@ -14986,8 +14986,8 @@ void MainWindow::startSv2Miner() {
           obj.value("block_target").toString());
       } else if (event == "pool_discovered") {
         appendSv2EventLine(txtMiningOutput_, "discovery",
-          tr("%1 pool %2, declared fee %3%")
-            .arg(obj.value("backup").toBool() ? tr("Backup") : tr("Primary"))
+          (obj.value("backup").toBool() ? tr("Backup pool %1, declared fee %2%")
+                                       : tr("Primary pool %1, declared fee %2%"))
             .arg(obj.value("pool").toString())
             .arg(obj.value("fee_bps").toInt() / 100.0, 0, 'f', 2),
           "#78d6c6", obj.value("pool").toString());

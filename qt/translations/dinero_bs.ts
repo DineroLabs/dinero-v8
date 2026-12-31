@@ -2395,6 +2395,34 @@ Kliknite „Uvezi Taproot ključ“ nakon unosa ispravnog descriptora.</translat
 <context>
     <name>MainWindow</name>
     <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>P2P poolovi i nadzorne kule…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Otkriveni · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Odobrite poolove u izborniku Mreža → P2P poolovi i nadzorne kule.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Odaberite pool</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Prvo odobrite pool u izborniku Mreža → P2P poolovi i nadzorne kule.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Primarni pool %1, prijavljena naknada %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Rezervni pool %1, prijavljena naknada %2%</translation>
+    </message>
+    <message>
         <source>Checking wallet history…</source>
         <translation>Provjera historije novčanika…</translation>
     </message>
@@ -8118,6 +8146,102 @@ Nastavite tek nakon što provjerite njen ishod. Ovo uklanja lokalno zadržavanje
 </context>
 <context>
     <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>P2P poolovi i nadzorne kule</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Provjerite svaki ID čvora i ključ usluge s operaterom putem pouzdanog kanala. Potpis oglasa potvrđuje ko ga je objavio. Naknade i dostupnost navodi operater.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>SV2 pool</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Rezervni pool</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Nadzorna kula za razmjene</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Druga kula</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Odaberite oglas da vidite puni ID operatera i ključ usluge.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Objavljena naknada postaje najveća koju prihvatate za taj pool. Promjene se primjenjuju pri sljedećem pokretanju rudarenja. Nakon ponovnog pokretanja aplikacije Dinero obje odabrane kule primaju uslove razmjena i unaprijed potpisane transakcije. Zadržite trenutne kule dok se aktivne razmjene ne završe.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Osvježi</translation>
+    </message>
+    <message>
+        <source>Use N5 and DineroTX</source>
+        <translation>Koristi N5 i DineroTX</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Javni ključ za Noise</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>Nema važećih oglasa na glavnoj mreži. Povežite se s čvorom koji podržava otkrivanje usluga i osvježite listu.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>Broj važećih oglasa je %1. Vrijeme je lokalno.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>Samo DineroTX (stari HTTPS)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Nema</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   ističe u %4</translation>
+    </message>
+    <message>
+        <source>%1   waiting for a signed listing</source>
+        <translation>%1   čeka se potpisan oglas</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   odobrenje je sačuvano, nema odgovarajućeg oglasa</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Provjeri usluge</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Prvo odaberite primarnu uslugu. Rezervne usluge moraju imati različite ID-ove operatera i ključeve.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Sačuvati odabrane usluge? Adrese se mogu promijeniti. Novi ključ zahtijeva vaše odobrenje.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Nakon ponovnog pokretanja za razmjene će se koristiti samo stara HTTPS adresa usluge DineroTX.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Potvrdite ID-ove operatera i ključeve</translation>
+    </message>
     <message>
         <location filename="../src/main.cpp" line="1120"/>
         <source>Running from Disk Image</source>

@@ -2395,6 +2395,34 @@ Klicka på knappen ”Importera Taproot-nyckel” när du har angett en giltig d
 <context>
     <name>MainWindow</name>
     <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>P2P-pooler och vakttorn…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Upptäckta · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Godkänn pooler under Nätverk → P2P-pooler och vakttorn.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Välj en pool</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Godkänn först en pool under Nätverk → P2P-pooler och vakttorn.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Primär pool %1, uppgiven avgift %2 %</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Reservpool %1, uppgiven avgift %2 %</translation>
+    </message>
+    <message>
         <source>Checking wallet history…</source>
         <translation>Kontrollerar plånbokens historik…</translation>
     </message>
@@ -8118,6 +8146,102 @@ Fortsätt först när du kontrollerat resultatet. Detta släpper den lokala spä
 </context>
 <context>
     <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>P2P-pooler och vakttorn</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Kontrollera varje nod-ID och tjänstenyckel med operatören via en betrodd kanal. Signaturen visar vem som publicerade annonsen. Avgifter och drifttid är operatörens egna uppgifter.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>SV2-pool</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Reservpool</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Vakttorn för byten</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Andra vakttornet</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Välj en annons för att se operatörens fullständiga ID och tjänstenyckeln.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Den angivna avgiften blir din övre gräns för poolen. Ändringarna gäller nästa gång du startar utvinningen. När Dinero startas om får båda valda vakttornen bytesvillkor och försignerade transaktioner. Behåll dina nuvarande vakttorn tills alla pågående byten är klara.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Uppdatera</translation>
+    </message>
+    <message>
+        <source>Use N5 and DineroTX</source>
+        <translation>Använd N5 och DineroTX</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Publik Noise-nyckel</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>Inga aktuella annonser på huvudnätet. Anslut till en nod med stöd för tjänsteupptäckt och uppdatera listan.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>%1 aktuella annonser. Lokal tid visas.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>Endast DineroTX (äldre HTTPS)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Ingen</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   gäller till %4</translation>
+    </message>
+    <message>
+        <source>%1   waiting for a signed listing</source>
+        <translation>%1   väntar på en signerad annons</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   godkännande sparat, ingen exakt träff</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Kontrollera tjänsterna</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Välj först en primär tjänst. Reservtjänster måste ha andra operatörs-ID:n och nycklar.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Spara de valda tjänsterna? Adresser kan ändras. En ny nyckel kräver ditt godkännande.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Efter omstart används bara den äldre HTTPS-adressen för DineroTX vid byten.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Bekräfta operatörernas ID:n och nycklar</translation>
+    </message>
     <message>
         <location filename="../src/main.cpp" line="1120"/>
         <source>Running from Disk Image</source>

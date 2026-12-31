@@ -839,7 +839,134 @@
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>P2P-bányásztársulások és őrtornyok</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Megbízható csatornán egyeztesse az üzemeltetővel az egyes csomópont-azonosítókat és szolgáltatáskulcsokat. Az aláírás igazolja, ki tette közzé a hirdetményt. A díjakat és a rendelkezésre állást az üzemeltető adja meg.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>SV2-bányásztársulás</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Tartalék társulás</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Cseréket figyelő őrtorony</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Második őrtorony</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Válasszon egy hirdetményt a teljes üzemeltetői azonosító és a szolgáltatáskulcs megtekintéséhez.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>A feltüntetett díj lesz a társulásnál elfogadott felső határ. A módosítások a bányászat következő indításakor lépnek érvénybe. A Dinero újraindítása után mindkét kijelölt őrtorony megkapja a cserefeltételeket és az előre aláírt tranzakciókat. A folyamatban lévő cserék lezárásáig tartsa meg a jelenlegi őrtornyokat.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Frissítés</translation>
+    </message>
+    <message>
+        <source>Use N5 and DineroTX</source>
+        <translation>Az N5 és a DineroTX használata</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Nyilvános Noise-kulcs</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>Nincs érvényes hirdetmény a főhálózaton. Csatlakozzon egy szolgáltatásfelderítést támogató csomóponthoz, és frissítse a listát.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>Az érvényes hirdetmények száma %1. Az időpontok helyi idő szerint értendők.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>Csak DineroTX (régi HTTPS)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Nincs</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   lejárati idő %4</translation>
+    </message>
+    <message>
+        <source>%1   waiting for a signed listing</source>
+        <translation>%1   várakozás aláírt hirdetményre</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   jóváhagyás mentve, nincs pontos egyezés</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Szolgáltatások ellenőrzése</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Először válasszon elsődleges szolgáltatást. A tartalékokhoz eltérő üzemeltetői azonosítók és kulcsok szükségesek.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Menti a kiválasztott szolgáltatásokat? A címek változhatnak. Az új kulcsokat jóvá kell hagynia.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Újraindítás után a cserék csak a DineroTX régi HTTPS-címét használják.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Üzemeltetői azonosítók és kulcsok megerősítése</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>P2P-bányásztársulások és őrtornyok…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Felderítve · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>A társulásokat a Hálózat → P2P-bányásztársulások és őrtornyok menüben hagyhatja jóvá.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Válasszon bányásztársulást</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Először hagyjon jóvá egy társulást a Hálózat → P2P-bányásztársulások és őrtornyok menüben.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Elsődleges társulás %1, megadott díj %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Tartalék társulás %1, megadott díj %2%</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>Tárcaelőzmények ellenőrzése…</translation>

@@ -2395,6 +2395,34 @@ Click the &apos;Import Taproot Key&apos; button after entering a valid descripto
 <context>
     <name>MainWindow</name>
     <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>Пулы и сторожевые башни P2P…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Обнаруженные · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Одобрите пулы в меню «Сеть → Пулы и сторожевые башни P2P».</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Выбор пула</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Сначала одобрите пул в меню «Сеть → Пулы и сторожевые башни P2P».</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Основной пул %1, заявленная комиссия %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Резервный пул %1, заявленная комиссия %2%</translation>
+    </message>
+    <message>
         <source>Checking wallet history…</source>
         <translation>Проверка истории кошелька…</translation>
     </message>
@@ -8118,6 +8146,102 @@ Only continue after checking its outcome. This clears the local hold; it does no
 </context>
 <context>
     <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>Пулы и сторожевые башни P2P</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Сверьте каждый идентификатор узла и ключ службы с оператором по доверенному каналу. Подпись подтверждает авторство объявления. Комиссии и доступность указаны со слов оператора.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>Пул SV2</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Резервный пул</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Сторожевая башня для обменов</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Вторая башня</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Выберите объявление, чтобы увидеть полный идентификатор оператора и ключ службы.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Указанная комиссия станет верхним пределом для этого пула. Изменения вступят в силу при следующем запуске майнинга. После перезапуска Dinero обе выбранные башни получат условия обменов и заранее подписанные транзакции. Сохраните текущие башни до завершения активных обменов.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Обновить</translation>
+    </message>
+    <message>
+        <source>Use N5 and DineroTX</source>
+        <translation>Использовать N5 и DineroTX</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Открытый ключ Noise</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>В основной сети нет действующих объявлений. Подключитесь к узлу с поддержкой поиска служб и обновите список.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>Действующих объявлений — %1. Время местное.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>Только DineroTX (прежний HTTPS)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Нет</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   действует до %4</translation>
+    </message>
+    <message>
+        <source>%1   waiting for a signed listing</source>
+        <translation>%1   ожидание подписанного объявления</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   одобрение сохранено, точного совпадения нет</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Проверьте службы</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Сначала выберите основную службу. У резервных служб должны быть другие идентификаторы операторов и ключи.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Сохранить выбранные службы? Адреса могут измениться. Новый ключ требует вашего одобрения.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>После перезапуска для обменов будет использоваться только прежний HTTPS-адрес DineroTX.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Подтвердите идентификаторы операторов и ключи</translation>
+    </message>
     <message>
         <location filename="../src/main.cpp" line="1120"/>
         <source>Running from Disk Image</source>

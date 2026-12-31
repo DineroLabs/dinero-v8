@@ -839,7 +839,134 @@
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>استخرها و برج‌های مراقبت P2P</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>شناسهٔ هر گره و کلید سرویس را از راهی مطمئن با گرداننده بررسی کنید. امضای آگهی هویت منتشرکننده را اثبات می‌کند. کارمزد و زمان در دسترس بودن را گرداننده اعلام می‌کند.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>استخر SV2</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>استخر پشتیبان</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>برج مراقبت مبادله</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>برج دوم</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>یک آگهی را برای دیدن شناسهٔ کامل گرداننده و کلید سرویس انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>کارمزد درج‌شده سقف کارمزد پذیرفته‌شدهٔ شما برای این استخر خواهد بود. تغییرات از شروع بعدی استخراج اعمال می‌شوند. پس از راه‌اندازی دوبارهٔ Dinero، هر دو برج انتخاب‌شده شرایط مبادله و تراکنش‌های از پیش امضاشده را دریافت می‌کنند. تا پایان مبادله‌های جاری، برج‌های فعلی را نگه دارید.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>به‌روزرسانی</translation>
+    </message>
+    <message>
+        <source>Use N5 and DineroTX</source>
+        <translation>استفاده از N5 و DineroTX</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>کلید عمومی Noise</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>در شبکهٔ اصلی آگهی معتبری نیست. به همتایی با قابلیت کشف سرویس متصل شوید و فهرست را به‌روز کنید.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>%1 آگهی معتبر وجود دارد. ساعت‌ها به وقت محلی هستند.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>فقط DineroTX (اتصال قدیمی HTTPS)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>هیچ‌کدام</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   انقضا در %4</translation>
+    </message>
+    <message>
+        <source>%1   waiting for a signed listing</source>
+        <translation>%1   در انتظار آگهی امضاشده</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   تأیید ذخیره شد، آگهی کاملاً مطابق یافت نشد</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>بررسی سرویس‌ها</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>ابتدا سرویس اصلی را انتخاب کنید. شناسهٔ گرداننده و کلید سرویس‌های پشتیبان باید متفاوت باشند.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>انتخاب سرویس‌ها ذخیره شود؟ نشانی‌ها ممکن است تغییر کنند. کلید جدید به تأیید شما نیاز دارد.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>پس از راه‌اندازی دوباره، مبادله‌ها فقط از نشانی قدیمی HTTPS سرویس DineroTX استفاده می‌کنند.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>تأیید شناسهٔ گردانندگان و کلیدها</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>استخرها و برج‌های مراقبت P2P…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>یافت‌شده · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>استخرها را در بخش شبکه ← استخرها و برج‌های مراقبت P2P تأیید کنید.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>انتخاب استخر</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>ابتدا در بخش شبکه ← استخرها و برج‌های مراقبت P2P یک استخر را تأیید کنید.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>استخر اصلی %1، کارمزد اعلام‌شده %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>استخر پشتیبان %1، کارمزد اعلام‌شده %2%</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>در حال بررسی سابقهٔ کیف پول…</translation>

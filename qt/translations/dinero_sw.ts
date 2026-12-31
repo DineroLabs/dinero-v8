@@ -839,7 +839,134 @@
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>Vikundi vya uchimbaji na minara ya ulinzi ya P2P</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Thibitisha kila kitambulisho cha nodi na ufunguo wa huduma na mwendeshaji kupitia njia unayoamini. Sahihi ya tangazo inathibitisha aliyechapisha tangazo hilo. Ada na muda ambao huduma inapatikana hutajwa na mwendeshaji.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>Kikundi cha SV2</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Kikundi cha akiba</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Mnara wa ulinzi wa ubadilishaji</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Mnara wa pili</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Chagua tangazo ili uone kitambulisho kamili cha mwendeshaji na ufunguo wa huduma.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Ada iliyotangazwa ndiyo kiwango cha juu utakachokubali kwa kikundi hicho. Mabadiliko yataanza kutumika utakapoanza uchimbaji tena. Baada ya kuanzisha Dinero upya, minara yote miwili iliyochaguliwa itapokea masharti ya ubadilishaji na miamala iliyotiwa sahihi mapema. Endelea kutumia minara yako ya sasa hadi ubadilishaji unaoendelea ukamilike.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Onyesha upya</translation>
+    </message>
+    <message>
+        <source>Use N5 and DineroTX</source>
+        <translation>Tumia N5 na DineroTX</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Ufunguo wa umma wa Noise</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>Hakuna matangazo halali kwenye mtandao mkuu kwa sasa. Unganisha na nodi inayoweza kugundua huduma, kisha uonyeshe orodha upya.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>Kuna matangazo %1 halali. Saa ni za eneo lako.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>DineroTX pekee (HTTPS ya zamani)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Hakuna</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   muda unaisha saa %4</translation>
+    </message>
+    <message>
+        <source>%1   waiting for a signed listing</source>
+        <translation>%1   inasubiri tangazo lililotiwa sahihi</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   idhini imehifadhiwa, hakuna tangazo linalolingana kikamilifu</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Kagua huduma</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Chagua huduma kuu kwanza. Huduma za akiba lazima ziwe na vitambulisho tofauti vya waendeshaji na funguo tofauti.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Uhifadhi huduma ulizochagua? Anwani zinaweza kubadilika. Ufunguo mpya unahitaji idhini yako.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Baada ya kuanzisha upya, ubadilishaji utatumia tu anwani ya zamani ya HTTPS ya DineroTX.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Thibitisha vitambulisho vya waendeshaji na funguo</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>Vikundi vya uchimbaji na minara ya ulinzi ya P2P…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Vilivyogunduliwa · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Idhinisha vikundi kwenye Mtandao → Vikundi vya uchimbaji na minara ya ulinzi ya P2P.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Chagua kikundi</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Kwanza idhinisha kikundi kwenye Mtandao → Vikundi vya uchimbaji na minara ya ulinzi ya P2P.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Kikundi kikuu %1, ada iliyotangazwa %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Kikundi cha akiba %1, ada iliyotangazwa %2%</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>Inakagua historia ya pochi…</translation>

@@ -2395,6 +2395,34 @@ Geçerli bir tanımlayıcı girdikten sonra &apos;Taproot anahtarını içe akta
 <context>
     <name>MainWindow</name>
     <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>P2P havuzları ve gözetleme kuleleri…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Keşfedilenler · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Ağ → P2P havuzları ve gözetleme kuleleri menüsünden havuzları onaylayın.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Havuz seçin</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Önce Ağ → P2P havuzları ve gözetleme kuleleri menüsünden bir havuzu onaylayın.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Birincil havuz %1, bildirilen ücret %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Yedek havuz %1, bildirilen ücret %2%</translation>
+    </message>
+    <message>
         <source>Checking wallet history…</source>
         <translation>Cüzdan geçmişi kontrol ediliyor…</translation>
     </message>
@@ -8118,6 +8146,102 @@ Yalnızca sonucunu denetledikten sonra devam edin. Bu, yerel beklemeyi kaldırı
 </context>
 <context>
     <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>P2P havuzları ve gözetleme kuleleri</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Her düğüm kimliğini ve hizmet anahtarını güvenilir bir kanal üzerinden işletmeciyle doğrulayın. İmzalı ilan, ilanı kimin yayımladığını kanıtlar. Ücret ve çalışma süresi işletmecinin beyanıdır.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>SV2 havuzu</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Yedek havuz</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Takas gözetleme kulesi</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>İkinci kule</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>İşletmeci kimliğinin tamamını ve hizmet anahtarını görmek için bir ilan seçin.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>İlanda belirtilen ücret, bu havuz için kabul edeceğiniz üst sınır olur. Değişiklikler madenciliği bir sonraki başlatışınızda uygulanır. Dinero yeniden başlatıldığında seçilen iki kule de takas koşullarını ve önceden imzalanmış işlemleri alır. Devam eden takaslar bitene kadar mevcut kulelerinizi koruyun.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Yenile</translation>
+    </message>
+    <message>
+        <source>Use N5 and DineroTX</source>
+        <translation>N5 ve DineroTX kullan</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Noise açık anahtarı</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>Ana ağda güncel ilan yok. Hizmet keşfini destekleyen bir eşe bağlanıp listeyi yenileyin.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>%1 güncel ilan var. Saatler yerel saattir.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>Yalnızca DineroTX (eski HTTPS)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Yok</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   son geçerlilik saati %4</translation>
+    </message>
+    <message>
+        <source>%1   waiting for a signed listing</source>
+        <translation>%1   imzalı ilan bekleniyor</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   onay kaydedildi, tam eşleşen ilan yok</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Hizmetleri kontrol edin</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Önce birincil hizmeti seçin. Yedeklerin işletmeci kimlikleri ve anahtarları farklı olmalıdır.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Bu hizmet seçimleri kaydedilsin mi? Adresler değişebilir. Yeni anahtarlar için onayınız gerekir.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Yeniden başlatıldıktan sonra takaslarda yalnızca eski DineroTX HTTPS adresi kullanılacak.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>İşletmeci kimliklerini ve anahtarları doğrulayın</translation>
+    </message>
     <message>
         <location filename="../src/main.cpp" line="1120"/>
         <source>Running from Disk Image</source>

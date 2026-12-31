@@ -839,7 +839,134 @@
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>Pools e torres de vigilância P2P</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Confirme cada ID de nó e chave de serviço junto do operador através de um canal de confiança. A assinatura do anúncio comprova quem o publicou. As comissões e a disponibilidade são declaradas pelo operador.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>Pool SV2</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Pool de reserva</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Torre de vigilância de trocas</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Segunda torre</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Selecione um anúncio para consultar o ID completo do operador e a chave do serviço.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>A comissão anunciada passa a ser o seu limite para esse pool. As alterações aplicam-se da próxima vez que iniciar a mineração. Depois de reiniciar o Dinero, ambas as torres selecionadas receberão as condições das trocas e as transações pré-assinadas. Mantenha as torres atuais até terminarem as trocas em curso.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Atualizar</translation>
+    </message>
+    <message>
+        <source>Use N5 and DineroTX</source>
+        <translation>Utilizar N5 e DineroTX</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Chave pública do Noise</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>Não há anúncios válidos na rede principal. Ligue-se a um par com descoberta de serviços e atualize a lista.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>Há %1 anúncios válidos. As horas são locais.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>Apenas DineroTX (HTTPS anterior)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Nenhum</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   expira às %4</translation>
+    </message>
+    <message>
+        <source>%1   waiting for a signed listing</source>
+        <translation>%1   a aguardar um anúncio assinado</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   autorização guardada, sem anúncio correspondente</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Verificar serviços</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Escolha primeiro um serviço principal. Os serviços de reserva exigem IDs de operador e chaves distintos.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Guardar os serviços selecionados? Os endereços podem mudar. Uma nova chave requer a sua aprovação.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Após o reinício, as trocas utilizarão apenas o endereço HTTPS anterior do DineroTX.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Confirmar os IDs dos operadores e as chaves</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>Pools e torres de vigilância P2P…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Detetados · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Autorize os pools em Rede → Pools e torres de vigilância P2P.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Escolher um pool</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Autorize primeiro um pool em Rede → Pools e torres de vigilância P2P.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Pool principal %1, comissão declarada de %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Pool de reserva %1, comissão declarada de %2%</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>A verificar o histórico da carteira…</translation>

@@ -2395,6 +2395,34 @@ Pulse «Importar clave Taproot» tras introducir un descriptor válido.</transla
 <context>
     <name>MainWindow</name>
     <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>Pools y torres de vigilancia P2P…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Descubiertos · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Autorice los pools en Red → Pools y torres de vigilancia P2P.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Elegir un pool</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Primero autorice un pool en Red → Pools y torres de vigilancia P2P.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Pool principal %1, comisión declarada del %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Pool de reserva %1, comisión declarada del %2%</translation>
+    </message>
+    <message>
         <source>Checking wallet history…</source>
         <translation>Comprobando el historial de la cartera…</translation>
     </message>
@@ -8125,6 +8153,102 @@ Continúe solo tras comprobar su resultado. Esto libera la retención local; no 
 </context>
 <context>
     <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>Pools y torres de vigilancia P2P</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Verifique cada ID de nodo y clave de servicio con el operador por un canal de confianza. La firma de un anuncio demuestra quién lo publicó. El operador declara las comisiones y la disponibilidad.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>Pool SV2</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Pool de reserva</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Torre de vigilancia de intercambios</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Segunda torre</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Seleccione un anuncio para ver el ID completo del operador y la clave del servicio.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Both selected towers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>La comisión anunciada será el máximo que acepte para ese pool. Los cambios de minería se aplicarán al volver a iniciarla. Tras reiniciar Dinero, ambas torres seleccionadas recibirán las condiciones de los intercambios y las transacciones prefirmadas. Mantenga las torres actuales hasta que terminen los intercambios activos.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Actualizar</translation>
+    </message>
+    <message>
+        <source>Use N5 and DineroTX</source>
+        <translation>Usar N5 y DineroTX</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Clave pública de Noise</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>No hay anuncios vigentes en la red principal. Conéctese a un par con detección de servicios y actualice la lista.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>Hay %1 anuncios vigentes. Las horas son locales.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>Solo DineroTX (HTTPS anterior)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Ninguno</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   caduca a las %4</translation>
+    </message>
+    <message>
+        <source>%1   waiting for a signed listing</source>
+        <translation>%1   esperando un anuncio firmado</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   autorización guardada, sin anuncio coincidente</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Revisar servicios</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Elija primero un servicio principal. Los de reserva requieren ID de operador y claves diferentes.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>¿Guardar los servicios elegidos? Las direcciones pueden cambiar. Debe autorizar las claves nuevas.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Tras reiniciar, los intercambios solo usarán la dirección HTTPS anterior de DineroTX.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Confirmar los ID de operador y las claves</translation>
+    </message>
     <message>
         <location filename="../src/main.cpp" line="1120"/>
         <source>Running from Disk Image</source>
