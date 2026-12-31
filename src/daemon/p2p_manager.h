@@ -1236,7 +1236,7 @@ private:
     // A send is given up, and the outbox disconnects the peer, once its
     // connection has taken nothing at all for this long.
     std::chrono::milliseconds send_timeout_{10000};
-    // A broadcast that could not be sent to a slow peer for this long is not
+    // A broadcast that could not be begun for a slow peer for this long is not
     // sent to it any more.
     std::chrono::milliseconds outbox_max_wait_{60000};
     static constexpr size_t MAX_OUTBOUND_CONNECTIONS =

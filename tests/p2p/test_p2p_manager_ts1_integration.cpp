@@ -1340,6 +1340,15 @@ TEST_F(StuckPeer, IsKeptWhileItReadsSlowly) {
     }
 }
 
+// However long that takes, and with nothing else to send to it.
+TEST_F(StuckPeer, GetsTheRestOfABroadcastThatWasBegun) {
+    manager.test_set_send_limits(std::chrono::seconds(60), std::chrono::milliseconds(300));
+    manager.broadcast_message_async(message("first", kLarge));
+    ASSERT_TRUE(good.until("first", std::chrono::seconds(10)));
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    EXPECT_TRUE(stuck.until("first", std::chrono::seconds(5))) << "the rest was not sent any more";
+}
+
 TEST_F(StuckPeer, IsNotSentOldBroadcasts) {
     manager.test_set_send_limits(std::chrono::seconds(60), std::chrono::milliseconds(300));
     manager.broadcast_message_async(message("first", kLarge));

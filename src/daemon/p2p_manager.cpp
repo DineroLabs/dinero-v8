@@ -10447,7 +10447,8 @@ void P2PManager::outbox_loop() {
             cleanup_peer(msg.peer_id);
         } else if (step == SendStep::Blocked) {
             const auto now = std::chrono::steady_clock::now();
-            if (now - msg.queued_at >= outbox_max_wait_) continue;
+            // One that was begun is not dropped: the rest of it has to follow.
+            if (msg.data && now - msg.queued_at >= outbox_max_wait_) continue;
             msg.tries = bytes > 0 ? 1 : std::min(msg.tries + 1, 10);
             msg.next_try = now + std::chrono::milliseconds(10 * msg.tries);
             std::lock_guard<std::mutex> lock(outbox_mutex_);
