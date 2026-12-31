@@ -215,7 +215,7 @@ void ConnectionManager::setState(ConnectionState newState) {
         healthCheckTimer_->start(healthCheckInterval_);
         queueProcessTimer_->start();
         Q_EMIT connected();
-        Q_EMIT statusMessage(tr("✅ Connected to daemon"), "info");
+        Q_EMIT statusMessage(tr("Connected to daemon"), "info");
     } else if (newState == Failed) {
         // Large pre-Orchard databases can need nearly an hour for the one-time
         // migration. Exhausting the fast reconnect budget must not strand a

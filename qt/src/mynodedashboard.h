@@ -8,6 +8,8 @@
 #include <QWidget>
 
 class RpcClient;
+class QScrollArea;
+class QTabWidget;
 class QToolButton;
 
 namespace dinero::qt::dashboard {
@@ -35,6 +37,12 @@ public:
     // IdentitySection renders.
     void setLocalMiningProvider(LocalMiningProvider provider);
 
+    // One more tab under the advanced details. The panel takes the page over.
+    void addDiagnosticsPage(QWidget* page, const QString& title);
+
+    // Opens the advanced details at the list of peers.
+    void showPeers();
+
 private:
     NodePoller*          poller_{nullptr};
     IdentitySection*     identitySection_{nullptr};
@@ -45,6 +53,8 @@ private:
     TopologySection*     topologySection_{nullptr};
     QWidget*             advancedContainer_{nullptr};
     QToolButton*         advancedToggle_{nullptr};
+    QTabWidget*          diagnostics_{nullptr};
+    QScrollArea*         scroll_{nullptr};
     DashboardActionController* actionController_{nullptr};
 
     LocalMiningProvider local_mining_provider_;

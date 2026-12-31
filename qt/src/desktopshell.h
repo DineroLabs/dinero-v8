@@ -38,6 +38,7 @@ public:
     void notify(const QString& kind);
     bool covered() const {return private_;}
     void recordLookup(const QString& query);
+    void openPeers();  // My node, at its list of peers
 protected:
     bool eventFilter(QObject*, QEvent*) override;
 private:
@@ -65,7 +66,6 @@ private:
     QPointer<QLabel> rate;
     QPointer<QLabel> thermal;
     QPointer<QLabel> maturing;
-    QPointer<QLabel> latest;
     QPointer<QLabel> award;
     QPointer<QLabel> awardMark;
     QTimer* noticeExpiry = nullptr;

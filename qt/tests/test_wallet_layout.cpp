@@ -1561,7 +1561,8 @@ private Q_SLOTS:
         auto* area = named<QScrollArea>(*panel, "nodeScroll");
         QVERIFY(area && toggle && tabs);
         toggle->setChecked(true);
-        QCOMPARE(tabs->count(), 6);
+        QCOMPARE(tabs->count(), 7);
+        QCOMPARE(tabs->tabText(6), QString("Validation"));
         QCOMPARE(named<QLabel>(*panel, "nodePeerCount")->text(), QString("12"));
         QCOMPARE(named<QLabel>(*panel, "punchValue")->text(), QString("3 of 5"));
         QCOMPARE(named<QLabel>(*panel, "lastBroadcast")->text(), QString("Last sent 2 min ago"));

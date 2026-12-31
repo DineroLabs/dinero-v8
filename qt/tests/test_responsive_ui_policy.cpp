@@ -33,11 +33,8 @@ private Q_SLOTS:
   }
 
   void privacyMovesHaveTheirOwnHistoryLabel() {
-    // A shield showed as the grey unknown-type "\u2753 shield" placeholder.
-    QCOMPARE(dinero::qt::privacyMoveTypeLabel("shield"),
-             QString::fromUtf8("\xF0\x9F\x9B\xA1\xEF\xB8\x8F Shield"));
-    QCOMPARE(dinero::qt::privacyMoveTypeLabel("unshield"),
-             QString::fromUtf8("\xF0\x9F\x94\x93 Unshield"));
+    QCOMPARE(dinero::qt::privacyMoveTypeLabel("shield"), QString("Shield"));
+    QCOMPARE(dinero::qt::privacyMoveTypeLabel("unshield"), QString("Unshield"));
     for (const char* other : {"mined", "sent", "received", "contract", "unknown", ""})
       QVERIFY(dinero::qt::privacyMoveTypeLabel(other).isEmpty());
   }

@@ -38,7 +38,7 @@ private Q_SLOTS:
         const auto labels = s.findChildren<QLabel*>();
         bool found = false;
         for (auto* l : labels) {
-            if (l->text() == "🛰 PEERS (3 connected)") found = true;
+            if (l->text() == "PEERS (3 connected)") found = true;
         }
         QVERIFY(found);
     }
@@ -89,6 +89,11 @@ private Q_SLOTS:
         auto* item = s.findChild<QTreeWidget*>()->topLevelItem(0);
         QCOMPARE(item->text(3), QStringLiteral("48365 · stale"));
         QVERIFY(item->toolTip(3).contains(QStringLiteral("45580 blocks behind")));
+        // Hearing of new blocks is not following them.
+        r.height = 93945;
+        r.checked_height = 93700;
+        s.onPeersUpdated({r});
+        QCOMPARE(s.findChild<QTreeWidget*>()->topLevelItem(0)->text(3), QStringLiteral("93700 · stale"));
     }
 };
 

@@ -4,6 +4,8 @@
 
 #include "peerssection.h"
 
+#include "peerheightsemantics.h"
+
 #include <QHeaderView>
 #include <QLabel>
 #include <QMenu>
@@ -16,8 +18,6 @@
 namespace dinero::qt::dashboard {
 
 namespace {
-
-constexpr qint64 kStaleHeightThreshold = 12;
 
 bool isBannableEndpoint(const QString& endpoint) {
     if (endpoint.trimmed().startsWith(QStringLiteral("relay:"))) {
@@ -46,13 +46,13 @@ PeersSection::PeersSection(QWidget* parent) : QWidget(parent) {
     root->setContentsMargins(12, 12, 12, 12);
     root->setSpacing(6);
 
-    headerLabel_ = new QLabel("🛰 PEERS (0 connected)", this);
+    headerLabel_ = new QLabel("PEERS (0 connected)", this);
     headerLabel_->setStyleSheet("font-weight: bold; font-size: 14px;");
     root->addWidget(headerLabel_);
 
     tree_ = new QTreeWidget(this);
     tree_->setColumnCount(5);
-    tree_->setHeaderLabels({"Q", "dir", "who", "height", "ping"});
+    tree_->setHeaderLabels({tr("Quality"), tr("Direction"), tr("Peer"), tr("Blocks"), tr("Ping")});
     tree_->setRootIsDecorated(false);
     tree_->setUniformRowHeights(false);
     tree_->setSortingEnabled(true);
@@ -76,7 +76,7 @@ QString PeersSection::stoplightGlyph(int q, bool handshake_complete) {
 
 void PeersSection::onPeersUpdated(const QVector<PeerRow>& peers) {
     lastPeers_ = peers;
-    headerLabel_->setText(QString("🛰 PEERS (%1 connected)")
+    headerLabel_->setText(QString("PEERS (%1 connected)")
         .arg(peers.size()));
 
     tree_->setSortingEnabled(false);
@@ -115,17 +115,19 @@ void PeersSection::populateRow(QTreeWidgetItem* item, const PeerRow& r) {
     }
     item->setText(2, who);
 
-    const bool stale = r.height >= 0 && referenceHeight_ > 0 &&
-                       referenceHeight_ - r.height > kStaleHeightThreshold;
-    item->setText(3, r.height < 0 ? QString("—")
-                                  : stale ? tr("%1 · stale").arg(r.height)
-                                          : QString::number(r.height));
+    // A block a peer only announced is not one it follows.
+    const qint64 height = r.checked_height >= 0 ? r.checked_height : r.height;
+    const bool stale = height >= 0 && referenceHeight_ > 0 &&
+                       referenceHeight_ - height > dinero::qt::kPeerBehindBlocks;
+    item->setText(3, height < 0 ? QString("—")
+                                : stale ? tr("%1 · stale").arg(height)
+                                        : QString::number(height));
     if (stale) {
         item->setToolTip(3, tr("This peer is %1 blocks behind your current network estimate.")
-            .arg(referenceHeight_ - r.height));
+            .arg(referenceHeight_ - height));
         item->setForeground(3, QColor(QStringLiteral("#d99a3e")));
     }
-    item->setText(4, r.ping_ms < 0 ? QString("—")
+    item->setText(4, r.ping_ms <= 0 ? QString("—")
                                    : QString("%1 ms").arg(r.ping_ms));
 
     item->setData(0, Qt::UserRole + 1, r.addr);

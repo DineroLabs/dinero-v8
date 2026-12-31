@@ -594,29 +594,30 @@ private Q_SLOTS:
         const auto listed=[&](const QString& type,double amount,int confirmations){
             window->updateTransactionTable(QJsonArray{QJsonObject{{"txid","t"},{"type",type},{"amount",amount},{"confirmations",confirmations}}});
             for(int c=0;c<window->tblTransactions_->columnCount();++c)
-                if(auto* cell=window->tblTransactions_->item(0,c); cell && (cell->text().startsWith("🔄") || cell->text().startsWith("✅"))) return cell->text();
+                if(auto* cell=window->tblTransactions_->item(0,c); cell && (cell->text().startsWith("✓") || cell->text().contains(" of "))) return cell->text();
             return QString();
         };
-        QCOMPARE(listed("received",10.0,1),QString("✅ 1"));
-        QCOMPARE(listed("sent",-10.00000154,1),QString("✅ 1"));  // 10 DIN and the fee
-        QCOMPARE(listed("received",10.5,1),QString("🔄 1/2"));
-        QCOMPARE(listed("sent",-60.00000154,2),QString("🔄 2/3"));
-        QCOMPARE(listed("received",60.0,3),QString("✅ 3"));
-        QCOMPARE(listed("received",1000.0,3),QString("🔄 3/4"));
-        QCOMPARE(listed("received",5000.0,4),QString("🔄 4/5"));
-        QCOMPARE(listed("received",5000.0,5),QString("✅ 5"));
-        QCOMPARE(listed("mined",100.0,5),QString("🔄 5/6"));  // rewards as before
-        QCOMPARE(listed("mined",1.0,6),QString("✅ 6"));
+        QCOMPARE(listed("received",10.0,1),QString("✓ 1"));
+        QCOMPARE(listed("sent",-10.00000154,1),QString("✓ 1"));  // 10 DIN and the fee
+        QCOMPARE(listed("received",10.5,1),QString("1 of 2"));
+        QCOMPARE(listed("sent",-60.00000154,2),QString("2 of 3"));
+        QCOMPARE(listed("received",60.0,3),QString("✓ 3"));
+        QCOMPARE(listed("received",1000.0,3),QString("3 of 4"));
+        QCOMPARE(listed("received",5000.0,4),QString("4 of 5"));
+        QCOMPARE(listed("received",5000.0,5),QString("✓ 5"));
+        QCOMPARE(listed("mined",100.0,5),QString("5 of 6"));  // rewards as before
+        QCOMPARE(listed("mined",1.0,6),QString("✓ 6"));
 
         click("desktopNav_UTXOs");
         const auto coin=[&](double amount,bool reward,int confirmations){
             window->updateUTXOTable(QJsonArray{QJsonObject{{"txid","c"},{"vout",0},{"amount",amount},{"confirmations",confirmations},{"is_coinbase",reward}}});
             return window->tblUTXOs_->item(0,3)->text();
         };
-        QCOMPARE(coin(10.0,false,1),QString("✅ 1"));
-        QCOMPARE(coin(60.0,false,2),QString("🔄 2"));
-        QCOMPARE(coin(60.0,false,3),QString("✅ 3"));
-        QCOMPARE(coin(10.0,true,5),QString("🔄 5"));
+        QCOMPARE(coin(10.0,false,0),QString("Pending"));
+        QCOMPARE(coin(10.0,false,1),QString("✓ 1"));
+        QCOMPARE(coin(60.0,false,2),QString("2 of 3"));
+        QCOMPARE(coin(60.0,false,3),QString("✓ 3"));
+        QCOMPARE(coin(10.0,true,5),QString("5 of 6"));
 
         const auto contract=[&](double amount,int confirmations){
             window->updateContractsTable(QJsonArray{QJsonObject{{"covenant","ctv"},{"amount",amount},{"confirmations",confirmations}}});

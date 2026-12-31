@@ -44,16 +44,16 @@ void MarketplaceWidget::setupUi()
     // ========== HEADER ==========
     auto* headerLayout = new QHBoxLayout();
 
-    titleLabel_ = new QLabel("<h2>🛒 P2P Marketplace</h2>");
+    titleLabel_ = new QLabel("<h2>P2P Marketplace</h2>");
     statsLabel_ = new QLabel("Loading...");
     statsLabel_->setStyleSheet("color: #666; font-size: 12px;");
 
-    createOfferButton_ = new QPushButton("➕ Create Offer");
+    createOfferButton_ = new QPushButton("Create Offer");
     createOfferButton_->setStyleSheet("font-weight: bold; padding: 8px 16px; background: #51cf66; color: white;");
 
-    refreshButton_ = new QPushButton("🔄 Refresh");
-    myOffersButton_ = new QPushButton("📋 My Offers");
-    myTradesButton_ = new QPushButton("🤝 My Trades");
+    refreshButton_ = new QPushButton("Refresh");
+    myOffersButton_ = new QPushButton("My Offers");
+    myTradesButton_ = new QPushButton("My Trades");
 
     headerLayout->addWidget(titleLabel_);
     headerLayout->addWidget(statsLabel_);
@@ -70,10 +70,10 @@ void MarketplaceWidget::setupUi()
     mainLayout->addWidget(mainTabs_);
 
     // Create tabs
-    mainTabs_->addTab(createBrowseTab(), "🔍 Browse Offers");
-    mainTabs_->addTab(createMyOffersTab(), "📋 My Offers");
-    mainTabs_->addTab(createMyTradesTab(), "🤝 My Trades");
-    mainTabs_->addTab(createReputationTab(), "⭐ Reputation");
+    mainTabs_->addTab(createBrowseTab(), "Browse Offers");
+    mainTabs_->addTab(createMyOffersTab(), "My Offers");
+    mainTabs_->addTab(createMyTradesTab(), "My Trades");
+    mainTabs_->addTab(createReputationTab(), "Reputation");
 
     // ========== EVENT LOG ==========
     auto* logLabel = new QLabel("<b>Event Log:</b>");
@@ -99,12 +99,12 @@ QWidget* MarketplaceWidget::createBrowseTab()
     searchInput_ = new QLineEdit();
     searchInput_->setPlaceholderText("Search offers by keyword...");
 
-    searchButton_ = new QPushButton("🔍 Search");
+    searchButton_ = new QPushButton("Search");
 
     typeFilter_ = new QComboBox();
     typeFilter_->addItem("All Types", "all");
-    typeFilter_->addItem("🟢 Buy Offers", "buy");
-    typeFilter_->addItem("🔴 Sell Offers", "sell");
+    typeFilter_->addItem("Buy Offers", "buy");
+    typeFilter_->addItem("Sell Offers", "sell");
 
     assetFilter_ = new QComboBox();
     assetFilter_->addItem("All Assets", "");
@@ -192,7 +192,7 @@ QWidget* MarketplaceWidget::createBrowseTab()
     sellerPubkeyLabel_ = new QLabel("-");
     sellerReputationLabel_ = new QLabel("-");
 
-    viewSellerRepButton_ = new QPushButton("📊 View Seller Reputation");
+    viewSellerRepButton_ = new QPushButton("View Seller Reputation");
     viewSellerRepButton_->setMaximumWidth(180);
     viewSellerRepButton_->setEnabled(false);
 
@@ -226,11 +226,11 @@ QWidget* MarketplaceWidget::createBrowseTab()
     // ========== ACTION BUTTONS ==========
     auto* actionLayout = new QHBoxLayout();
 
-    acceptOfferButton_ = new QPushButton("✅ Accept Offer");
+    acceptOfferButton_ = new QPushButton("Accept Offer");
     acceptOfferButton_->setStyleSheet("background-color: #51cf66; color: white; font-weight: bold; padding: 10px;");
     acceptOfferButton_->setEnabled(false);
 
-    viewOfferButton_ = new QPushButton("🔍 View Full Details");
+    viewOfferButton_ = new QPushButton("View Full Details");
     viewOfferButton_->setEnabled(false);
 
     actionLayout->addWidget(acceptOfferButton_);
@@ -290,11 +290,11 @@ QWidget* MarketplaceWidget::createMyOffersTab()
     // Action Buttons
     auto* actionLayout = new QHBoxLayout();
 
-    cancelOfferButton_ = new QPushButton("❌ Cancel Offer");
+    cancelOfferButton_ = new QPushButton("Cancel Offer");
     cancelOfferButton_->setStyleSheet("background-color: #ff6b6b; color: white; font-weight: bold; padding: 8px;");
     cancelOfferButton_->setEnabled(false);
 
-    updateOfferButton_ = new QPushButton("✏️ Update Offer");
+    updateOfferButton_ = new QPushButton("Update Offer");
     updateOfferButton_->setStyleSheet("background-color: #4c6ef5; color: white; font-weight: bold; padding: 8px;");
     updateOfferButton_->setEnabled(false);
 
@@ -361,15 +361,15 @@ QWidget* MarketplaceWidget::createMyTradesTab()
     // Action Buttons
     auto* actionLayout = new QHBoxLayout();
 
-    completeTradeButton_ = new QPushButton("✅ Complete Trade");
+    completeTradeButton_ = new QPushButton("Complete Trade");
     completeTradeButton_->setStyleSheet("background-color: #51cf66; color: white; font-weight: bold; padding: 8px;");
     completeTradeButton_->setEnabled(false);
 
-    disputeTradeButton_ = new QPushButton("⚠️ Open Dispute");
+    disputeTradeButton_ = new QPushButton("Open Dispute");
     disputeTradeButton_->setStyleSheet("background-color: #ff922b; color: white; font-weight: bold; padding: 8px;");
     disputeTradeButton_->setEnabled(false);
 
-    viewTradeButton_ = new QPushButton("🔍 View Details");
+    viewTradeButton_ = new QPushButton("View Details");
     viewTradeButton_->setEnabled(false);
 
     actionLayout->addWidget(completeTradeButton_);
@@ -390,7 +390,7 @@ QWidget* MarketplaceWidget::createReputationTab()
     auto* reputationGroup = new QGroupBox("My Reputation");
     auto* repLayout = new QGridLayout();
 
-    reputationScoreLabel_ = new QLabel("⭐ 0.0");
+    reputationScoreLabel_ = new QLabel("★ 0.0");
     reputationScoreLabel_->setStyleSheet("font-size: 24px; font-weight: bold; color: #fab005;");
 
     totalTradesLabel_ = new QLabel("0 total trades");
@@ -412,7 +412,7 @@ QWidget* MarketplaceWidget::createReputationTab()
     reputationGroup->setLayout(repLayout);
     layout->addWidget(reputationGroup);
 
-    viewOtherReputationButton_ = new QPushButton("🔍 View Other User's Reputation");
+    viewOtherReputationButton_ = new QPushButton("View Other User's Reputation");
     layout->addWidget(viewOtherReputationButton_);
 
     layout->addStretch();
@@ -668,7 +668,7 @@ void MarketplaceWidget::onRpcResult(const QString& method, const QJsonValue& res
         QJsonObject offer = result.toObject();
         QString offerId = offer["offer_id"].toString();
 
-        appendLog(QString("✅ Offer created: %1").arg(offerId));
+        appendLog(QString("Offer created: %1").arg(offerId));
         QMessageBox::information(
             this,
             "Offer Created",
@@ -678,7 +678,7 @@ void MarketplaceWidget::onRpcResult(const QString& method, const QJsonValue& res
         onRefreshOffers();
     }
     else if (method == "p2p.canceloffer") {
-        appendLog("✅ Offer cancelled");
+        appendLog("Offer cancelled");
         QMessageBox::information(this, "Success", "Offer cancelled successfully!");
         onRefreshOffers();
     }
@@ -687,7 +687,7 @@ void MarketplaceWidget::onRpcResult(const QString& method, const QJsonValue& res
         QString tradeId = trade["trade_id"].toString();
         QString escrowAddress = trade["escrow_address"].toString();
 
-        appendLog(QString("✅ Offer accepted! Trade: %1").arg(tradeId));
+        appendLog(QString("Offer accepted! Trade: %1").arg(tradeId));
         QMessageBox::information(
             this,
             "Trade Created",
@@ -708,7 +708,7 @@ void MarketplaceWidget::onRpcResult(const QString& method, const QJsonValue& res
 
         // Update seller reputation label if in details
         if (!selectedOfferId_.isEmpty()) {
-            QString repText = QString("⭐ %1 / 5.0 (%2 trades)")
+            QString repText = QString("★ %1 / 5.0 (%2 trades)")
                 .arg(rep["average_rating"].toDouble(), 0, 'f', 1)
                 .arg(rep["total_trades"].toInt());
             sellerReputationLabel_->setText(repText);
@@ -718,7 +718,7 @@ void MarketplaceWidget::onRpcResult(const QString& method, const QJsonValue& res
 
 void MarketplaceWidget::onRpcError(const QString& method, int code, const QString& message)
 {
-    appendLog(QString("❌ RPC Error [%1]: %2 - %3").arg(method).arg(code).arg(message));
+    appendLog(QString("RPC Error [%1]: %2 - %3").arg(method).arg(code).arg(message));
 
     // Don't show popup dialogs - user gets error in MainWindow status bar
     // Error is already logged above for debugging
@@ -743,7 +743,7 @@ void MarketplaceWidget::onWebSocketEvent(const QString& topic, const QJsonObject
 
 void MarketplaceWidget::onNewOffer(const QJsonObject& offer)
 {
-    appendLog(QString("🔔 New offer: %1 - %2 %3")
+    appendLog(QString("New offer: %1 - %2 %3")
         .arg(offer["type"].toString())
         .arg(offer["amount"].toDouble())
         .arg(offer["asset"].toString()));
@@ -754,7 +754,7 @@ void MarketplaceWidget::onNewOffer(const QJsonObject& offer)
 
 void MarketplaceWidget::onOfferUpdate(const QString& offerId, const QString& status)
 {
-    appendLog(QString("🔔 Offer %1 updated: %2").arg(offerId.left(16)).arg(status));
+    appendLog(QString("Offer %1 updated: %2").arg(offerId.left(16)).arg(status));
 
     // Refresh offers
     onRefreshOffers();
@@ -762,7 +762,7 @@ void MarketplaceWidget::onOfferUpdate(const QString& offerId, const QString& sta
 
 void MarketplaceWidget::onTradeUpdate(const QString& tradeId, const QString& status)
 {
-    appendLog(QString("🔔 Trade %1 updated: %2").arg(tradeId.left(16)).arg(status));
+    appendLog(QString("Trade %1 updated: %2").arg(tradeId.left(16)).arg(status));
 }
 
 void MarketplaceWidget::populateOffersTable(const QJsonArray& offers)
@@ -785,7 +785,7 @@ void MarketplaceWidget::populateOffersTable(const QJsonArray& offers)
         row << new QStandardItem(offer["currency"].toString());
         row << new QStandardItem(offer["description"].toString());
         row << new QStandardItem(offer["creator_pubkey"].toString().left(16) + "...");
-        row << new QStandardItem("⭐ -");  // Reputation loaded separately
+        row << new QStandardItem("★ -");  // Reputation loaded separately
         row << new QStandardItem(formatTimestamp(offer["created_at"].toInteger()));
 
         offersModel_->appendRow(row);
@@ -805,17 +805,17 @@ void MarketplaceWidget::appendLog(const QString& message)
 
 QString MarketplaceWidget::formatOfferType(const QString& type)
 {
-    if (type == "buy") return "🟢 BUY";
-    if (type == "sell") return "🔴 SELL";
+    if (type == "buy") return "BUY";
+    if (type == "sell") return "SELL";
     return type;
 }
 
 QString MarketplaceWidget::formatStatus(const QString& status)
 {
-    if (status == "active") return "🟢 Active";
-    if (status == "filled") return "✅ Filled";
-    if (status == "cancelled") return "❌ Cancelled";
-    if (status == "expired") return "⏰ Expired";
+    if (status == "active") return "Active";
+    if (status == "filled") return "Filled";
+    if (status == "cancelled") return "Cancelled";
+    if (status == "expired") return "Expired";
     return status;
 }
 
@@ -843,8 +843,8 @@ void MarketplaceWidget::showCreateOfferDialog()
 
     // Type (Buy/Sell)
     auto* typeCombo = new QComboBox();
-    typeCombo->addItem("🟢 Buy", "buy");
-    typeCombo->addItem("🔴 Sell", "sell");
+    typeCombo->addItem("Buy", "buy");
+    typeCombo->addItem("Sell", "sell");
 
     // Asset
     auto* assetCombo = new QComboBox();

@@ -247,11 +247,6 @@
         <translation>Konvertering misslyckades</translation>
     </message>
     <message>
-        <location filename="../src/bridgewidget.cpp" line="357"/>
-        <source>❌ Conversion failed</source>
-        <translation>❌ Växlingen misslyckades</translation>
-    </message>
-    <message>
         <location filename="../src/bridgewidget.cpp" line="380"/>
         <source>Rate updated via WebSocket</source>
         <translation>Kursen uppdaterades via WebSocket</translation>
@@ -271,8 +266,8 @@
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1539"/>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ Din plånboksinstallation är klar.</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>Din plånboksinstallation är klar.</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1545"/>
@@ -301,28 +296,28 @@
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1590"/>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ Fel: guiden hittades inte</translation>
+        <source>Error: Wizard not found</source>
+        <translation>Fel: guiden hittades inte</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1600"/>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ Fel: sidorna hittades inte</translation>
+        <source>Error: Pages not found</source>
+        <translation>Fel: sidorna hittades inte</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1621"/>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ Återställningen av plånboken misslyckades</translation>
+        <source>Wallet restore failed</source>
+        <translation>Återställningen av plånboken misslyckades</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1633"/>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ Det gick inte att skapa plånboken</translation>
+        <source>Wallet creation failed</source>
+        <translation>Det gick inte att skapa plånboken</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1655"/>
-        <source>❌ No password provided</source>
-        <translation>❌ Inget lösenord angavs</translation>
+        <source>No password provided</source>
+        <translation>Inget lösenord angavs</translation>
     </message>
     <message>
         <source>Taproot Address:</source>
@@ -395,11 +390,6 @@ Gå tillbaka och skriv ned din fröfras noggrant.</translation>
         <translation>Skriv ned dessa 12 ord i rätt ordning. Förvara dem säkert och dela dem ALDRIG.</translation>
     </message>
     <message>
-        <location filename="../src/walletwizard.cpp" line="716"/>
-        <source>⚠️ &lt;b&gt;CRITICAL:&lt;/b&gt; Anyone with these words can access your funds. Write them on paper and store securely. Never take screenshots or save digitally.</source>
-        <translation>⚠️ &lt;b&gt;KRITISKT:&lt;/b&gt; alla som har dessa ord kan komma åt dina medel. Skriv ned dem på papper och förvara dem säkert. Ta aldrig skärmbilder och spara dem aldrig digitalt.</translation>
-    </message>
-    <message>
         <location filename="../src/walletwizard.cpp" line="725"/>
         <source>[Seed phrase will appear here]</source>
         <translation>[Fröfrasen visas här]</translation>
@@ -409,50 +399,28 @@ Gå tillbaka och skriv ned din fröfras noggrant.</translation>
         <location filename="../src/walletwizard.cpp" line="800"/>
         <location filename="../src/walletwizard.cpp" line="1024"/>
         <location filename="../src/walletwizard.cpp" line="1035"/>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ Visa fröfras</translation>
+        <source>Reveal Seed</source>
+        <translation>Visa fröfras</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="749"/>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Kompatibilitet för fröfras och adresser</translation>
-    </message>
-    <message>
-        <location filename="../src/walletwizard.cpp" line="753"/>
-        <source>&lt;b&gt;Your BIP39 seed phrase works across Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;Mobile restore uses the same seed for Taproot payments. P2MR keys derive from that same seed as mobile support expands.&lt;br&gt;&lt;br&gt;&lt;i&gt;One seed phrase, clear address lanes.&lt;/i&gt;</source>
-        <translation>&lt;b&gt;Din BIP39-fröfras fungerar i alla Dinero-plånböcker.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot-spåret:&lt;/b&gt; BIP86-adresser &lt;code&gt;din1p...&lt;/code&gt; för mobilvänliga betalningar&lt;br&gt;✅ &lt;b&gt;Kvantsäkra spåret:&lt;/b&gt; P2MR-adresser med ändamål 88 &lt;code&gt;din1r...&lt;/code&gt; som använder ML-DSA-65 i Qt&lt;br&gt;&lt;br&gt;Återställning i mobilen använder samma fröfras för Taproot-betalningar. P2MR-nycklar härleds från samma fröfras i takt med att mobilstödet byggs ut.&lt;br&gt;&lt;br&gt;&lt;i&gt;En fröfras, tydligt åtskilda adresspår.&lt;/i&gt;</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Kompatibilitet för fröfras och adresser</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="765"/>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ Jag har skrivit ned min fröfras på papper</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>Jag har skrivit ned min fröfras på papper</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="791"/>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ Fel: anslutningshanteraren är inte tillgänglig</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>Fel: anslutningshanteraren är inte tillgänglig</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="804"/>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ Fel: plånboksnamn saknas. Gå tillbaka och välj ett plånboksnamn först.</translation>
-    </message>
-    <message>
-        <location filename="../src/walletwizard.cpp" line="836"/>
-        <source>⏱️ Request timed out after 30 seconds.
-
-Please check that:
-• Daemon is running
-• ConnectionManager is connected
-
-Click &apos;Generate Seed&apos; to try again.</source>
-        <translation>⏱️ Begäran tog för lång tid och avbröts efter 30 sekunder.
-
-Kontrollera att:
-• demonen körs
-• ConnectionManager är ansluten
-
-Klicka på ”Generera fröfras” för att försöka igen.</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>Fel: plånboksnamn saknas. Gå tillbaka och välj ett plånboksnamn först.</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1023"/>
@@ -461,8 +429,8 @@ Klicka på ”Generera fröfras” för att försöka igen.</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1032"/>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 Dölj fröfras</translation>
+        <source>Hide Seed</source>
+        <translation>Dölj fröfras</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1034"/>
@@ -530,8 +498,8 @@ Utan den säkerhetskopian kan du inte återställa din plånbok om datorn tappas
         <translation>Försök skapa plånboken igen</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;Din BIP39-fras återställer Taproot-adresser i Dinero-plånböcker med stöd för detta.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — adresser för mobilbetalningar&lt;br&gt;✅ &lt;b&gt;Kvantsäkerhet:&lt;/b&gt; ändamål 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — adresser med ML-DSA-65 i Qt&lt;br&gt;&lt;br&gt;P2MR-nycklarna härleds från samma fras. När du återställer frasen får du tillbaka nycklarna och tillhörande medel. Endast P2MR-nycklar som importerats från en annan fras kräver även en säkerhetskopia av plånboken.</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Din BIP39-fras återställer Taproot-adresser i Dinero-plånböcker med stöd för detta.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — adresser för mobilbetalningar&lt;br&gt;&lt;b&gt;Kvantsäkerhet:&lt;/b&gt; ändamål 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — adresser med ML-DSA-65 i Qt&lt;br&gt;&lt;br&gt;P2MR-nycklarna härleds från samma fras. När du återställer frasen får du tillbaka nycklarna och tillhörande medel. Endast P2MR-nycklar som importerats från en annan fras kräver även en säkerhetskopia av plånboken.</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet &apos;%1&apos;. Keep them safe and NEVER share them.</source>
@@ -566,8 +534,8 @@ Utan den säkerhetskopian kan du inte återställa din plånbok om datorn tappas
         <translation>Förbereder plånboken ”%1”. Orchard-historiken kan fortsätta läsas in när plånboken är klar…</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ Fel: Plånboken skapades men ingen återställningsfras returnerades.</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>Fel: Plånboken skapades men ingen återställningsfras returnerades.</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -924,29 +892,9 @@ Dela fakturan med betalaren via mobilappen DineroDPI eller en annan Dinero-plån
 <context>
     <name>EscrowWidget</name>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="55"/>
-        <source>&lt;h2&gt;⚖️ Smart Contract Escrow&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;⚖️ Deposition via smarta kontrakt&lt;/h2&gt;</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="56"/>
         <source>0 active contracts</source>
         <translation>0 aktiva kontrakt</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="59"/>
-        <source>➕ Create New Escrow</source>
-        <translation>➕ Skapa ny deposition</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="62"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Uppdatera</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="63"/>
-        <source>📥 Export CSV</source>
-        <translation>📥 Exportera CSV</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="76"/>
@@ -957,26 +905,6 @@ Dela fakturan med betalaren via mobilappen DineroDPI eller en annan Dinero-plån
         <location filename="../src/escrowwidget.cpp" line="125"/>
         <source>Selected Contract Details</source>
         <translation>Detaljer för valt kontrakt</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="140"/>
-        <source>📋 Copy P2SH</source>
-        <translation>📋 Kopiera P2SH</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="142"/>
-        <source>📱 Show QR</source>
-        <translation>📱 Visa QR-kod</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="145"/>
-        <source>📜 View Script</source>
-        <translation>📜 Visa skript</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="147"/>
-        <source>💾 Export Sighash</source>
-        <translation>💾 Exportera sighash</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="155"/>
@@ -1041,26 +969,6 @@ Dela fakturan med betalaren via mobilappen DineroDPI eller en annan Dinero-plån
         <translation>&lt;b&gt;Tidslåsets förlopp:&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="204"/>
-        <source>✅ Release Funds to Seller</source>
-        <translation>✅ Frisläpp medel till säljaren</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="208"/>
-        <source>↩️ Refund to Buyer</source>
-        <translation>↩️ Återbetala till köparen</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="212"/>
-        <source>🔍 View Full Details</source>
-        <translation>🔍 Visa fullständiga detaljer</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="215"/>
-        <source>📥 Import Signatures</source>
-        <translation>📥 Importera signaturer</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="227"/>
         <source>&lt;b&gt;Event Log:&lt;/b&gt;</source>
         <translation>&lt;b&gt;Händelselogg:&lt;/b&gt;</translation>
@@ -1096,11 +1004,6 @@ Dela fakturan med betalaren via mobilappen DineroDPI eller en annan Dinero-plån
         <location filename="../src/escrowwidget.cpp" line="337"/>
         <source>Refund to Buyer</source>
         <translation>Återbetala till köparen</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="378"/>
-        <source>✅ Copied!</source>
-        <translation>✅ Kopierat!</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="398"/>
@@ -1306,11 +1209,6 @@ Växling via bryggan använder en låst växelkurs.</translation>
         <translation>&lt;b&gt;Avkodat skript:&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="1225"/>
-        <source>📋 Copy Script</source>
-        <translation>📋 Kopiera skript</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="1252"/>
         <source>No Address</source>
         <translation>Ingen adress</translation>
@@ -1330,17 +1228,6 @@ Växling via bryggan använder en låst växelkurs.</translation>
         <location filename="../src/escrowwidget.cpp" line="1296"/>
         <source>Failed to generate QR code.</source>
         <translation>Det gick inte att generera QR-koden.</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1310"/>
-        <source>📋 Copy to Clipboard</source>
-        <translation>📋 Kopiera till urklipp</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1318"/>
-        <location filename="../src/escrowwidget.cpp" line="1447"/>
-        <source>💾 Save QR Image</source>
-        <translation>💾 Spara QR-bild</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="1329"/>
@@ -1364,11 +1251,6 @@ Växling via bryggan använder en låst växelkurs.</translation>
         <location filename="../src/escrowwidget.cpp" line="1351"/>
         <source>Sighash QR Code - Offline Signing</source>
         <translation>QR-kod för sighash – signering offline</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1357"/>
-        <source>&lt;h3&gt;📱 Sighash QR Code&lt;/h3&gt;</source>
-        <translation>&lt;h3&gt;📱 QR-kod för sighash&lt;/h3&gt;</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="1362"/>
@@ -1400,39 +1282,14 @@ Please use the JSON file export method instead.</source>
 Använd export till JSON-fil i stället.</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="1425"/>
-        <source>&lt;b&gt;Instructions for Offline Signing:&lt;/b&gt;&lt;br&gt;1. Scan this QR code with your offline signing device&lt;br&gt;2. Sign the sighash with your private key(s)&lt;br&gt;3. The signed transaction can be returned via QR or JSON file&lt;br&gt;4. Use &apos;📥 Import Signatures&apos; to complete the transaction</source>
-        <translation>&lt;b&gt;Instruktioner för signering offline:&lt;/b&gt;&lt;br&gt;1. Skanna den här QR-koden med din offline-signeringsenhet&lt;br&gt;2. Signera sighash med din eller dina privata nycklar&lt;br&gt;3. Den signerade transaktionen kan returneras via QR-kod eller JSON-fil&lt;br&gt;4. Använd ”📥 Importera signaturer” för att slutföra transaktionen</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1440"/>
-        <source>📋 Copy JSON</source>
-        <translation>📋 Kopiera JSON</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="1479"/>
         <source>Import Signed Transaction from QR</source>
         <translation>Importera signerad transaktion från QR-kod</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="1485"/>
-        <source>&lt;h3&gt;📱 Import Signed Transaction&lt;/h3&gt;</source>
-        <translation>&lt;h3&gt;📱 Importera signerad transaktion&lt;/h3&gt;</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1490"/>
-        <source>&lt;b&gt;Import Methods:&lt;/b&gt;&lt;br&gt;&lt;br&gt;1. &lt;b&gt;Paste JSON Data:&lt;/b&gt; Copy signed transaction JSON and paste below&lt;br&gt;2. &lt;b&gt;Load from File:&lt;/b&gt; Use the &apos;📥 Import Signatures&apos; button instead&lt;br&gt;3. &lt;b&gt;Scan QR (Future):&lt;/b&gt; Camera-based QR scanning coming soon</source>
-        <translation>&lt;b&gt;Importmetoder:&lt;/b&gt;&lt;br&gt;&lt;br&gt;1. &lt;b&gt;Klistra in JSON-data:&lt;/b&gt; kopiera den signerade transaktionens JSON och klistra in nedan&lt;br&gt;2. &lt;b&gt;Läs in från fil:&lt;/b&gt; använd knappen ”📥 Importera signaturer” i stället&lt;br&gt;3. &lt;b&gt;Skanna QR (senare):&lt;/b&gt; QR-skanning med kamera kommer snart</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="1501"/>
         <source>Paste signed transaction JSON here...</source>
         <translation>Klistra in den signerade transaktionens JSON här...</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1509"/>
-        <source>✅ Import and Broadcast</source>
-        <translation>✅ Importera och sänd</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="1515"/>
@@ -1472,21 +1329,11 @@ Kontrollera att transaktionen har signerats.</translation>
 <context>
     <name>HardwareWalletWidget</name>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="200"/>
-        <source>🔐 Hardware Wallet Integration</source>
-        <translation>🔐 Integration med hårdvaruplånbok</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="205"/>
         <source>Sign transactions using hardware wallets (Coldcard, Ledger, Trezor, Keystone, etc.)
 PSBT here means Partially Signed Dinero Transaction. It is a binary signing container shown as Base64 for copy/paste, files, and QR transfer.</source>
         <translation>Signera transaktioner med hårdvaruplånböcker (Coldcard, Ledger, Trezor, Keystone med flera)
 PSBT betyder här delvis signerad Dinero-transaktion. Det är en binär signeringsbehållare som visas som Base64 för kopiering/inklistring, filer och QR-överföring.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="234"/>
-        <source>📋 How it works</source>
-        <translation>📋 Så fungerar det</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="236"/>
@@ -1518,11 +1365,6 @@ PSBT betyder här delvis signerad Dinero-transaktion. Det är en binär signerin
         <translation>Klistra in en delvis signerad Dinero-transaktion här, eller skapa en från fliken Skicka...</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="273"/>
-        <source>📤 Export to Hardware Wallet</source>
-        <translation>📤 Exportera till hårdvaruplånbok</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="276"/>
         <source>Export Path:</source>
         <translation>Exportsökväg:</translation>
@@ -1544,11 +1386,6 @@ PSBT betyder här delvis signerad Dinero-transaktion. Det är en binär signerin
         <translation>Exportera Dinero-PSBT till fil</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="307"/>
-        <source>📥 Import from Hardware Wallet</source>
-        <translation>📥 Importera från hårdvaruplånbok</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="310"/>
         <source>Import Path:</source>
         <translation>Importsökväg:</translation>
@@ -1564,34 +1401,14 @@ PSBT betyder här delvis signerad Dinero-transaktion. Det är en binär signerin
         <translation>Importera signerad Dinero-PSBT</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="340"/>
-        <source>🔍 Analyze Dinero PSBT</source>
-        <translation>🔍 Analysera Dinero-PSBT</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="347"/>
-        <source>🔌 Sign via Connected USB</source>
-        <translation>🔌 Signera via ansluten USB</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="349"/>
         <source>Connect a USB device with direct PSBT-signing support in the USB tab, then sign the PSBT currently loaded here.</source>
         <translation>Anslut en USB-enhet med direkt stöd för PSBT-signering på USB-fliken och signera sedan den PSBT som är inläst här.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="352"/>
-        <source>✅ Finalize Dinero PSBT</source>
-        <translation>✅ Slutför Dinero-PSBT</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="354"/>
         <source>Attempt to finalize the current Partially Signed Dinero Transaction and extract a broadcastable transaction.</source>
         <translation>Försök slutföra den aktuella delvis signerade Dinero-transaktionen och extrahera en sändbar transaktion.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="357"/>
-        <source>📡 Broadcast Transaction</source>
-        <translation>📡 Sänd transaktion</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="359"/>
@@ -1603,11 +1420,6 @@ PSBT betyder här delvis signerad Dinero-transaktion. Det är en binär signerin
         <location filename="../src/hardwarewalletwidget.cpp" line="457"/>
         <source>Ready</source>
         <translation>Klar</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="385"/>
-        <source>📋 QR Code Workflow</source>
-        <translation>📋 QR-kodsflöde</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="387"/>
@@ -1636,24 +1448,9 @@ PSBT betyder här delvis signerad Dinero-transaktion. Det är en binär signerin
         <translation>Klistra in en delvis signerad Dinero-transaktion här...</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="421"/>
-        <source>📱 QR Code Display</source>
-        <translation>📱 QR-kodsvisning</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="429"/>
         <source>QR code will appear here</source>
         <translation>QR-koden visas här</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="441"/>
-        <source>📤 Show QR Code</source>
-        <translation>📤 Visa QR-kod</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="447"/>
-        <source>📥 Scan Signed QR</source>
-        <translation>📥 Skanna signerad QR-kod</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="450"/>
@@ -1697,11 +1494,6 @@ PSBT betyder här delvis signerad Dinero-transaktion. Det är en binär signerin
         <translation>Analyserar Dinero-PSBT innan QR-koden visas...</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="595"/>
-        <source>🔌 USB Hardware Wallets</source>
-        <translation>🔌 USB-hårdvaruplånböcker</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="597"/>
         <source>Current USB status:
 • Device detection is experimental and depends on backend USB support
@@ -1723,25 +1515,9 @@ Click &apos;Detect Devices&apos; to check whether this daemon build can see conn
 Klicka på ”Identifiera enheter” för att se om den här demonbygget kan se anslutna USB-plånböcker.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="612"/>
-        <source>🔍 Device Detection</source>
-        <translation>🔍 Enhetsidentifiering</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="615"/>
         <source>Connected Devices:</source>
         <translation>Anslutna enheter:</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="621"/>
-        <source>🔄 Detect Devices</source>
-        <translation>🔄 Identifiera enheter</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="625"/>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1582"/>
-        <source>🔌 Connect</source>
-        <translation>🔌 Anslut</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="628"/>
@@ -1749,29 +1525,14 @@ Klicka på ”Identifiera enheter” för att se om den här demonbygget kan se 
         <translation>Öppna en session med en USB-enhet som stöds efter identifiering. Direkt signering beror på enhetstypen.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="651"/>
-        <source>🏷️ Address Verification</source>
-        <translation>🏷️ Adressverifiering</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="654"/>
         <source>Derivation Path:</source>
         <translation>Härledningssökväg:</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="661"/>
-        <source>📥 Get Address</source>
-        <translation>📥 Hämta adress</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="663"/>
         <source>Fetch the address for the derivation path from the active USB session.</source>
         <translation>Hämta adressen för härledningssökvägen från den aktiva USB-sessionen.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="666"/>
-        <source>👁️ Verify on Device</source>
-        <translation>👁️ Verifiera på enheten</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="668"/>
@@ -1785,11 +1546,6 @@ Klicka på ”Identifiera enheter” för att se om den här demonbygget kan se 
         <translation>Ingen adress har hämtats ännu.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="682"/>
-        <source>🧾 Watch-Only Descriptor Export</source>
-        <translation>🧾 Export av deskriptorer enbart för bevakning</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="685"/>
         <source>Account Path:</source>
         <translation>Kontosökväg:</translation>
@@ -1800,19 +1556,9 @@ Klicka på ”Identifiera enheter” för att se om den här demonbygget kan se 
         <translation>Deskriptorpolicy:</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="699"/>
-        <source>🧾 Export Account Descriptors</source>
-        <translation>🧾 Exportera kontodeskriptorer</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="701"/>
         <source>Export receive/change descriptors and the account xpub from the active USB session.</source>
         <translation>Exportera mottagnings-/växeldeskriptorer och kontots xpub från den aktiva USB-sessionen.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="704"/>
-        <source>📥 Import Into Active Wallet</source>
-        <translation>📥 Importera till den aktiva plånboken</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="706"/>
@@ -1828,11 +1574,6 @@ Klicka på ”Identifiera enheter” för att se om den här demonbygget kan se 
         <location filename="../src/hardwarewalletwidget.cpp" line="724"/>
         <source>USB capability unknown until detection runs</source>
         <translation>USB-funktionerna är okända tills identifiering har körts</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="729"/>
-        <source>📝 Activity Log</source>
-        <translation>📝 Aktivitetslogg</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="761"/>
@@ -1865,36 +1606,6 @@ Klicka på ”Identifiera enheter” för att se om den här demonbygget kan se 
         <translation>Sänder den slutgiltiga transaktionen...</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="891"/>
-        <source>🔍 Detecting USB hardware wallets...</source>
-        <translation>🔍 Identifierar USB-hårdvaruplånböcker...</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="902"/>
-        <source>🔌 Disconnecting active USB session...</source>
-        <translation>🔌 Kopplar från den aktiva USB-sessionen...</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="925"/>
-        <source>🔌 Opening USB session...</source>
-        <translation>🔌 Öppnar USB-session...</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="952"/>
-        <source>📥 Fetching address from active USB session...</source>
-        <translation>📥 Hämtar adress från den aktiva USB-sessionen...</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="982"/>
-        <source>👁️ Waiting for device address confirmation...</source>
-        <translation>👁️ Väntar på adressbekräftelse från enheten...</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1008"/>
-        <source>🧾 Exporting account descriptors...</source>
-        <translation>🧾 Exporterar kontodeskriptorer...</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1025"/>
         <source>Import Watch-Only Descriptors</source>
         <translation>Importera deskriptorer enbart för bevakning</translation>
@@ -1905,156 +1616,14 @@ Klicka på ”Identifiera enheter” för att se om den här demonbygget kan se 
         <translation>Vill du importera de exporterade mottagnings-/växeldeskriptorerna till den inlästa plånboken som deskriptorer enbart för bevakning?</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1033"/>
-        <source>📥 Importing watch-only descriptors into the active wallet...</source>
-        <translation>📥 Importerar deskriptorer enbart för bevakning till den aktiva plånboken...</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1116"/>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1196"/>
-        <source>❌ PSBT analysis failed; QR was not displayed.</source>
-        <translation>❌ PSBT-analysen misslyckades; ingen QR-kod visades.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1128"/>
-        <source>❌ USB operation failed</source>
-        <translation>❌ USB-åtgärden misslyckades</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1131"/>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1249"/>
-        <source>❌ USB signing failed</source>
-        <translation>❌ USB-signeringen misslyckades</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1135"/>
-        <source>❌ Operation failed</source>
-        <translation>❌ Åtgärden misslyckades</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1153"/>
-        <source>✅ Export complete</source>
-        <translation>✅ Exporten är klar</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1157"/>
-        <source>❌ Export failed</source>
-        <translation>❌ Exporten misslyckades</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1167"/>
-        <source>❌ Import failed</source>
-        <translation>❌ Importen misslyckades</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1184"/>
-        <source>✅ Analysis complete; QR ready</source>
-        <translation>✅ Analysen är klar; QR-koden är redo</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1189"/>
-        <source>✅ Analysis complete</source>
-        <translation>✅ Analysen är klar</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1194"/>
-        <source>❌ Analysis failed</source>
-        <translation>❌ Analysen misslyckades</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1266"/>
-        <source>⚠️ No address returned</source>
-        <translation>⚠️ Ingen adress returnerades</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1267"/>
         <source>No address returned.</source>
         <translation>Ingen adress returnerades.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1314"/>
-        <source>✅ Account descriptors exported</source>
-        <translation>✅ Kontodeskriptorerna har exporterats</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1322"/>
-        <source>⚠️ Descriptor import returned an unexpected response</source>
-        <translation>⚠️ Deskriptorimporten gav ett oväntat svar</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1328"/>
-        <source>⚠️ Descriptor import returned incomplete results</source>
-        <translation>⚠️ Deskriptorimporten gav ofullständiga resultat</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1352"/>
-        <source>❌ Watch-only descriptor import failed</source>
-        <translation>❌ Importen av deskriptorer enbart för bevakning misslyckades</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1357"/>
-        <source>✅ Watch-only descriptors imported into the active wallet</source>
-        <translation>✅ Deskriptorer enbart för bevakning importerades till den aktiva plånboken</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1373"/>
-        <source>❌ Finalize failed</source>
-        <translation>❌ Slutförandet misslyckades</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1392"/>
-        <source>✅ Finalized. Ready to broadcast</source>
-        <translation>✅ Slutförd. Redo att sändas</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1395"/>
-        <source>⚠️ Finalization incomplete</source>
-        <translation>⚠️ Slutförandet är ofullständigt</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1406"/>
-        <source>❌ Broadcast failed</source>
-        <translation>❌ Sändningen misslyckades</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1436"/>
-        <source>⚠️ No USB hardware wallets found</source>
-        <translation>⚠️ Inga USB-hårdvaruplånböcker hittades</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1492"/>
-        <source>❌ Device detection failed</source>
-        <translation>❌ Enhetsidentifieringen misslyckades</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1561"/>
-        <source>ℹ️ USB session closed</source>
-        <translation>ℹ️ USB-sessionen stängdes</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1575"/>
-        <source>🔌 Disconnect</source>
-        <translation>🔌 Koppla från</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1576"/>
         <source>Close the active USB hardware-wallet session.</source>
         <translation>Stäng den aktiva sessionen för USB-hårdvaruplånboken.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1631"/>
-        <source>✅ Signed Dinero PSBT ready to broadcast</source>
-        <translation>✅ Den signerade Dinero-PSBT:n är redo att sändas</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1637"/>
-        <source>✅ Signed Dinero PSBT imported</source>
-        <translation>✅ Den signerade Dinero-PSBT:n har importerats</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1640"/>
-        <source>⚠️ Dinero PSBT still needs more signatures</source>
-        <translation>⚠️ Dinero-PSBT:n behöver fortfarande fler signaturer</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1656"/>
@@ -2329,8 +1898,8 @@ Klicka på ”Identifiera enheter” för att se om den här demonbygget kan se 
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1827"/>
-        <source>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;⚠️ &lt;b&gt;Avancerad funktion:&lt;/b&gt; använd bara detta om du har en Taproot-deskriptor (t.ex. från en brytningsinstallation eller en annan plånbok). För de flesta användare rekommenderas återställning från en fröfras.&lt;/p&gt;</translation>
+        <source>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;&lt;b&gt;Avancerad funktion:&lt;/b&gt; använd bara detta om du har en Taproot-deskriptor (t.ex. från en brytningsinstallation eller en annan plånbok). För de flesta användare rekommenderas återställning från en fröfras.&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1837"/>
@@ -2454,8 +2023,8 @@ Vänta – stäng INTE och starta INTE om. Plånboken öppnas automatiskt när n
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2126"/>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 Försöker skanna blockkedjan igen...</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>Försöker skanna blockkedjan igen...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2203"/>
@@ -2563,11 +2132,6 @@ Vänta – stäng INTE och starta INTE om. Plånboken öppnas automatiskt när n
         <translation>Kryptera plånbok</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2515"/>
-        <source>Network Info</source>
-        <translation>Nätverksinformation</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2519"/>
         <source>Height: -</source>
         <translation>Höjd: -</translation>
@@ -2602,11 +2166,6 @@ Vänta – stäng INTE och starta INTE om. Plånboken öppnas automatiskt när n
         <location filename="../src/mainwindow.cpp" line="2525"/>
         <source>Next Reward: -</source>
         <translation>Nästa belöning: -</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2544"/>
-        <source>v7 Consensus Health</source>
-        <translation>Hälsa för v7-konsensus</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2553"/>
@@ -2657,21 +2216,6 @@ Vänta – stäng INTE och starta INTE om. Plånboken öppnas automatiskt när n
         <location filename="../src/mainwindow.cpp" line="2606"/>
         <source>Latest Blocks</source>
         <translation>Senaste block</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2615"/>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>De nyaste blocken från din nod. Dubbelklicka på ett block för att öppna det i utforskaren.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2621"/>
-        <source>Open Explorer</source>
-        <translation>Öppna utforskaren</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2623"/>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>Sök efter block, transaktioner och adresser i ett separat fönster.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2644"/>
@@ -2737,11 +2281,6 @@ Vänta – stäng INTE och starta INTE om. Plånboken öppnas automatiskt när n
         <translation>GPU-temp./fläkt: --</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2760"/>
-        <source>📦 Mempool</source>
-        <translation>📦 Mempool</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2765"/>
         <source>Loading…</source>
         <translation>Läser in…</translation>
@@ -2755,16 +2294,6 @@ Vänta – stäng INTE och starta INTE om. Plånboken öppnas automatiskt när n
         <location filename="../src/mainwindow.cpp" line="2782"/>
         <source>Transactions currently held by this local node</source>
         <translation>Transaktioner som den här lokala noden håller just nu</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2787"/>
-        <source>🌐 Peers</source>
-        <translation>🌐 Motparter</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2789"/>
-        <source>0 peers</source>
-        <translation>0 motparter</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2791"/>
@@ -2787,8 +2316,8 @@ Validering kräver den nodens autentiserade blockkedje-RPC.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2833"/>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ Senaste varningar</translation>
+        <source>Recent Alerts</source>
+        <translation>Senaste varningar</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2841"/>
@@ -2797,18 +2326,13 @@ Validering kräver den nodens autentiserade blockkedje-RPC.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2848"/>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 Exportera mätvärden (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>Exportera mätvärden (JSON/CSV)</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2860"/>
         <source>Overview</source>
         <translation>Översikt</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2869"/>
-        <source>🔐 HD Wallet</source>
-        <translation>🔐 HD-plånbok</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2877"/>
@@ -2819,21 +2343,6 @@ Validering kräver den nodens autentiserade blockkedje-RPC.</translation>
         <location filename="../src/mainwindow.cpp" line="2878"/>
         <source>Create a secure BIP-39 HD wallet with Taproot and quantum-safe address support</source>
         <translation>Skapa en säker BIP-39 HD-plånbok med stöd för Taproot och kvantsäkra adresser</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2881"/>
-        <source>🆕 Create Wallet / Emergency Restore</source>
-        <translation>🆕 Skapa plånbok / nödåterställning</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2882"/>
-        <source>🆕 Create/Restore Wallet</source>
-        <translation>🆕 Skapa/återställ plånbok</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2885"/>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 Skanna om plånboken</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2887"/>
@@ -2847,28 +2356,13 @@ Validering kräver den nodens autentiserade blockkedje-RPC.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2909"/>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Kompatibilitet för fröfras och adresser</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2913"/>
-        <source>&lt;b&gt;One seed, two address lanes.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores the same wallet across Dinero Qt and mobile. &lt;b&gt;BIP86 Taproot&lt;/b&gt; addresses (&lt;code&gt;din1p...&lt;/code&gt;) are the mobile-friendly payment lane. &lt;b&gt;Purpose 88 P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) are the quantum-safe lane using ML-DSA-65 signatures.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile (iOS Wallet) - seed-compatible Taproot payments; P2MR keys derive from the same seed as mobile support expands</source>
-        <translation>&lt;b&gt;En fröfras, två adresspår.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39-fröfrasen&lt;/b&gt; återställer samma plånbok i Dinero Qt och i mobilen. &lt;b&gt;BIP86 Taproot&lt;/b&gt;-adresser (&lt;code&gt;din1p...&lt;/code&gt;) är det mobilvänliga betalningsspåret. &lt;b&gt;P2MR-adresser med ändamål 88&lt;/b&gt; (&lt;code&gt;din1r...&lt;/code&gt;) är det kvantsäkra spåret med ML-DSA-65-signaturer.&lt;br&gt;&lt;br&gt;✅ Dator (Qt-plånboken) – fullständig nod, brytning, Taproot, kvantsäker mottagning och spendering med P2MR&lt;br&gt;✅ Mobil (iOS-plånboken) – fröfraskompatibla Taproot-betalningar; P2MR-nycklar härleds från samma fröfras i takt med att mobilstödet byggs ut</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2924"/>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 Säkerhetskopiering av fröfras / återställning i mobilen</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Kompatibilitet för fröfras och adresser</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2926"/>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
         <translation>Visa vägledning om säkerhetskopiering av fröfrasen. Härdade plånböcker tillåter kanske inte att fröfrasen exporteras igen efter installationen.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2933"/>
-        <source>💰 Balance</source>
-        <translation>💰 Saldo</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2940"/>
@@ -3044,8 +2538,8 @@ Välj privat eller transparent på fliken Skicka.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3201"/>
-        <source>📤 Send / Convert</source>
-        <translation>📤 Skicka / växla</translation>
+        <source>Send / Convert</source>
+        <translation>Skicka / växla</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3214"/>
@@ -3177,20 +2671,9 @@ Belopp och mottagare är publika. Välj privata förbehåll för betalningar til
         <translation>Ange Tapscript i hexformat...</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3483"/>
-        <location filename="../src/mainwindow.cpp" line="6434"/>
-        <source>📤 Send Transaction</source>
-        <translation>📤 Skicka transaktion</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3485"/>
         <source>Sign and broadcast with software wallet</source>
         <translation>Signera och sänd med programvaruplånboken</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3490"/>
-        <source>🔐 Hardware Wallet PSBT</source>
-        <translation>🔐 PSBT för hårdvaruplånbok</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3507"/>
@@ -3209,19 +2692,9 @@ Belopp och mottagare är publika. Välj privata förbehåll för betalningar til
         <translation>Skicka</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3531"/>
-        <source>📥 Receive</source>
-        <translation>📥 Ta emot</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3549"/>
         <source>Derive a new address of the currently selected type</source>
         <translation>Härled en ny adress av den valda typen</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3577"/>
-        <source>📋 Reload</source>
-        <translation>📋 Läs in igen</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3584"/>
@@ -3229,32 +2702,14 @@ Belopp och mottagare är publika. Välj privata förbehåll för betalningar til
         <translation>Ta emot</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3593"/>
-        <source>📜 Transaction History</source>
-        <translation>📜 Transaktionshistorik</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3598"/>
         <source>View:</source>
         <translation>Vy:</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3611"/>
-        <location filename="../src/mainwindow.cpp" line="3649"/>
-        <location filename="../src/mainwindow.cpp" line="4843"/>
-        <location filename="../src/mainwindow.cpp" line="4939"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Uppdatera</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3634"/>
         <source>Transactions</source>
         <translation>Transaktioner</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3644"/>
-        <source>🔗 Unspent Outputs (UTXOs)</source>
-        <translation>🔗 Ospenderade utdata (UTXO:er)</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3670"/>
@@ -3366,9 +2821,9 @@ Belopp och mottagare är publika. Välj privata förbehåll för betalningar til
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4077"/>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ Brytning&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Använd brytaren från kommandoraden:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generera en adress på fliken Plånbok&lt;/p&gt;&lt;p&gt;2. Kör i terminalen:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;Brytning&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Använd brytaren från kommandoraden:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generera en adress på fliken Plånbok&lt;/p&gt;&lt;p&gt;2. Kör i terminalen:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -3704,8 +3159,8 @@ Pool solo = brytaren äger blockets coinbase, men får ingenting om den inte hit
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4838"/>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 Anslutna motparter</translation>
+        <source>Connected Peers</source>
+        <translation>Anslutna motparter</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4844"/>
@@ -3744,8 +3199,8 @@ Pool solo = brytaren äger blockets coinbase, men får ingenting om den inte hit
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4897"/>
-        <source>❌ Disconnect</source>
-        <translation>❌ Koppla från</translation>
+        <source>Disconnect</source>
+        <translation>Koppla från</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4898"/>
@@ -3754,8 +3209,8 @@ Pool solo = brytaren äger blockets coinbase, men får ingenting om den inte hit
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4902"/>
-        <source>🚫 Ban</source>
-        <translation>🚫 Blockera</translation>
+        <source>Ban</source>
+        <translation>Blockera</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4903"/>
@@ -3764,8 +3219,8 @@ Pool solo = brytaren äger blockets coinbase, men får ingenting om den inte hit
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4908"/>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 Återanslut alla</translation>
+        <source>Reconnect All</source>
+        <translation>Återanslut alla</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4909"/>
@@ -3774,8 +3229,8 @@ Pool solo = brytaren äger blockets coinbase, men får ingenting om den inte hit
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4914"/>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 Kopiera diagnostik</translation>
+        <source>Copy Diagnostics</source>
+        <translation>Kopiera diagnostik</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4915"/>
@@ -3789,8 +3244,8 @@ Pool solo = brytaren äger blockets coinbase, men får ingenting om den inte hit
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4934"/>
-        <source>📋 Block Template</source>
-        <translation>📋 Blockmall</translation>
+        <source>Block Template</source>
+        <translation>Blockmall</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4940"/>
@@ -3879,13 +3334,13 @@ Pool solo = brytaren äger blockets coinbase, men får ingenting om den inte hit
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5142"/>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ Inställningar och säkerhetskopiering</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>Inställningar och säkerhetskopiering</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5149"/>
-        <source>📁 Node Runtime</source>
-        <translation>📁 Nodens körmiljö</translation>
+        <source>Node Runtime</source>
+        <translation>Nodens körmiljö</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5174"/>
@@ -3945,13 +3400,13 @@ Pool solo = brytaren äger blockets coinbase, men får ingenting om den inte hit
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5249"/>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 Öppna datakatalogen</translation>
+        <source>Open Data Directory</source>
+        <translation>Öppna datakatalogen</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5256"/>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ Öppna kedjedatabasen</translation>
+        <source>Open Chain Database</source>
+        <translation>Öppna kedjedatabasen</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5264"/>
@@ -3980,8 +3435,8 @@ Pool solo = brytaren äger blockets coinbase, men får ingenting om den inte hit
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5300"/>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 Utvecklarmeny</translation>
+        <source>Developer Menu</source>
+        <translation>Utvecklarmeny</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5304"/>
@@ -4020,8 +3475,8 @@ Pool solo = brytaren äger blockets coinbase, men får ingenting om den inte hit
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5394"/>
-        <source>💾 Backup</source>
-        <translation>💾 Säkerhetskopiering</translation>
+        <source>Backup</source>
+        <translation>Säkerhetskopiering</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5398"/>
@@ -4030,8 +3485,8 @@ Pool solo = brytaren äger blockets coinbase, men får ingenting om den inte hit
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5411"/>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 Säkerhetskopiera plånboksdata</translation>
+        <source>Backup Wallet Data</source>
+        <translation>Säkerhetskopiera plånboksdata</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5413"/>
@@ -4056,11 +3511,6 @@ Pool solo = brytaren äger blockets coinbase, men får ingenting om den inte hit
         <location filename="../src/mainwindow.cpp" line="5463"/>
         <source>Copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>Kopierar wallets/, hd_wallet/, plånboksregistret och den lokala SV2-poolnyckeln.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="5468"/>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ Säkerhetskopiera kedjedata</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5470"/>
@@ -4262,18 +3712,18 @@ Mobilvänliga mottagningsadresser härleds från samma BIP39-fröfras.</translat
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5986"/>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ Den nya adressen genererades!</translation>
+        <source>New address generated successfully!</source>
+        <translation>Den nya adressen genererades!</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5999"/>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ Adressgenereringen gav ett tomt resultat</translation>
+        <source>Address generation returned empty result</source>
+        <translation>Adressgenereringen gav ett tomt resultat</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6028"/>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ Privata mottagningsadresser är privata adresser som plånboken genererar. Kopiera adressen direkt eller se dess underliggande Taproot-detaljer ovan.</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>Privata mottagningsadresser är privata adresser som plånboken genererar. Kopiera adressen direkt eller se dess underliggande Taproot-detaljer ovan.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6040"/>
@@ -4297,8 +3747,8 @@ Mobilvänliga mottagningsadresser härleds från samma BIP39-fröfras.</translat
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6396"/>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ Plånboksskanningen är klar</translation>
+        <source>Wallet scan complete</source>
+        <translation>Plånboksskanningen är klar</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6412"/>
@@ -4308,13 +3758,13 @@ Mobilvänliga mottagningsadresser härleds från samma BIP39-fröfras.</translat
     <message>
         <location filename="../src/mainwindow.cpp" line="6502"/>
         <location filename="../src/mainwindow.cpp" line="6614"/>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ Transaktionen skickades!</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>Transaktionen skickades!</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6526"/>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ Transaktionen har skapats och signerats! Sänder...</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>Transaktionen har skapats och signerats! Sänder...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="7182"/>
@@ -4331,28 +3781,6 @@ Mobilvänliga mottagningsadresser härleds från samma BIP39-fröfras.</translat
         <location filename="../src/mainwindow.cpp" line="7188"/>
         <source>Local node returned an invalid response</source>
         <translation>Den lokala noden gav ett ogiltigt svar</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7321"/>
-        <source>Poor connectivity</source>
-        <translation>Dålig anslutning</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7324"/>
-        <source>Good connectivity</source>
-        <translation>God anslutning</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7364"/>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>Dinero Core rapporterar för närvarande tidsstämplar för motparternas aktivitet, inte pinglatens per motpart.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7454"/>
-        <location filename="../src/mainwindow.cpp" line="8480"/>
-        <location filename="../src/mainwindow.cpp" line="16928"/>
-        <source>✅ Fully synced!</source>
-        <translation>✅ Helt synkroniserad!</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="7469"/>
@@ -4433,12 +3861,6 @@ Mobilvänliga mottagningsadresser härleds från samma BIP39-fröfras.</translat
         <translation>Dubbelklicka för att lägga till en etikett</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="7942"/>
-        <location filename="../src/mainwindow.cpp" line="8038"/>
-        <source>📋 Copy</source>
-        <translation>📋 Kopiera</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="8086"/>
         <source>Mempool: unavailable</source>
         <translation>Mempool: inte tillgänglig</translation>
@@ -4470,8 +3892,8 @@ Mobilvänliga mottagningsadresser härleds från samma BIP39-fröfras.</translat
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="8277"/>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 Välkommen till Dinero!&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Välkommen till Dinero!&lt;/h2&gt;</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="8373"/>
@@ -4826,8 +4248,8 @@ Brytningsbelöningar skickas till plånbokens Taproot-adress.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11743"/>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ GPU initieras...</translation>
+        <source>GPU Initializing...</source>
+        <translation>GPU initieras...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11815"/>
@@ -4874,8 +4296,8 @@ Ange poolens slutpunkt på fliken Brytning, till exempel:
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11990"/>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ Initierar...</translation>
+        <source>Initializing...</source>
+        <translation>Initierar...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="12094"/>
@@ -5004,8 +4426,8 @@ Det kan ta tid och låsa vissa plånboksåtgärder tills det är klart.</transla
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="12942"/>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ Plånboken är osynkroniserad med kedjan: de valda indata finns inte i den aktiva UTXO-uppsättningen. Skanna om plånboken och försök igen.</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>Plånboken är osynkroniserad med kedjan: de valda indata finns inte i den aktiva UTXO-uppsättningen. Skanna om plånboken och försök igen.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="12957"/>
@@ -5246,11 +4668,11 @@ Vill du fortsätta?</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="13766"/>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click &apos;Start Daemon&apos; when ready to restart.</source>
-        <translation>✅ Alla demonprocesser stoppades
+        <translation>Alla demonprocesser stoppades
 
 Databasfilerna är upplåsta.
 Klicka på ”Starta demonen” när du är redo att starta om.</translation>
@@ -5288,11 +4710,11 @@ Klicka på ”Starta demonen” när du är redo att starta om.</translation>
     <message>
         <location filename="../src/mainwindow.cpp" line="13923"/>
         <location filename="../src/mainwindow.cpp" line="13981"/>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ Plånboken är inte krypterad.
+        <translation>Plånboken är inte krypterad.
 
 Ingen upplåsning behövs.
 Använd Kryptera plånbok för att skydda de privata nycklarna.</translation>
@@ -5317,19 +4739,6 @@ Använd Kryptera plånbok för att skydda de privata nycklarna.</translation>
         <translation>Klart</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="13956"/>
-        <source>✅ Wallet unlocked successfully!
-
-• Taproot signing is now enabled
-• Wallet will auto-lock in 1 hour
-• You can now spend P2TR outputs and sign transactions</source>
-        <translation>✅ Plånboken låstes upp!
-
-• Taproot-signering är nu aktiverad
-• Plånboken låses automatiskt om 1 timme
-• Du kan nu spendera P2TR-utdata och signera transaktioner</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="13991"/>
         <location filename="../src/mainwindow.cpp" line="14022"/>
         <location filename="../src/mainwindow.cpp" line="14341"/>
@@ -5344,12 +4753,12 @@ Använd Kryptera plånbok för att skydda de privata nycklarna.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14029"/>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 Plånboken låstes!
+        <translation>Plånboken låstes!
 
 • Taproot-signering är nu inaktiverad
 • De privata nycklarna är skyddade
@@ -5389,8 +4798,8 @@ Använd Kryptera plånbok för att skydda de privata nycklarna.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14204"/>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ Välj eller lås upp en plånbok för att skicka transaktioner</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>Välj eller lås upp en plånbok för att skicka transaktioner</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14245"/>
@@ -5494,23 +4903,23 @@ Använd Kryptera plånbok för att skydda de privata nycklarna.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14508"/>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ Skapa eller återställ en plånbok för att skicka transaktioner</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>Skapa eller återställ en plånbok för att skicka transaktioner</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14511"/>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 Omskanning av blockkedjan pågår... Vänta.</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>Omskanning av blockkedjan pågår... Vänta.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14514"/>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 Plånboken är låst. Lås upp den för att skicka transaktioner.</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>Plånboken är låst. Lås upp den för att skicka transaktioner.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14525"/>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ Plånboken är upplåst. Redo att skicka transaktioner.</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>Plånboken är upplåst. Redo att skicka transaktioner.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14548"/>
@@ -5524,7 +4933,7 @@ Använd Kryptera plånbok för att skydda de privata nycklarna.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14570"/>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -5533,7 +4942,7 @@ Använd Kryptera plånbok för att skydda de privata nycklarna.</translation>
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  Du är på väg att kryptera din plånbok.
+        <translation>Du är på väg att kryptera din plånbok.
 
 • Du behöver ett lösenord för att låsa upp och spendera mynt
 • Plånboken låses efter krypteringen
@@ -5572,20 +4981,20 @@ Consider using a longer, stronger password.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14649"/>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ Plånboken krypterades!
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>Plånboken krypterades!
 
 • Din plånbok är nu låst och skyddad
 • Taproot-signering kräver upplåsning med lösenord
 • Du behöver ditt lösenord för att spendera medel
 
-🚨 VIKTIGT: kontrollera att du har sparat din 12-ords fröfras!</translation>
+VIKTIGT: kontrollera att du har sparat din 12-ords fröfras!</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14674"/>
@@ -5601,10 +5010,10 @@ Consider using a longer, stronger password.</source>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14720"/>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ Adressgenereringen gav en tom adress.
+        <translation>Adressgenereringen gav en tom adress.
 
 Kontrollera plånbokens tillstånd och försök igen.</translation>
     </message>
@@ -5615,8 +5024,8 @@ Kontrollera plånbokens tillstånd och försök igen.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14772"/>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ Fel: en mottagaradress krävs</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>Fel: en mottagaradress krävs</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14781"/>
@@ -5625,20 +5034,20 @@ Kontrollera plånbokens tillstånd och försök igen.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14786"/>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ Fel: beloppet måste vara större än 0</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>Fel: beloppet måste vara större än 0</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14830"/>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ Fel: skyddsdestinationen måste vara en skyddad dins1-adress.
+        <translation>Fel: skyddsdestinationen måste vara en skyddad dins1-adress.
 Lämna mottagarfältet tomt för att skydda medlen till ditt eget privata spår.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14838"/>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ Fel: plånboken är låst. Lås upp den först.</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>Fel: plånboken är låst. Lås upp den först.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14841"/>
@@ -5647,23 +5056,23 @@ Lämna mottagarfältet tomt för att skydda medlen till ditt eget privata spår.
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14877"/>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 Skapar PSBT för hårdvaruplånboken...</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>Skapar PSBT för hårdvaruplånboken...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14922"/>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ Fel: det gick inte att förbereda signeringsflödet för hårdvaruplånboken</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>Fel: det gick inte att förbereda signeringsflödet för hårdvaruplånboken</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14943"/>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ PSBT för hårdvaruplånbok kan ännu inte spendera P2MR-indata.</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>PSBT för hårdvaruplånbok kan ännu inte spendera P2MR-indata.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15031"/>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ Transaktionen med hårdvaruplånboken skickades!</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>Transaktionen med hårdvaruplånboken skickades!</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15064"/>
@@ -5672,8 +5081,8 @@ Lämna mottagarfältet tomt för att skydda medlen till ditt eget privata spår.
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15076"/>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 Behandlar transaktionen...</translation>
+        <source>Processing transaction...</source>
+        <translation>Behandlar transaktionen...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15081"/>
@@ -5688,8 +5097,8 @@ Lämna mottagarfältet tomt för att skydda medlen till ditt eget privata spår.
     <message>
         <location filename="../src/mainwindow.cpp" line="15115"/>
         <location filename="../src/mainwindow.cpp" line="15143"/>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ Kontraktsbeloppet är för litet efter den fasta spenderingsavgiften.</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>Kontraktsbeloppet är för litet efter den fasta spenderingsavgiften.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15130"/>
@@ -5698,13 +5107,13 @@ Lämna mottagarfältet tomt för att skydda medlen till ditt eget privata spår.
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15138"/>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ Det relativa tidslåset måste vara mellan 1 och 65 535 block.</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>Det relativa tidslåset måste vara mellan 1 och 65 535 block.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15186"/>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ Okänd kontraktsmall; vägrar skapa ett reservskript.</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>Okänd kontraktsmall; vägrar skapa ett reservskript.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15205"/>
@@ -5907,8 +5316,8 @@ Label,Address</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="16078"/>
-        <source>✅ Synced</source>
-        <translation>✅ Synkroniserad</translation>
+        <source>Synced</source>
+        <translation>Synkroniserad</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="16120"/>
@@ -5992,8 +5401,8 @@ För äldre versioner som saknar uppgiften visas —.</translation>
         <translation>Återställningsfrasens kompatibilitet</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;Spara en säkerhetskopia av plånboken och din återställningsfras.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39-frasen&lt;/b&gt; återställer BIP86 Taproot-adresser (&lt;code&gt;din1p...&lt;/code&gt;) i dator- och mobilplånböcker med stöd för detta. &lt;b&gt;P2MR&lt;/b&gt;-Adresser (&lt;code&gt;din1r...&lt;/code&gt;) använder kvantsäkra nycklar. P2MR-nycklarna härleds från samma fras. När du återställer frasen får du tillbaka nycklarna och tillhörande medel. Återställningen kontrollerar P2MR-adresser tills den hittar 20 oanvända i följd. Den här frasen omfattar inte P2MR-nycklar som importerats från en annan fras. Återställ dem från plånbokens säkerhetskopia.&lt;br&gt;&lt;br&gt;✅ Dator (Qt Wallet) — fullständig nod, mining, Taproot, kvantsäker mottagning och överföring med P2MR&lt;br&gt;✅ Mobil — Taproot-betalningar med samma fras i appar som stöds</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Spara en säkerhetskopia av plånboken och din återställningsfras.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39-frasen&lt;/b&gt; återställer BIP86 Taproot-adresser (&lt;code&gt;din1p...&lt;/code&gt;) i dator- och mobilplånböcker med stöd för detta. &lt;b&gt;P2MR&lt;/b&gt;-Adresser (&lt;code&gt;din1r...&lt;/code&gt;) använder kvantsäkra nycklar. P2MR-nycklarna härleds från samma fras. När du återställer frasen får du tillbaka nycklarna och tillhörande medel. Återställningen kontrollerar P2MR-adresser tills den hittar 20 oanvända i följd. Den här frasen omfattar inte P2MR-nycklar som importerats från en annan fras. Återställ dem från plånbokens säkerhetskopia.&lt;br&gt;&lt;br&gt;Dator (Qt Wallet) — fullständig nod, mining, Taproot, kvantsäker mottagning och överföring med P2MR&lt;br&gt;Mobil — Taproot-betalningar med samma fras i appar som stöds</translation>
     </message>
     <message>
         <source>Awaiting wallet</source>
@@ -6448,10 +5857,6 @@ Ange destinationsadress:</translation>
         <translation>&lt;b&gt;Säkerhetskopia av plånboken:&lt;/b&gt; stoppa först bakgrundsprocessen och kopiera sedan plånboksdatabaser, HD-plånbokens tillstånd och plånboksregistret. Den här frasen omfattar inte P2MR-nycklar som importerats från en annan fras. Återställ dem från plånbokens säkerhetskopia. &lt;b&gt;Kopia av kedjan:&lt;/b&gt; valfri och kan bli stor. Kedjan kan alltid byggas upp igen genom ny synkronisering.</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>Aktivitet</translation>
-    </message>
-    <message>
         <source>Live node participation status. Manage Tor and relay controls in Settings → Network &amp; Privacy.</source>
         <translation>Nodens aktuella deltagande. Hantera Tor och vidarebefordran under Inställningar → Nätverk och integritet.</translation>
     </message>
@@ -6494,10 +5899,6 @@ Ange destinationsadress:</translation>
     <message>
         <source>Location</source>
         <translation>Plats</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>Senast sedd</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -6920,8 +6321,8 @@ Ange destinationsadress:</translation>
         <translation>timmar (uppskattat)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ Sändningen med hårdvaruplånbok är förberedd. Fortsätt på fliken Hårdvara.</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>Sändningen med hårdvaruplånbok är förberedd. Fortsätt på fliken Hårdvara.</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -7067,38 +6468,105 @@ Ange destinationsadress:</translation>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>En betalning kan bara ta en del av dina mynt. Skicka resten med en annan betalning.</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 av %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1 av %2 bekräftelser</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>Alla betalningar</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>Bekräftad</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>Hur den här noden kontrollerar mynten i varje block och vad den behöver för det.</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>Inget skickat eller mottaget ännu.</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>Bara miningbelöningar på sistone. Äldre betalningar finns under Alla betalningar.</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>Senaste betalningar</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>Andelen av den här plånbokens mynt på kvantresistenta (P2MR) adresser.</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>Väntar på din plånbok</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>Det du senast skickade och tog emot.</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>Mynt och halvering</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>Vart och ett av dem har minats. Inget skapades i förväg.</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>Vad ett block betalar genom åren. Den fyllda delen är alla mynt som minats hittills.</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>Öppna mining</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>%1% av vägen. Ett block betalar %2 DIN nu och %3 DIN efteråt.</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>Den här datorn minar inte.</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>%1% av nätverkets hastighet.</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>I genomsnitt ett block på %1.</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Senast sedd</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>Dinero Core rapporterar för närvarande tidsstämplar för motparternas aktivitet, inte pinglatens per motpart.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Aktivitet</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>Detaljer om peers</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
     <message>
-        <location filename="../src/marketplacewidget.cpp" line="47"/>
-        <source>&lt;h2&gt;🛒 P2P Marketplace&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🛒 P2P-marknadsplats&lt;/h2&gt;</translation>
-    </message>
-    <message>
         <location filename="../src/marketplacewidget.cpp" line="48"/>
         <source>Loading...</source>
         <translation>Läser in...</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="51"/>
-        <source>➕ Create Offer</source>
-        <translation>➕ Skapa erbjudande</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="54"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Uppdatera</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="55"/>
-        <source>📋 My Offers</source>
-        <translation>📋 Mina erbjudanden</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="56"/>
-        <source>🤝 My Trades</source>
-        <translation>🤝 Mina affärer</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="79"/>
@@ -7109,11 +6577,6 @@ Ange destinationsadress:</translation>
         <location filename="../src/marketplacewidget.cpp" line="100"/>
         <source>Search offers by keyword...</source>
         <translation>Sök efter erbjudanden med nyckelord...</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="102"/>
-        <source>🔍 Search</source>
-        <translation>🔍 Sök</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="131"/>
@@ -7134,11 +6597,6 @@ Ange destinationsadress:</translation>
         <location filename="../src/marketplacewidget.cpp" line="182"/>
         <source>Selected Offer Details</source>
         <translation>Detaljer för valt erbjudande</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="195"/>
-        <source>📊 View Seller Reputation</source>
-        <translation>📊 Visa säljarens anseende</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="200"/>
@@ -7181,50 +6639,15 @@ Ange destinationsadress:</translation>
         <translation>&lt;b&gt;Säljarens anseende:&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/marketplacewidget.cpp" line="229"/>
-        <source>✅ Accept Offer</source>
-        <translation>✅ Acceptera erbjudandet</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="233"/>
-        <source>🔍 View Full Details</source>
-        <translation>🔍 Visa fullständiga detaljer</translation>
-    </message>
-    <message>
         <location filename="../src/marketplacewidget.cpp" line="252"/>
         <location filename="../src/marketplacewidget.cpp" line="325"/>
         <source>Status:</source>
         <translation>Status:</translation>
     </message>
     <message>
-        <location filename="../src/marketplacewidget.cpp" line="293"/>
-        <source>❌ Cancel Offer</source>
-        <translation>❌ Avbryt erbjudandet</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="297"/>
-        <source>✏️ Update Offer</source>
-        <translation>✏️ Uppdatera erbjudandet</translation>
-    </message>
-    <message>
         <location filename="../src/marketplacewidget.cpp" line="318"/>
         <source>Role:</source>
         <translation>Roll:</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="364"/>
-        <source>✅ Complete Trade</source>
-        <translation>✅ Slutför affären</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="368"/>
-        <source>⚠️ Open Dispute</source>
-        <translation>⚠️ Öppna tvist</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="372"/>
-        <source>🔍 View Details</source>
-        <translation>🔍 Visa detaljer</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="390"/>
@@ -7265,11 +6688,6 @@ Ange destinationsadress:</translation>
         <location filename="../src/marketplacewidget.cpp" line="409"/>
         <source>&lt;b&gt;Rating Distribution:&lt;/b&gt;</source>
         <translation>&lt;b&gt;Fördelning av omdömen:&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="415"/>
-        <source>🔍 View Other User&apos;s Reputation</source>
-        <translation>🔍 Visa en annan användares anseende</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="529"/>
@@ -7502,42 +6920,22 @@ Ange destinationsadress:</translation>
         <translation>Det gick inte att skapa fakturan</translation>
     </message>
     <message>
-        <location filename="../src/paymentswidget.cpp" line="505"/>
-        <source>❌ Failed to create invoice</source>
-        <translation>❌ Det gick inte att skapa fakturan</translation>
-    </message>
-    <message>
         <location filename="../src/paymentswidget.cpp" line="540"/>
         <source>100% ARP</source>
         <translation>100 % ankarreferenspris</translation>
-    </message>
-    <message>
-        <location filename="../src/paymentswidget.cpp" line="542"/>
-        <source>📌 Pure ARP (pre-launch)</source>
-        <translation>📌 Rent ankarreferenspris (före lansering)</translation>
     </message>
     <message>
         <location filename="../src/paymentswidget.cpp" line="544"/>
         <source>100% Market</source>
         <translation>100 % marknad</translation>
     </message>
-    <message>
-        <location filename="../src/paymentswidget.cpp" line="546"/>
-        <source>📈 Market-driven pricing</source>
-        <translation>📈 Marknadsstyrd prissättning</translation>
-    </message>
-    <message>
-        <location filename="../src/paymentswidget.cpp" line="553"/>
-        <source>🔄 Blended pricing (transitioning)</source>
-        <translation>🔄 Blandad prissättning (under övergång)</translation>
-    </message>
 </context>
 <context>
     <name>PoolPanel</name>
     <message>
         <location filename="../src/poolpanel.cpp" line="120"/>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 Pool&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Pool&lt;/h2&gt;</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="126"/>
@@ -7988,6 +7386,18 @@ Ange destinationsadress:</translation>
         <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Noden returnerade inget giltigt bekräftat oförbrukat saldo.&lt;/span&gt;</translation>
     </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>Bryt med poolen</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>Miners i en pool letar efter block tillsammans och delar varje belöning efter det arbete var och en har gjort. Du får små belopp ofta, direkt från blocket till din egen adress. Dinero-poolen behåller en avgift på 10%.</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>Ställ in poolmining</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -8186,11 +7596,6 @@ Vill du rensa kedjedata och starta om med en ny synkronisering?</translation>
         <translation>Skapa en namngiven plånbok från en befintlig BIP-39-fröfras</translation>
     </message>
     <message>
-        <location filename="../src/walletwizard.cpp" line="1165"/>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Existing wallet names cannot be overwritten from this wizard.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;Endast återställning:&lt;/b&gt; återställning skapar en ny namngiven plånbok från din fröfras.&lt;br&gt;&lt;br&gt;Befintliga plånboksnamn kan inte skrivas över från den här guiden.&lt;br&gt;&lt;br&gt;📱 Import från iOS-plånboken: ange din 12-ords fröfras nedan endast vid migrering eller återställning.</translation>
-    </message>
-    <message>
         <location filename="../src/walletwizard.cpp" line="1174"/>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
         <translation>Ange din fröfras nedan (ett ord per rad eller alla på en rad, åtskilda med mellanslag):</translation>
@@ -8241,13 +7646,13 @@ able
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1241"/>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ Formatet ser giltigt ut – fullständig validering vid Nästa &gt;</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>Formatet ser giltigt ut – fullständig validering vid Nästa &gt;</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1244"/>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ Ogiltig fröfras (måste bestå av 12/15/18/21/24 giltiga BIP-39-ord)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>Ogiltig fröfras (måste bestå av 12/15/18/21/24 giltiga BIP-39-ord)</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1281"/>
@@ -8279,16 +7684,16 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
 Kontrollera att du har angett en giltig BIP-39-fröfras med 12/15/18/21/24 ord.</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;Endast för återställning:&lt;/b&gt; frasen skapar en ny namngiven plånbok.&lt;br&gt;&lt;br&gt;Den läggs bredvid befintliga plånböcker. Inget skrivs över.&lt;br&gt;&lt;br&gt;📱 Import från iOS-plånbok — ange dina 12 ord nedan endast vid flytt eller återställning.</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;Endast för återställning:&lt;/b&gt; frasen skapar en ny namngiven plånbok.&lt;br&gt;&lt;br&gt;Den läggs bredvid befintliga plånböcker. Inget skrivs över.&lt;br&gt;&lt;br&gt;Import från iOS-plånbok — ange dina 12 ord nedan endast vid flytt eller återställning.</translation>
     </message>
     <message>
         <source>Restore Not Complete</source>
         <translation>Återställningen är inte klar</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ Noden återställer fortfarande. Följ förloppet i Plånbok. Vänta lite och kontrollera plånbokslistan innan du försöker igen.</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>Noden återställer fortfarande. Följ förloppet i Plånbok. Vänta lite och kontrollera plånbokslistan innan du försöker igen.</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -8375,19 +7780,14 @@ Du behöver lösenordet för att låsa upp plånboken och skicka mynt.</translat
         <translation>Ange lösenordet igen</translation>
     </message>
     <message>
-        <location filename="../src/walletwizard.cpp" line="1432"/>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; If you forget this password, you&apos;ll need your seed phrase to restore your wallet.</source>
-        <translation>⚠️ &lt;b&gt;Viktigt:&lt;/b&gt; om du glömmer det här lösenordet behöver du din fröfras för att återställa plånboken.</translation>
-    </message>
-    <message>
         <location filename="../src/walletwizard.cpp" line="1457"/>
-        <source>✅ Passwords match</source>
-        <translation>✅ Lösenorden stämmer överens</translation>
+        <source>Passwords match</source>
+        <translation>Lösenorden stämmer överens</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1460"/>
-        <source>❌ Passwords don&apos;t match</source>
-        <translation>❌ Lösenorden stämmer inte överens</translation>
+        <source>Passwords don&apos;t match</source>
+        <translation>Lösenorden stämmer inte överens</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1507"/>
@@ -8418,8 +7818,8 @@ Please try again.</source>
 Försök igen.</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;Viktigt:&lt;/b&gt; Förvara återställningsfrasen säkert. Återställningsfrasen återställer dina Taproot- och P2MR-adresser och tillhörande medel. Endast P2MR-nycklar som importerats från en annan fras kräver även en säkerhetskopia av plånboken.</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;Viktigt:&lt;/b&gt; Förvara återställningsfrasen säkert. Återställningsfrasen återställer dina Taproot- och P2MR-adresser och tillhörande medel. Endast P2MR-nycklar som importerats från en annan fras kräver även en säkerhetskopia av plånboken.</translation>
     </message>
 </context>
 <context>
@@ -8593,13 +7993,13 @@ Försök igen.</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="324"/>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ Privata betalningar är aktiverade av demonen</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>Privata betalningar är aktiverade av demonen</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="329"/>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 Plånboken är låst – lås upp den för att fortsätta med privata betalningar.</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>Plånboken är låst – lås upp den för att fortsätta med privata betalningar.</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="617"/>
@@ -8776,13 +8176,13 @@ Försök igen.</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="214"/>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 Likviditetsvalv&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Likviditetsvalv&lt;/h2&gt;</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="215"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Uppdatera</translation>
+        <source>Refresh</source>
+        <translation>Uppdatera</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="222"/>
@@ -9030,18 +8430,18 @@ Försök igen.</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="451"/>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 Skapa en ny plånbok</translation>
+        <source>Create a new wallet</source>
+        <translation>Skapa en ny plånbok</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="452"/>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ Nödåterställning från fröfras</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>Nödåterställning från fröfras</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="453"/>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 Importera Taproot-deskriptor (avancerat)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>Importera Taproot-deskriptor (avancerat)</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="465"/>
@@ -9153,11 +8553,6 @@ Läs in en plånbok först, eller avbryt det här installationsflödet och öppn
 <context>
     <name>dinero::LightningWidget</name>
     <message>
-        <location filename="../src/lightningwidget.cpp" line="49"/>
-        <source>⚡ Lightning Network</source>
-        <translation>⚡ Lightning Network</translation>
-    </message>
-    <message>
         <location filename="../src/lightningwidget.cpp" line="73"/>
         <source>Channel Statistics</source>
         <translation>Kanalstatistik</translation>
@@ -9238,15 +8633,6 @@ Läs in en plånbok först, eller avbryt det här installationsflödet och öppn
         <translation>Tvingad stängning (nödfall)</translation>
     </message>
     <message>
-        <location filename="../src/lightningwidget.cpp" line="136"/>
-        <location filename="../src/lightningwidget.cpp" line="268"/>
-        <location filename="../src/lightningwidget.cpp" line="304"/>
-        <location filename="../src/lightningwidget.cpp" line="361"/>
-        <location filename="../src/lightningwidget.cpp" line="475"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Uppdatera</translation>
-    </message>
-    <message>
         <location filename="../src/lightningwidget.cpp" line="160"/>
         <location filename="../src/lightningwidget.cpp" line="180"/>
         <source>Create Invoice</source>
@@ -9296,11 +8682,6 @@ Läs in en plånbok först, eller avbryt det här installationsflödet och öppn
         <location filename="../src/lightningwidget.cpp" line="209"/>
         <source>Invoice will appear here...</source>
         <translation>Fakturan visas här...</translation>
-    </message>
-    <message>
-        <location filename="../src/lightningwidget.cpp" line="210"/>
-        <source>📋 Copy Invoice</source>
-        <translation>📋 Kopiera faktura</translation>
     </message>
     <message>
         <location filename="../src/lightningwidget.cpp" line="212"/>
@@ -9552,21 +8933,6 @@ Detta skapar en stängningstransaktion på kedjan.</translation>
         <location filename="../src/lightningwidget.cpp" line="563"/>
         <source>Force Close Channel</source>
         <translation>Tvinga stängning av kanal</translation>
-    </message>
-    <message>
-        <location filename="../src/lightningwidget.cpp" line="564"/>
-        <source>⚠️ WARNING: Force closing should only be used in emergencies!
-
-This will broadcast your latest commitment transaction.
-You may lose funds if the peer has a newer state.
-
-Are you absolutely sure?</source>
-        <translation>⚠️ VARNING: tvingad stängning bör endast användas i nödfall!
-
-Detta sänder din senaste åtagandetransaktion.
-Du kan förlora medel om motparten har ett nyare tillstånd.
-
-Är du helt säker?</translation>
     </message>
     <message>
         <location filename="../src/lightningwidget.cpp" line="595"/>
@@ -10967,6 +10333,26 @@ Senast överhoppad — en nod saknade en användbar adress.</translation>
         <source>Ban 24 hours</source>
         <translation>Blockera i 24 timmar</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>Kvalitet</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Riktning</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>Peer</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Block</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::TopologySection</name>
@@ -11422,10 +10808,6 @@ Kod: %1</translation>
         <translation>Öppna en plånbok för att se saldot</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>Öppna Aktivitet för att läsa in transaktioner</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>Inaktiv</translation>
     </message>
@@ -11710,26 +11092,6 @@ Kod: %1</translation>
         <translation>Anpassa</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>Aktivitet</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>Senaste aktivitet</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>Nätverk och konsensus</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>Nod och belöningar</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>Block och resurser</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>Senaste varningar</translation>
     </message>
@@ -11922,10 +11284,6 @@ Kod: %1</translation>
         <translation>Offline · Senast kontrollerat %1 · Kan innehålla låsta medel</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>Senast inläst · %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>Fäll ihop navigeringen</translation>
     </message>
@@ -11940,6 +11298,30 @@ Kod: %1</translation>
     <message>
         <source>Cancel</source>
         <translation>Avbryt</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>Betalningar och belöningar</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>Validering</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>Nätverket live</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>Peers och mining</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>Mynt och mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>Noddrift</translation>
     </message>
 </context>
 <context>
@@ -12666,28 +12048,28 @@ Taproot-adresserna är återställda. För P2MR-medel öppnar du Plånbok, låse
         <translation>Plånboken ”%1” återställdes men omskanningen av kedjan misslyckades%2. Saldo och historik kan vara ofullständiga. Öppna Plånbok och klicka på Skanna om plånboken.</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ Återställningen är klar. Historik och P2MR-adresser kontrollerades tills 20 oanvända adresser i följd hittades.</translation>
+        <source>Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>Återställningen är klar. Historik och P2MR-adresser kontrollerades tills 20 oanvända adresser i följd hittades.</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 Återställningen är inte klar. Lås upp plånboken för att hitta historik och P2MR-medel. Tills dess kan saldot vara ofullständigt.</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>Återställningen är inte klar. Lås upp plånboken för att hitta historik och P2MR-medel. Tills dess kan saldot vara ofullständigt.</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ Återställning pågår. Söker historik och P2MR-medel. Saldot kan vara ofullständigt tills det är klart.</translation>
+        <source>Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>Återställning pågår. Söker historik och P2MR-medel. Saldot kan vara ofullständigt tills det är klart.</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ Återställningen avbröts innan alla medel hittats. Lås upp plånboken om den är låst och klicka på Skanna om plånboken.</translation>
+        <source>The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>Återställningen avbröts innan alla medel hittats. Lås upp plånboken om den är låst och klicka på Skanna om plånboken.</translation>
     </message>
     <message>
-        <source>⚠️ This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ Plånboken saknar huvudnyckel för P2MR. Frasen kan inte återställa dessa P2MR-medel. Använd plånbokens säkerhetskopia.</translation>
+        <source>This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>Plånboken saknar huvudnyckel för P2MR. Frasen kan inte återställa dessa P2MR-medel. Använd plånbokens säkerhetskopia.</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ Allt kunde inte återställas%1. Lås upp plånboken om den är låst och klicka på Skanna om plånboken.</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>Allt kunde inte återställas%1. Lås upp plånboken om den är låst och klicka på Skanna om plånboken.</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -12752,8 +12134,8 @@ Taproot-adresserna är återställda. För P2MR-medel öppnar du Plånbok, låse
         <translation>Väntar på att demonen ska starta klart…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ Ansluten till demonen</translation>
+        <source>Connected to daemon</source>
+        <translation>Ansluten till demonen</translation>
     </message>
 </context>
 <context>
@@ -12803,7 +12185,105 @@ Taproot-adresserna är återställda. För P2MR-medel öppnar du Plånbok, låse
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>Nyaste blocken</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Block %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>Transaktioner: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>Det här blocket gav dig %1</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>Nästa block</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>Söker</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>Synkar</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>NODER</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>Nätverket live</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>Nätverkshastighet</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>Väntande betalningar</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>Blockbelöning</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Nästa halvering</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>Väntar på din nod</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>Synkar %1%, %2 block kvar</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>Letar efter nyare block</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Uppdaterad</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>BLOCKHÖJD</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 inkommande</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 utgående</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>Visa alla peers</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>Din nod</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Nätverk</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>NODER</translation>

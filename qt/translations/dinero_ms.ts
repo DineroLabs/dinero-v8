@@ -291,10 +291,6 @@
         <translation>Buka dompet untuk melihat baki</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>Buka Aktiviti untuk memuatkan transaksi</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>Melahu</translation>
     </message>
@@ -575,26 +571,6 @@
         <translation>Sesuaikan</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>Aktiviti</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>Aktiviti terkini</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>Rangkaian dan konsensus</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>Nod dan ganjaran</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>Blok dan sumber</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>Makluman terkini</translation>
     </message>
@@ -787,10 +763,6 @@
         <translation>Luar talian · Kali terakhir disemak %1  ·  Mungkin termasuk dana terkunci</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>Terakhir dimuatkan   ·   %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>Runtuhkan navigasi</translation>
     </message>
@@ -805,6 +777,30 @@
     <message>
         <source>Cancel</source>
         <translation>Batal</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>Pembayaran dan ganjaran</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>Pengesahan nod</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>Rangkaian langsung</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>Rakan setara dan perlombongan</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>Syiling dan mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>Operasi nod</translation>
     </message>
 </context>
 <context>
@@ -869,8 +865,8 @@
         <translation>Menyambung...</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Keserasian benih dan alamat</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Keserasian benih dan alamat</translation>
     </message>
     <message>
         <source>Connected</source>
@@ -891,10 +887,6 @@
     <message>
         <source>Receive</source>
         <translation>Terima</translation>
-    </message>
-    <message>
-        <source>Activity</source>
-        <translation>Aktiviti</translation>
     </message>
     <message>
         <source>Close</source>
@@ -937,8 +929,8 @@
         <translation>Masalah sambungan</translation>
     </message>
     <message>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 Mencuba semula imbasan rantaian blok...</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>Mencuba semula imbasan rantaian blok...</translation>
     </message>
     <message>
         <source>Daemon stopped</source>
@@ -1013,14 +1005,6 @@
         <translation>Sulitkan dompet</translation>
     </message>
     <message>
-        <source>Network Info</source>
-        <translation>Maklumat rangkaian</translation>
-    </message>
-    <message>
-        <source>v7 Consensus Health</source>
-        <translation>Keadaan konsensus v7</translation>
-    </message>
-    <message>
         <source>Utreexo Validation</source>
         <translation>Pengesahan Utreexo</translation>
     </message>
@@ -1059,18 +1043,6 @@
     <message>
         <source>Latest Blocks</source>
         <translation>Blok terkini</translation>
-    </message>
-    <message>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>Blok terkini daripada nod anda. Klik dua kali untuk membukanya dalam peneroka.</translation>
-    </message>
-    <message>
-        <source>Open Explorer</source>
-        <translation>Buka Peneroka</translation>
-    </message>
-    <message>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>Cari blok, transaksi dan alamat dalam tetingkap berasingan.</translation>
     </message>
     <message>
         <source>Node operation</source>
@@ -1133,12 +1105,8 @@
         <translation>Tiada transaksi tertunda pada nod setempat ini</translation>
     </message>
     <message>
-        <source>🌐 Peers</source>
-        <translation>🌐 Rakan setara</translation>
-    </message>
-    <message>
-        <source>0 peers</source>
-        <translation>0 rakan setara</translation>
+        <source>Peers</source>
+        <translation>Rakan setara</translation>
     </message>
     <message>
         <source>Observed through this local node's P2P connection.
@@ -1159,24 +1127,20 @@ Memaparkan — untuk rakan setara dengan binaan lama yang tidak melaporkannya.</
         <translation>Ganjaran perlombongan saya</translation>
     </message>
     <message>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ Makluman terkini</translation>
+        <source>Recent Alerts</source>
+        <translation>Makluman terkini</translation>
     </message>
     <message>
         <source>No recent alerts</source>
         <translation>Tiada makluman terkini</translation>
     </message>
     <message>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 Eksport metrik (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>Eksport metrik (JSON/CSV)</translation>
     </message>
     <message>
         <source>Overview</source>
         <translation>Gambaran keseluruhan</translation>
-    </message>
-    <message>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 Imbas semula dompet</translation>
     </message>
     <message>
         <source>If balance/history looks wrong, rescan blockchain for this wallet.</source>
@@ -1195,12 +1159,8 @@ Memaparkan — untuk rakan setara dengan binaan lama yang tidak melaporkannya.</
         <translation>Perihal keserasian benih</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;Simpan sandaran dompet dan frasa benih anda.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Frasa benih BIP39&lt;/b&gt; memulihkan alamat Taproot BIP86 (&lt;code&gt;din1p...&lt;/code&gt;) pada dompet desktop dan mudah alih yang disokong. Alamat &lt;b&gt;P2MR&lt;/b&gt; (&lt;code&gt;din1r...&lt;/code&gt;) menggunakan kunci tahan kuantum yang diterbitkan daripada frasa benih yang sama, jadi pemulihan frasa turut memulihkan alamat dan dananya. Pemulihan menyemak alamat P2MR sehingga menemukan 20 alamat tidak digunakan berturut-turut. Hanya kunci P2MR yang diimport daripada benih lain tiada dalam frasa ini. Simpan sandaran dompet untuknya.&lt;br&gt;&lt;br&gt;✅ Desktop (Dompet Qt) - nod penuh, perlombongan, Taproot, penerimaan/perbelanjaan tahan kuantum P2MR&lt;br&gt;✅ Mudah alih - bayaran Taproot serasi benih dalam aplikasi yang disokong</translation>
-    </message>
-    <message>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 Sandaran benih / Pemulihan mudah alih</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Simpan sandaran dompet dan frasa benih anda.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Frasa benih BIP39&lt;/b&gt; memulihkan alamat Taproot BIP86 (&lt;code&gt;din1p...&lt;/code&gt;) pada dompet desktop dan mudah alih yang disokong. Alamat &lt;b&gt;P2MR&lt;/b&gt; (&lt;code&gt;din1r...&lt;/code&gt;) menggunakan kunci tahan kuantum yang diterbitkan daripada frasa benih yang sama, jadi pemulihan frasa turut memulihkan alamat dan dananya. Pemulihan menyemak alamat P2MR sehingga menemukan 20 alamat tidak digunakan berturut-turut. Hanya kunci P2MR yang diimport daripada benih lain tiada dalam frasa ini. Simpan sandaran dompet untuknya.&lt;br&gt;&lt;br&gt;Desktop (Dompet Qt) - nod penuh, perlombongan, Taproot, penerimaan/perbelanjaan tahan kuantum P2MR&lt;br&gt;Mudah alih - bayaran Taproot serasi benih dalam aplikasi yang disokong</translation>
     </message>
     <message>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
@@ -1335,8 +1295,8 @@ Pilih peribadi/telus dalam tab Hantar.</translation>
         <translation>Kontrak ialah peraturan perbelanjaan boleh atur cara yang dikenakan pada dana anda. Bilik kebal mengunci dana kepada templat tertentu. Kunci masa terbuka selepas tempoh tertentu. Cipta, biayai, jejaki dan belanjakan kovenan awam di sini. Kovenan awam memerlukan pemerihal pemulihan yang sepadan. Kovenan peribadi dipulihkan daripada nota pembiayaan tersulit dan memerlukan pengaktifan rangkaian berasingan.</translation>
     </message>
     <message>
-        <source>📤 Send / Convert</source>
-        <translation>📤 Hantar / Tukar</translation>
+        <source>Send / Convert</source>
+        <translation>Hantar / Tukar</translation>
     </message>
     <message>
         <source>Public payments use transparent funds. Private payments and conversions open the Shielded composer, subject to network activation. Covenants currently use public or private funds through their respective covenant controls.</source>
@@ -1579,9 +1539,9 @@ Amaun dan penerima adalah awam. Pilih kovenan peribadi untuk bayaran kepada satu
         <translation>Perlombongan</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ Perlombongan&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Gunakan pelombong baris perintah:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Jana alamat dalam tab Dompet&lt;/p&gt;&lt;p&gt;2. Jalankan dalam terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;Perlombongan&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Gunakan pelombong baris perintah:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Jana alamat dalam tab Dompet&lt;/p&gt;&lt;p&gt;2. Jalankan dalam terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -1827,12 +1787,8 @@ Kolam solo = pelombong memiliki coinbase blok tetapi tidak menerima apa-apa jika
         <translation>Tugas:</translation>
     </message>
     <message>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 Rakan setara disambungkan</translation>
-    </message>
-    <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Muat semula</translation>
+        <source>Connected Peers</source>
+        <translation>Rakan setara disambungkan</translation>
     </message>
     <message>
         <source>Refresh peer list from daemon</source>
@@ -1867,40 +1823,40 @@ Kolam solo = pelombong memiliki coinbase blok tetapi tidak menerima apa-apa jika
         <translation>Kebolehcapaian: sedang disemak</translation>
     </message>
     <message>
-        <source>❌ Disconnect</source>
-        <translation>❌ Putuskan sambungan</translation>
+        <source>Disconnect</source>
+        <translation>Putuskan sambungan</translation>
     </message>
     <message>
         <source>Disconnect from selected peer</source>
         <translation>Putuskan sambungan daripada rakan setara yang dipilih</translation>
     </message>
     <message>
-        <source>🚫 Ban</source>
-        <translation>🚫 Sekat</translation>
+        <source>Ban</source>
+        <translation>Sekat</translation>
     </message>
     <message>
         <source>Ban selected peer (blocks reconnection)</source>
         <translation>Sekat rakan setara yang dipilih (halang sambungan semula)</translation>
     </message>
     <message>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 Sambungkan semula semua</translation>
+        <source>Reconnect All</source>
+        <translation>Sambungkan semula semua</translation>
     </message>
     <message>
         <source>Disconnect and reconnect all peers (refreshes peer heights)</source>
         <translation>Putuskan dan sambungkan semula semua rakan setara (kemas kini ketinggian rakan setara)</translation>
     </message>
     <message>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 Salin diagnostik</translation>
+        <source>Copy Diagnostics</source>
+        <translation>Salin diagnostik</translation>
     </message>
     <message>
         <source>Copy P2P status, port mapping, advertised addresses, and peers</source>
         <translation>Salin status P2P, pemetaan port, alamat yang dihebahkan dan rakan setara</translation>
     </message>
     <message>
-        <source>📋 Block Template</source>
-        <translation>📋 Templat blok</translation>
+        <source>Block Template</source>
+        <translation>Templat blok</translation>
     </message>
     <message>
         <source>Fetch latest block template from daemon</source>
@@ -1971,12 +1927,12 @@ Kolam solo = pelombong memiliki coinbase blok tetapi tidak menerima apa-apa jika
         <translation>Kemudian</translation>
     </message>
     <message>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ Tetapan dan sandaran</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>Tetapan dan sandaran</translation>
     </message>
     <message>
-        <source>📁 Node Runtime</source>
-        <translation>📁 Persekitaran masa jalan nod</translation>
+        <source>Node Runtime</source>
+        <translation>Persekitaran masa jalan nod</translation>
     </message>
     <message>
         <source>Start Daemon</source>
@@ -2023,12 +1979,12 @@ Kolam solo = pelombong memiliki coinbase blok tetapi tidak menerima apa-apa jika
         <translation>Pangkalan data: -</translation>
     </message>
     <message>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 Buka direktori data</translation>
+        <source>Open Data Directory</source>
+        <translation>Buka direktori data</translation>
     </message>
     <message>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ Buka pangkalan data rantaian</translation>
+        <source>Open Chain Database</source>
+        <translation>Buka pangkalan data rantaian</translation>
     </message>
     <message>
         <source>Reset Daemon Path</source>
@@ -2051,8 +2007,8 @@ Kolam solo = pelombong memiliki coinbase blok tetapi tidak menerima apa-apa jika
         <translation>Rangkaian dan privasi</translation>
     </message>
     <message>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 Menu pembangun</translation>
+        <source>Developer Menu</source>
+        <translation>Menu pembangun</translation>
     </message>
     <message>
         <source>Advanced local daemon controls, reconnect tools, and runtime diagnostics. Hidden by default so the main wallet stays calm.</source>
@@ -2075,12 +2031,12 @@ Kolam solo = pelombong memiliki coinbase blok tetapi tidak menerima apa-apa jika
         <translation>Gunakan kawalan ini semasa menguji permulaan daemon, pemulihan sambungan atau keadaan masa jalan setempat.</translation>
     </message>
     <message>
-        <source>💾 Backup</source>
-        <translation>💾 Sandaran</translation>
+        <source>Backup</source>
+        <translation>Sandaran</translation>
     </message>
     <message>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 Sandarkan data dompet</translation>
+        <source>Backup Wallet Data</source>
+        <translation>Sandarkan data dompet</translation>
     </message>
     <message>
         <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
@@ -2129,10 +2085,6 @@ Kolam solo = pelombong memiliki coinbase blok tetapi tidak menerima apa-apa jika
     <message>
         <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>Selepas daemon berhenti, menyalin wallets/, hd_wallet/, daftar dompet dan kunci kolam SV2 setempat.</translation>
-    </message>
-    <message>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ Sandarkan data rantaian</translation>
     </message>
     <message>
         <source>Backup blockchain/, blocks/, and headers/ from the daemon data directory.</source>
@@ -2339,16 +2291,16 @@ Alamat penerimaan mesra mudah alih diterbitkan daripada benih BIP39 yang sama.</
         <translation>Menjana...</translation>
     </message>
     <message>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ Alamat baharu berjaya dijana!</translation>
+        <source>New address generated successfully!</source>
+        <translation>Alamat baharu berjaya dijana!</translation>
     </message>
     <message>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ Penjanaan alamat memberikan hasil kosong</translation>
+        <source>Address generation returned empty result</source>
+        <translation>Penjanaan alamat memberikan hasil kosong</translation>
     </message>
     <message>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ Alamat penerimaan peribadi ialah alamat peribadi yang dijana oleh dompet. Salin alamat terus atau lihat butiran Taproot yang mendasarinya di atas.</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>Alamat penerimaan peribadi ialah alamat peribadi yang dijana oleh dompet. Salin alamat terus atau lihat butiran Taproot yang mendasarinya di atas.</translation>
     </message>
     <message>
         <source>Address copied to clipboard!</source>
@@ -2383,20 +2335,20 @@ Alamat penerimaan mesra mudah alih diterbitkan daripada benih BIP39 yang sama.</
         <translation>Dompet dipilih, baki terkini</translation>
     </message>
     <message>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ Imbasan dompet selesai</translation>
+        <source>Wallet scan complete</source>
+        <translation>Imbasan dompet selesai</translation>
     </message>
     <message>
         <source>Wallet Scan Failed</source>
         <translation>Imbasan dompet gagal</translation>
     </message>
     <message>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ Transaksi berjaya dihantar!</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>Transaksi berjaya dihantar!</translation>
     </message>
     <message>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ Transaksi dicipta dan ditandatangani! Menyiarkan...</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>Transaksi dicipta dan ditandatangani! Menyiarkan...</translation>
     </message>
     <message>
         <source>Average fee rate, una per virtual byte</source>
@@ -2413,18 +2365,6 @@ Alamat penerimaan mesra mudah alih diterbitkan daripada benih BIP39 yang sama.</
     <message>
         <source>Local node returned an invalid response</source>
         <translation>Nod setempat memberikan respons tidak sah</translation>
-    </message>
-    <message>
-        <source>Poor connectivity</source>
-        <translation>Sambungan lemah</translation>
-    </message>
-    <message>
-        <source>Good connectivity</source>
-        <translation>Sambungan baik</translation>
-    </message>
-    <message>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>Dinero Core kini melaporkan cap masa aktiviti rakan setara, bukan kependaman ping setiap rakan setara.</translation>
     </message>
     <message>
         <source>No wallet loaded</source>
@@ -2491,10 +2431,6 @@ Alamat penerimaan mesra mudah alih diterbitkan daripada benih BIP39 yang sama.</
         <translation>Klik dua kali untuk menambah label</translation>
     </message>
     <message>
-        <source>📋 Copy</source>
-        <translation>📋 Salin</translation>
-    </message>
-    <message>
         <source>Addresses are unavailable. Reload to try again.</source>
         <translation>Alamat tidak tersedia. Muatkan semula untuk mencuba lagi.</translation>
     </message>
@@ -2535,8 +2471,8 @@ Alamat penerimaan mesra mudah alih diterbitkan daripada benih BIP39 yang sama.</
         <translation>Selamat datang ke Dinero</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 Selamat datang ke Dinero!&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Selamat datang ke Dinero!&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Daemon start failed</source>
@@ -2809,8 +2745,8 @@ Ganjaran perlombongan akan dihantar ke alamat Taproot dompet anda.</translation>
         <translation>0 cincang</translation>
     </message>
     <message>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ Memulakan GPU...</translation>
+        <source>GPU Initializing...</source>
+        <translation>Memulakan GPU...</translation>
     </message>
     <message>
         <source>Pool Endpoint Required</source>
@@ -2847,8 +2783,8 @@ Tetapkan titik akhir kolam dalam tab Perlombongan, misalnya:
         <translation>Pelombong tidak ditemukan</translation>
     </message>
     <message>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ Memulakan...</translation>
+        <source>Initializing...</source>
+        <translation>Memulakan...</translation>
     </message>
     <message>
         <source>Pool mode requires a Stratum endpoint.
@@ -2955,8 +2891,8 @@ Gunakan apabila baki/sejarah kelihatan hilang.
 Ini mungkin mengambil masa dan mengunci sesetengah tindakan dompet sehingga selesai.</translation>
     </message>
     <message>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ Dompet tidak segerak dengan rantaian. Input terpilih tiada dalam set UTXO aktif. Imbas semula dompet dan cuba lagi.</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>Dompet tidak segerak dengan rantaian. Input terpilih tiada dalam set UTXO aktif. Imbas semula dompet dan cuba lagi.</translation>
     </message>
     <message>
         <source>Wallet Out Of Sync</source>
@@ -3149,11 +3085,11 @@ Teruskan?</translation>
         <translation>Daemon dihentikan</translation>
     </message>
     <message>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click 'Start Daemon' when ready to restart.</source>
-        <translation>✅ Semua proses daemon dihentikan
+        <translation>Semua proses daemon dihentikan
 
 Kunci fail pangkalan data dibuka.
 Klik 'Mulakan daemon' apabila sedia untuk memulakan semula.</translation>
@@ -3179,11 +3115,11 @@ Klik 'Mulakan daemon' apabila sedia untuk memulakan semula.</translation>
         <translation>Dompet tidak disulitkan</translation>
     </message>
     <message>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ Dompet tidak disulitkan.
+        <translation>Dompet tidak disulitkan.
 
 Tidak perlu membuka kunci.
 Gunakan Sulitkan dompet untuk melindungi kunci peribadi.</translation>
@@ -3213,12 +3149,12 @@ Gunakan Sulitkan dompet untuk melindungi kunci peribadi.</translation>
         <translation>Dikunci</translation>
     </message>
     <message>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 Dompet berjaya dikunci!
+        <translation>Dompet berjaya dikunci!
 
 • Tandatangan Taproot kini dinyahdayakan
 • Kunci peribadi dilindungi
@@ -3245,8 +3181,8 @@ Gunakan Sulitkan dompet untuk melindungi kunci peribadi.</translation>
         <translation>Tukar dompet</translation>
     </message>
     <message>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ Pilih atau buka kunci dompet untuk menghantar transaksi</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>Pilih atau buka kunci dompet untuk menghantar transaksi</translation>
     </message>
     <message>
         <source>Wallet Switch Blocked</source>
@@ -3325,20 +3261,20 @@ Gunakan Sulitkan dompet untuk melindungi kunci peribadi.</translation>
         <translation>Jana alamat penerimaan Taproot baharu (din1p...)</translation>
     </message>
     <message>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ Cipta atau pulihkan dompet untuk menghantar transaksi</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>Cipta atau pulihkan dompet untuk menghantar transaksi</translation>
     </message>
     <message>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 Imbasan semula rantaian blok sedang berjalan... Sila tunggu.</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>Imbasan semula rantaian blok sedang berjalan... Sila tunggu.</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 Dompet dikunci. Buka kunci untuk menghantar transaksi.</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>Dompet dikunci. Buka kunci untuk menghantar transaksi.</translation>
     </message>
     <message>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ Kunci dompet dibuka. Sedia untuk menghantar transaksi.</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>Kunci dompet dibuka. Sedia untuk menghantar transaksi.</translation>
     </message>
     <message>
         <source>Unlock wallet to use your Taproot address</source>
@@ -3349,7 +3285,7 @@ Gunakan Sulitkan dompet untuk melindungi kunci peribadi.</translation>
         <translation>Gunakan alamat penerimaan Taproot pertama dompet anda</translation>
     </message>
     <message>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -3358,7 +3294,7 @@ Gunakan Sulitkan dompet untuk melindungi kunci peribadi.</translation>
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  Anda akan menyulitkan dompet anda.
+        <translation>Anda akan menyulitkan dompet anda.
 
 • Kata laluan diperlukan untuk membuka kunci dan membelanjakan syiling
 • Dompet anda akan dikunci selepas penyulitan
@@ -3391,20 +3327,20 @@ Pertimbangkan kata laluan yang lebih panjang dan kukuh.</translation>
         <translation>Dompet disulitkan dan dikunci. Klik untuk membuka kunci bagi tandatangan Taproot.</translation>
     </message>
     <message>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ Dompet berjaya disulitkan!
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>Dompet berjaya disulitkan!
 
 • Dompet anda kini dikunci dan dilindungi
 • Tandatangan Taproot memerlukan pembukaan kunci dengan kata laluan
 • Kata laluan diperlukan untuk membelanjakan dana
 
-🚨 PENTING: Pastikan anda telah menyimpan frasa benih 12 perkataan anda!</translation>
+PENTING: Pastikan anda telah menyimpan frasa benih 12 perkataan anda!</translation>
     </message>
     <message>
         <source>Address Derivation Unavailable</source>
@@ -3419,10 +3355,10 @@ Pertimbangkan kata laluan yang lebih panjang dan kukuh.</translation>
         <translation>Penjanaan alamat gagal</translation>
     </message>
     <message>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ Penjanaan alamat memberikan alamat kosong.
+        <translation>Penjanaan alamat memberikan alamat kosong.
 
 Sahkan keadaan dompet dan cuba lagi.</translation>
     </message>
@@ -3431,46 +3367,46 @@ Sahkan keadaan dompet dan cuba lagi.</translation>
         <translation>Alamat tahan kuantum baharu</translation>
     </message>
     <message>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ Ralat: Alamat penerima diperlukan</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>Ralat: Alamat penerima diperlukan</translation>
     </message>
     <message>
         <source>A public withdrawal destination is required for this covenant.</source>
         <translation>Kovenan ini memerlukan destinasi pengeluaran awam.</translation>
     </message>
     <message>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ Ralat: Amaun mesti melebihi 0</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>Ralat: Amaun mesti melebihi 0</translation>
     </message>
     <message>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ Ralat: Destinasi perlindungan mestilah alamat terlindung dins1.
+        <translation>Ralat: Destinasi perlindungan mestilah alamat terlindung dins1.
 Kosongkan penerima untuk melindungi dana ke laluan peribadi anda sendiri.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ Ralat: Dompet dikunci. Buka kuncinya dahulu.</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>Ralat: Dompet dikunci. Buka kuncinya dahulu.</translation>
     </message>
     <message>
         <source>Please unlock your wallet before sending transactions.</source>
         <translation>Buka kunci dompet sebelum menghantar transaksi.</translation>
     </message>
     <message>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 Mencipta PSBT untuk dompet perkakasan...</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>Mencipta PSBT untuk dompet perkakasan...</translation>
     </message>
     <message>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ Ralat: Gagal menyediakan proses tandatangan dompet perkakasan</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>Ralat: Gagal menyediakan proses tandatangan dompet perkakasan</translation>
     </message>
     <message>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ PSBT dompet perkakasan belum boleh membelanjakan input P2MR.</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>PSBT dompet perkakasan belum boleh membelanjakan input P2MR.</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ Transaksi dompet perkakasan berjaya dihantar!</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>Transaksi dompet perkakasan berjaya dihantar!</translation>
     </message>
     <message>
         <source>This recovered wallet can send public transfers only.</source>
@@ -3495,8 +3431,8 @@ Anggaran jumlah  %3 DIN</translation>
         <translation>Dompet, bayaran atau fi telah berubah. Semak semula bayaran.</translation>
     </message>
     <message>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 Memproses transaksi...</translation>
+        <source>Processing transaction...</source>
+        <translation>Memproses transaksi...</translation>
     </message>
     <message>
         <source>Processing...</source>
@@ -3507,20 +3443,20 @@ Anggaran jumlah  %3 DIN</translation>
         <translation>Menghantar transaksi...</translation>
     </message>
     <message>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ Amaun kontrak terlalu kecil selepas ditolak fi perbelanjaan tetap.</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>Amaun kontrak terlalu kecil selepas ditolak fi perbelanjaan tetap.</translation>
     </message>
     <message>
         <source>Timelock funding requires an upgraded node with contextual lock enforcement active.</source>
         <translation>Pembiayaan kunci masa memerlukan nod dinaik taraf dengan penguatkuasaan kunci mengikut konteks yang aktif.</translation>
     </message>
     <message>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ Kunci masa relatif mestilah antara 1 hingga 65,535 blok.</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>Kunci masa relatif mestilah antara 1 hingga 65,535 blok.</translation>
     </message>
     <message>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ Templat kontrak tidak diketahui. Penciptaan skrip gantian ditolak.</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>Templat kontrak tidak diketahui. Penciptaan skrip gantian ditolak.</translation>
     </message>
     <message>
         <source>Review Public Contract</source>
@@ -3689,8 +3625,8 @@ Label,Address</translation>
         <translation>Ralat label</translation>
     </message>
     <message>
-        <source>✅ Synced</source>
-        <translation>✅ Disegerakkan</translation>
+        <source>Synced</source>
+        <translation>Disegerakkan</translation>
     </message>
     <message>
         <source>P2P disabled</source>
@@ -3869,10 +3805,6 @@ Masukkan alamat destinasi:</translation>
     <message>
         <source>Location</source>
         <translation>Lokasi</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>Kali terakhir dilihat</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -4295,8 +4227,8 @@ Masukkan alamat destinasi:</translation>
         <translation>jam (anggaran)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ Penghantaran dompet perkakasan disediakan. Teruskan dalam tab Perkakasan.</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>Penghantaran dompet perkakasan disediakan. Teruskan dalam tab Perkakasan.</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -4446,6 +4378,98 @@ Masukkan alamat destinasi:</translation>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>Satu bayaran hanya boleh memuatkan sebahagian daripada syiling anda. Hantar bakinya dengan bayaran lain.</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 daripada %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1 daripada %2 pengesahan</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>Semua pembayaran</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>Disahkan</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>Cara nod ini memeriksa syiling dalam setiap blok, dan apa yang diperlukannya untuk itu.</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>Belum ada yang dihantar atau diterima.</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>Kebelakangan ini hanya ganjaran perlombongan. Pembayaran lama ada di bawah Semua pembayaran.</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>Pembayaran terkini</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>Bahagian syiling dompet ini pada alamat kalis kuantum (P2MR).</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>Menunggu dompet anda</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>Yang terakhir anda hantar dan terima.</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>Syiling dan halving</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>Setiap satu telah dilombong. Tiada yang dibuat terlebih dahulu.</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>Bayaran satu blok dari tahun ke tahun. Bahagian berisi ialah semua syiling yang telah dilombong setakat ini.</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>Buka Perlombongan</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>%1% perjalanan. Satu blok membayar %2 DIN sekarang dan %3 DIN selepasnya.</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>Komputer ini tidak melombong.</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>%1% daripada kelajuan rangkaian.</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>Secara purata satu blok dalam %1.</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Kali terakhir dilihat</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>Dinero Core kini melaporkan cap masa aktiviti rakan setara, bukan kependaman ping setiap rakan setara.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Aktiviti</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>Butiran rakan setara</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4574,12 +4598,12 @@ Masukkan alamat destinasi:</translation>
         <translation>Nota terlindung</translation>
     </message>
     <message>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ Bayaran peribadi didayakan oleh daemon</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>Bayaran peribadi didayakan oleh daemon</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 Dompet dikunci — buka kunci untuk meneruskan bayaran peribadi.</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>Dompet dikunci — buka kunci untuk meneruskan bayaran peribadi.</translation>
     </message>
     <message>
         <source>Wallet is locked — unlock wallet to continue.</source>
@@ -4712,8 +4736,8 @@ Masukkan alamat destinasi:</translation>
         <translation>Dompet Dinero anda sedia digunakan</translation>
     </message>
     <message>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ Persediaan dompet anda telah selesai.</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>Persediaan dompet anda telah selesai.</translation>
     </message>
     <message>
         <source>Wallet Name:</source>
@@ -4744,24 +4768,24 @@ Masukkan alamat destinasi:</translation>
         <translation>Mencipta dompet...</translation>
     </message>
     <message>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ Ralat: Bestari persediaan tidak ditemukan</translation>
+        <source>Error: Wizard not found</source>
+        <translation>Ralat: Bestari persediaan tidak ditemukan</translation>
     </message>
     <message>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ Ralat: Halaman tidak ditemukan</translation>
+        <source>Error: Pages not found</source>
+        <translation>Ralat: Halaman tidak ditemukan</translation>
     </message>
     <message>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ Pemulihan dompet gagal</translation>
+        <source>Wallet restore failed</source>
+        <translation>Pemulihan dompet gagal</translation>
     </message>
     <message>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ Penciptaan dompet gagal</translation>
+        <source>Wallet creation failed</source>
+        <translation>Penciptaan dompet gagal</translation>
     </message>
     <message>
-        <source>❌ No password provided</source>
-        <translation>❌ Kata laluan tidak diberikan</translation>
+        <source>No password provided</source>
+        <translation>Kata laluan tidak diberikan</translation>
     </message>
     <message>
         <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
@@ -4842,24 +4866,24 @@ Sila kembali dan catat frasa benih anda dengan teliti.</translation>
         <translation>Menyemak sejarah Orchard sebelum mencipta dompet...</translation>
     </message>
     <message>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ Tunjukkan benih</translation>
+        <source>Reveal Seed</source>
+        <translation>Tunjukkan benih</translation>
     </message>
     <message>
         <source>Retry wallet creation</source>
         <translation>Cuba cipta dompet semula</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Keserasian benih dan alamat</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Keserasian benih dan alamat</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;Frasa benih BIP39 anda memulihkan alamat Taproot pada dompet Dinero yang disokong.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Laluan Taproot:&lt;/b&gt; alamat BIP86 &lt;code&gt;din1p...&lt;/code&gt; untuk memudahkan pembayaran mudah alih&lt;br&gt;✅ &lt;b&gt;Laluan tahan kuantum:&lt;/b&gt; alamat P2MR &lt;code&gt;din1r...&lt;/code&gt; dengan purpose 88 yang menggunakan ML-DSA-65 dalam Qt&lt;br&gt;&lt;br&gt;Kunci P2MR diterbitkan daripada frasa benih yang sama. Pemulihan frasa itu turut memulihkan kunci dan dananya. Hanya kunci P2MR yang diimport daripada benih lain memerlukan sandaran dompet.</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Frasa benih BIP39 anda memulihkan alamat Taproot pada dompet Dinero yang disokong.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Laluan Taproot:&lt;/b&gt; alamat BIP86 &lt;code&gt;din1p...&lt;/code&gt; untuk memudahkan pembayaran mudah alih&lt;br&gt;&lt;b&gt;Laluan tahan kuantum:&lt;/b&gt; alamat P2MR &lt;code&gt;din1r...&lt;/code&gt; dengan purpose 88 yang menggunakan ML-DSA-65 dalam Qt&lt;br&gt;&lt;br&gt;Kunci P2MR diterbitkan daripada frasa benih yang sama. Pemulihan frasa itu turut memulihkan kunci dan dananya. Hanya kunci P2MR yang diimport daripada benih lain memerlukan sandaran dompet.</translation>
     </message>
     <message>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ Saya telah mencatat frasa benih pada kertas</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>Saya telah mencatat frasa benih pada kertas</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet '%1'. Keep them safe and NEVER share them.</source>
@@ -4890,12 +4914,12 @@ Sila kembali dan catat frasa benih anda dengan teliti.</translation>
         <translation>Tekan Cuba semula apabila nod sedia.</translation>
     </message>
     <message>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ Ralat: Pengurus sambungan tidak tersedia</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>Ralat: Pengurus sambungan tidak tersedia</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ Ralat: Nama dompet tiada. Kembali dan pilih nama dompet dahulu.</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>Ralat: Nama dompet tiada. Kembali dan pilih nama dompet dahulu.</translation>
     </message>
     <message>
         <source>Preparing wallet '%1'. Orchard history may continue loading after your wallet is ready...</source>
@@ -4906,8 +4930,8 @@ Sila kembali dan catat frasa benih anda dengan teliti.</translation>
         <translation>[Frasa benih tidak tersedia]</translation>
     </message>
     <message>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 Sembunyikan benih</translation>
+        <source>Hide Seed</source>
+        <translation>Sembunyikan benih</translation>
     </message>
     <message>
         <source>[Seed hidden. Click Reveal Seed]</source>
@@ -4938,8 +4962,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 Tanpa sandaran ini, anda tidak dapat memulihkan dompet jika komputer hilang atau rosak.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ Ralat: Dompet dicipta tetapi tiada frasa benih dikembalikan.</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>Ralat: Dompet dicipta tetapi tiada frasa benih dikembalikan.</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -4979,8 +5003,8 @@ Tanpa sandaran ini, anda tidak dapat memulihkan dompet jika komputer hilang atau
         <translation>Sambung</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 Kolam&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Kolam&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Hosting a pool</source>
@@ -5281,6 +5305,18 @@ Tanpa sandaran ini, anda tidak dapat memulihkan dompet jika komputer hilang atau
     <message>
         <source>&lt;span style='color:#ff6b6b;'&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style='color:#ff6b6b;'&gt;Nod tidak mengembalikan baki belum dibelanjakan yang sah dan disahkan.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>Melombong bersama kolam</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>Pelombong dalam kolam mencari blok bersama-sama dan berkongsi setiap ganjaran mengikut kerja masing-masing. Anda kerap menerima jumlah kecil, terus daripada blok ke alamat anda sendiri. Kolam Dinero mengambil yuran 10%.</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>Sediakan perlombongan kolam</translation>
     </message>
 </context>
 <context>
@@ -6107,8 +6143,8 @@ Ini salah satu rakan setara bootstrap yang anda konfigurasikan. Sekat hanya sema
         <translation>Import kunci peribadi Taproot dalam format pemerihal</translation>
     </message>
     <message>
-        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Ciri lanjutan:&lt;/b&gt; Gunakan hanya jika anda mempunyai pemerihal Taproot (misalnya daripada persediaan perlombongan atau dompet lain). Kebanyakan pengguna disarankan memulihkan daripada frasa benih.&lt;/p&gt;</translation>
+        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Ciri lanjutan:&lt;/b&gt; Gunakan hanya jika anda mempunyai pemerihal Taproot (misalnya daripada persediaan perlombongan atau dompet lain). Kebanyakan pengguna disarankan memulihkan daripada frasa benih.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>&lt;b&gt;Taproot Descriptor:&lt;/b&gt;</source>
@@ -6560,8 +6596,8 @@ Kod: %1</translation>
 <context>
     <name>VaultPanel</name>
     <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Muat semula</translation>
+        <source>Refresh</source>
+        <translation>Muat semula</translation>
     </message>
     <message>
         <source>–</source>
@@ -6580,8 +6616,8 @@ Kod: %1</translation>
         <translation>&lt;span style='color:#d8a37b;'&gt;memautkan semula kepada dompet aktif…&lt;/span&gt;</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 Bilik kebal kecairan&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Bilik kebal kecairan&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Custodial deposit / withdrawal ledger backed by the daemon's Track-C vault service. Distinct from on-chain script vaults (see Contracts tab). When the daemon starts with an active wallet and no vault address configured, it auto-binds to your wallet's primary address and tracks deposits there; credits open at K=10 confirmations, settle at K=20. This is a separate vault ledger—not your normal wallet balance. Only new payments received at the Vault Deposit Address after binding are credited; existing wallet funds are never imported automatically.</source>
@@ -6745,16 +6781,16 @@ Anda memerlukan kata laluan ini untuk membuka kunci dompet dan menghantar syilin
         <translation>Masukkan semula kata laluan</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;Penting:&lt;/b&gt; Simpan frasa benih dengan selamat. Frasa ini memulihkan alamat Taproot dan P2MR anda. Hanya kunci P2MR yang diimport daripada benih lain turut memerlukan sandaran dompet.</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;Penting:&lt;/b&gt; Simpan frasa benih dengan selamat. Frasa ini memulihkan alamat Taproot dan P2MR anda. Hanya kunci P2MR yang diimport daripada benih lain turut memerlukan sandaran dompet.</translation>
     </message>
     <message>
-        <source>✅ Passwords match</source>
-        <translation>✅ Kata laluan sepadan</translation>
+        <source>Passwords match</source>
+        <translation>Kata laluan sepadan</translation>
     </message>
     <message>
-        <source>❌ Passwords don't match</source>
-        <translation>❌ Kata laluan tidak sepadan</translation>
+        <source>Passwords don't match</source>
+        <translation>Kata laluan tidak sepadan</translation>
     </message>
     <message>
         <source>Password must be at least 8 characters long.
@@ -7545,8 +7581,8 @@ Teruskan hanya selepas menyemak hasilnya. Ini membatalkan penahanan setempat tan
         <translation>Cipta dompet bernama daripada frasa benih BIP-39 sedia ada</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;Pemulihan sahaja:&lt;/b&gt; Pemulihan mencipta dompet bernama baharu daripada frasa benih anda.&lt;br&gt;&lt;br&gt;Dompet baharu dicipta di samping dompet sedia ada. Tiada apa-apa ditulis ganti.&lt;br&gt;&lt;br&gt;📱 Import daripada dompet iOS: masukkan frasa benih 12 perkataan di bawah hanya semasa pemindahan/pemulihan.</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;Pemulihan sahaja:&lt;/b&gt; Pemulihan mencipta dompet bernama baharu daripada frasa benih anda.&lt;br&gt;&lt;br&gt;Dompet baharu dicipta di samping dompet sedia ada. Tiada apa-apa ditulis ganti.&lt;br&gt;&lt;br&gt;Import daripada dompet iOS: masukkan frasa benih 12 perkataan di bawah hanya semasa pemindahan/pemulihan.</translation>
     </message>
     <message>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
@@ -7591,12 +7627,12 @@ able
         <translation>Dayakan jika frasa benih anda dicipta dengan versi lama Dinero yang mungkin mempunyai pepijat hasil tambah semak.</translation>
     </message>
     <message>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ Format kelihatan sah - Pengesahan penuh pada Seterusnya &gt;</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>Format kelihatan sah - Pengesahan penuh pada Seterusnya &gt;</translation>
     </message>
     <message>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ Frasa benih tidak sah (mesti 12/15/18/21/24 perkataan BIP-39 yang sah)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>Frasa benih tidak sah (mesti 12/15/18/21/24 perkataan BIP-39 yang sah)</translation>
     </message>
     <message>
         <source>Wallet Name</source>
@@ -7627,8 +7663,8 @@ Pastikan anda memasukkan frasa benih BIP-39 yang sah dengan 12/15/18/21/24 perka
         <translation>Pemulihan belum selesai</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ Nod masih menjalankan pemulihan. Halaman Dompet menunjukkan kemajuan. Semak senarai dompet sebentar lagi sebelum mencuba semula.</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>Nod masih menjalankan pemulihan. Halaman Dompet menunjukkan kemajuan. Semak senarai dompet sebentar lagi sebelum mencuba semula.</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -7698,16 +7734,16 @@ Kod: %1</translation>
         <translation>Pilih satu pilihan:</translation>
     </message>
     <message>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 Cipta dompet baharu</translation>
+        <source>Create a new wallet</source>
+        <translation>Cipta dompet baharu</translation>
     </message>
     <message>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ Pemulihan kecemasan daripada frasa benih</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>Pemulihan kecemasan daripada frasa benih</translation>
     </message>
     <message>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 Import pemerihal Taproot (lanjutan)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>Import pemerihal Taproot (lanjutan)</translation>
     </message>
     <message>
         <source>Wallet name</source>
@@ -7824,28 +7860,28 @@ Alamat Taproot anda dipulihkan. Untuk memulihkan dana P2MR, buka Dompet, buka ku
         <translation>Dompet '%1' dipulihkan tetapi imbasan semula rantaian gagal%2. Baki dan sejarah mungkin tidak lengkap. Buka Dompet dan klik Imbas semula dompet.</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ Pemulihan selesai: sejarah dompet ini dan alamat P2MR telah disemak sehingga 20 alamat tidak digunakan berturut-turut.</translation>
+        <source>Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>Pemulihan selesai: sejarah dompet ini dan alamat P2MR telah disemak sehingga 20 alamat tidak digunakan berturut-turut.</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 Pemulihan belum selesai: buka kunci dompet ini untuk mencari sejarah dan dana P2MR. Baki mungkin tidak lengkap sehingga itu.</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>Pemulihan belum selesai: buka kunci dompet ini untuk mencari sejarah dan dana P2MR. Baki mungkin tidak lengkap sehingga itu.</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ Pemulihan sedang berjalan: mencari sejarah dan dana P2MR dompet ini. Baki mungkin tidak lengkap sehingga selesai.</translation>
+        <source>Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>Pemulihan sedang berjalan: mencari sejarah dan dana P2MR dompet ini. Baki mungkin tidak lengkap sehingga selesai.</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ Pemulihan terhenti sebelum carian dana dompet ini selesai. Buka kunci dompet jika dikunci, kemudian klik Imbas semula dompet untuk menyelesaikannya.</translation>
+        <source>The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>Pemulihan terhenti sebelum carian dana dompet ini selesai. Buka kunci dompet jika dikunci, kemudian klik Imbas semula dompet untuk menyelesaikannya.</translation>
     </message>
     <message>
-        <source>⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ Dana P2MR dompet ini tidak dapat dipulihkan daripada frasanya kerana tiada kunci induk P2MR. Pulihkannya daripada sandaran dompet anda.</translation>
+        <source>This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>Dana P2MR dompet ini tidak dapat dipulihkan daripada frasanya kerana tiada kunci induk P2MR. Pulihkannya daripada sandaran dompet anda.</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ Tidak semuanya berjaya dipulihkan%1. Buka kunci dompet jika dikunci, kemudian klik Imbas semula dompet.</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>Tidak semuanya berjaya dipulihkan%1. Buka kunci dompet jika dikunci, kemudian klik Imbas semula dompet.</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -8815,6 +8851,26 @@ Terakhir dilangkau — satu nod tiada alamat yang boleh digunakan.</translation>
         <source>Ban 24 hours</source>
         <translation>Sekat 24 jam</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>Kualiti</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Arah</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>Rakan setara</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Blok</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>RecoveryWordsPolicy</name>
@@ -8874,8 +8930,8 @@ Terakhir dilangkau — satu nod tiada alamat yang boleh digunakan.</translation>
         <translation>Menunggu daemon selesai dimulakan…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ Disambungkan kepada daemon</translation>
+        <source>Connected to daemon</source>
+        <translation>Disambungkan kepada daemon</translation>
     </message>
 </context>
 <context>
@@ -8925,7 +8981,105 @@ Terakhir dilangkau — satu nod tiada alamat yang boleh digunakan.</translation>
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>Blok terbaharu</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Blok %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>Transaksi: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>Blok ini membayar anda %1</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>Blok seterusnya</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>Mencari</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>Menyegerak</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>RAKAN</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>Rangkaian langsung</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>Kelajuan rangkaian</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>Pembayaran menunggu</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>Ganjaran blok</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Halving seterusnya</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>Menunggu nod anda</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>Menyegerak %1%, %2 blok lagi</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>Mencari blok yang lebih baharu</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Terkini</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>KETINGGIAN BLOK</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 masuk</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 keluar</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>Tunjukkan semua rakan setara</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>Nod anda</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Rangkaian</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>RAKAN</translation>

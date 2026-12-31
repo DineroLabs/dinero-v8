@@ -16,6 +16,16 @@ inline QString chromeButtonStyle() {
 inline QString appPageStyle() {
   return QStringLiteral(
     "QWidget { background: #181b20; color: #d6dde6; } "
+    // Text and plain containers show the card they are on, not a darker block.
+    "QLabel, QCheckBox, QRadioButton { background: transparent; } QGroupBox .QWidget, QGroupBox QStackedWidget { background: transparent; } "
+    // Boxes and dots that can be seen on a dark card on every system.
+    "QCheckBox::indicator, QRadioButton::indicator { width: 14px; height: 14px; border: 1px solid #7b8694; background: #181b20; } "
+    "QCheckBox::indicator { border-radius: 4px; } QRadioButton::indicator { border-radius: 8px; } "
+    "QCheckBox::indicator:hover, QRadioButton::indicator:hover { border-color: #c9701f; } "
+    "QCheckBox::indicator:checked { background: #c9701f; border-color: #c9701f; image: url(:/ui-icons/tick.png); } "
+    "QRadioButton::indicator:checked { width: 6px; height: 6px; border: 5px solid #c9701f; background: white; } "
+    "QCheckBox::indicator:disabled, QRadioButton::indicator:disabled { border-color: #3c434d; } "
+    "QCheckBox::indicator:checked:disabled { background: #5d6671; } QRadioButton::indicator:checked:disabled { border-color: #5d6671; } "
     "QTabWidget::pane { border: 1px solid #2f343c; background: #1a1d22; border-radius: 8px; margin-top: 6px; } "
     "QTabWidget#mainNavigationTabs::tab-bar { alignment: center; } "
     "QTabWidget#mainNavigationTabs > QTabBar::tab { border-color: #4a525e; border-bottom: 3px solid #dfe5ec; } "

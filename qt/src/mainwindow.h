@@ -233,6 +233,7 @@ private:
   void updateOverviewHardwareTelemetry();
   void setOverviewLocalHashrate(double hashrateHps, const QString& tooltip = QString());
   void setOverviewNetworkHashrate(double hashrateHps, const QString& tooltip = QString());
+  void refreshMiningHeadline();
   void resetOverviewMiningTelemetry();
   void updateMiningReadinessDisplay(const QJsonObject& readiness);
   void resetMiningReadinessDisplay(const QString& summary, const QString& detail = QString());
@@ -383,7 +384,7 @@ private:
   QTextEdit* txtAlerts_;
   bool orchardStorageUpgradeAlertShown_ = false;
 
-  // v7 Consensus Health (Overview tab)
+  // The node's validation in detail, shown in the My node window
   QLabel* lblUtreexoHealth_ = nullptr;
   QLabel* lblUtreexoRole_ = nullptr;
   QLabel* lblUtreexoState_ = nullptr;
@@ -462,6 +463,26 @@ private:
   void showMiningRewardsWaiting();
   void showMiningRewardsUnavailable();
   QString miningRewardsReplyAlias() const;
+  class NetworkPulse* networkPulse_ = nullptr;  // the live row of Overview
+  class RewardSteps* rewardSteps_ = nullptr;
+  QLabel* lblHalvingNote_ = nullptr;
+  QLabel* lblMiningSpeed_ = nullptr;
+  QLabel* lblMiningUnit_ = nullptr;
+  QLabel* lblMiningNote_ = nullptr;
+  double overviewLocalHashrate_ = 0.0;
+  void openBlockInExplorer(const QString& hash);
+  static constexpr int kRecentPayments = 5;
+  void requestRecentPayments(bool force = false);
+  void updateRecentPayments(const QJsonArray& transactions);
+  void recentPaymentsRefused(const QString& message);
+  QString recentPaymentsReplyAlias() const;
+  class QLabel* lblRecentPayments_ = nullptr;
+  QVector<class QLabel*> recentPaymentCells_;  // row by row: when, type, amount, status
+  int recentPaymentsRequestedHeight_ = -1;
+  qint64 recentPaymentsRequestedAtMs_ = 0;
+  bool recentPaymentsFromAll_ = false;  // the node is older and cannot leave out rewards
+  void createValidationValues();
+  QWidget* validationPage();  // for the My node window
   MiningBlockSources miningBlockSources_;
   QJsonArray miningHistory_;
   bool miningHistoryReady_ = false;
@@ -564,7 +585,6 @@ private:
   /// is re-parented into this rather than duplicated, so the existing
   /// population path (updateExplorerRecentBlocks + the getblockhash /
   /// getblock handlers) keeps working untouched.
-  QVBoxLayout* overviewBlocksLayout_ = nullptr;
 
   QMap<QString, int> explorerRecentBlockRows_;
   QMap<QString, int> explorerBlockTransactionRows_;

@@ -613,6 +613,9 @@ set(GUI_SOURCES
   src/desktopshell.cpp
   src/desktopshell.h
   src/desktopwallet.cpp
+  src/networkpulse.cpp
+  src/networkpulse.h
+  src/rewardsteps.h
   src/desktopoperations.cpp
   src/dinerosign.h
   src/miningcinema.cpp

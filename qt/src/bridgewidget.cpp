@@ -84,7 +84,7 @@ void BridgeWidget::setupUi()
     swapLayout->addWidget(lastUpdateLabel, 6, 0, 1, 4);
 
     // ARP info note
-    auto arpNoteLabel = new QLabel("ℹ️ Rates include ARP (Anchor Reference Price) for stable pricing during launch", this);
+    auto arpNoteLabel = new QLabel("Rates include ARP (Anchor Reference Price) for stable pricing during launch", this);
     arpNoteLabel->setStyleSheet("color: #FF9800; font-size: 10px; font-style: italic;");
     arpNoteLabel->setWordWrap(true);
     swapLayout->addWidget(arpNoteLabel, 7, 0, 1, 4);
@@ -95,11 +95,11 @@ void BridgeWidget::setupUi()
     refreshButton->setStyleSheet("background-color: #2196F3; color: white; padding: 8px;");
     buttonLayout->addWidget(refreshButton);
 
-    findRouteButton = new QPushButton("🔍 Find Best Route", this);
+    findRouteButton = new QPushButton("Find Best Route", this);
     findRouteButton->setStyleSheet("background-color: #FF9800; color: white; padding: 8px;");
     buttonLayout->addWidget(findRouteButton);
 
-    convertButton = new QPushButton("💱 Convert", this);
+    convertButton = new QPushButton("Convert", this);
     convertButton->setStyleSheet("background-color: #4CAF50; color: white; padding: 8px; font-weight: bold;");
     buttonLayout->addWidget(convertButton);
 
@@ -350,11 +350,11 @@ void BridgeWidget::onRpcResult(const QString& method, const QJsonValue& result)
                        .arg(txid)
                        .arg(obj["provider"].toString()));
 
-            statusLabel->setText("✅ Conversion successful: " + txid);
+            statusLabel->setText("Conversion successful: " + txid);
         } else {
             QString error = obj.value("error").toString("Unknown error");
             QMessageBox::warning(this, "Conversion Failed", "Conversion failed: " + error);
-            statusLabel->setText("❌ Conversion failed");
+            statusLabel->setText("Conversion failed");
         }
     }
 }
