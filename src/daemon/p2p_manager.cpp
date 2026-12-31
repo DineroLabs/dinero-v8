@@ -68,6 +68,7 @@
     #endif
 #else
     #include <sys/socket.h>
+    #include <sys/stat.h>
     #include <netinet/in.h>
     #include <netinet/tcp.h>
     #include <arpa/inet.h>
@@ -329,6 +330,12 @@ bool IsOnionAddress(const std::string& address) {
 dinero::p2p::NetworkAddress NetworkAddressForPeer(const std::string& address,
                                                   uint16_t port,
                                                   uint64_t services);
+
+// A local port override must not suppress other nodes on the chain's
+// standard service port. Keep random inbound source ports out of addrman.
+bool IsPeerServicePort(uint16_t port, uint16_t local_port) {
+    return port != 0 && (port == local_port || port == dinero::Params().p2p_port);
+}
 
 bool IsAdvertisableAddress(const std::string& address, uint16_t port) {
     if (IsLocalOrWildcardAddress(address) || port == 0) {
@@ -4700,10 +4707,7 @@ void P2PManager::handle_addrv2(const std::string& peer_address, const P2PMessage
                 if (e.port == 0) continue;
                 if (addr == "127.0.0.1" || addr == "0.0.0.0") continue;
                 if (!external_ip_.empty() && addr == external_ip_ && e.port == listen_port_) continue;
-                // Same defensive ephemeral-port filter as handle_addr —
-                // only allow our own listen_port_, since that's the
-                // canonical Dinero P2P port.
-                if (e.port != listen_port_) continue;
+                if (!IsPeerServicePort(e.port, listen_port_)) continue;
                 if (remember_peer_address(addr, e.port, peer_address, e.services)) {
                     ipv4_added++;
                     new_for_relay.emplace_back(addr, e.port);
@@ -4718,7 +4722,7 @@ void P2PManager::handle_addrv2(const std::string& peer_address, const P2PMessage
                 char buf[INET6_ADDRSTRLEN] = {0};
                 if (!inet_ntop(AF_INET6, e.addr.data(), buf, sizeof(buf))) continue;
                 std::string addr(buf);
-                if (e.port == 0 || e.port != listen_port_) continue;
+                if (!IsPeerServicePort(e.port, listen_port_)) continue;
                 if (!external_ip_.empty() && addr == external_ip_) continue;
                 if (remember_peer_address(addr, e.port, peer_address, e.services)) {
                     ipv6_added++;
@@ -4757,7 +4761,7 @@ void P2PManager::handle_addrv2(const std::string& peer_address, const P2PMessage
                   << " (I2P/IPv6 ingestion is a Phase A2 follow-up)"
                   << std::endl;
         if ((ipv4_added > 0 || torv3_added > 0) && !peers_file_path_.empty()) {
-            save_peers_with_seeds(peers_file_path_);
+            save_peers_with_seeds(peers_file_path_, /*save_history=*/false);
         }
         if (!new_for_relay.empty()) {
             relay_addresses_to_peers(peer_address, new_for_relay);
@@ -5649,7 +5653,7 @@ bool P2PManager::remember_peer_address(const std::string& address,
     if (!external_ip_.empty() && address == external_ip_ && port == listen_port_) {
         return false;
     }
-    if (port != listen_port_) {
+    if (!IsPeerServicePort(port, listen_port_)) {
         return false;
     }
     if (is_peer_banned(address, port)) {
@@ -5689,7 +5693,8 @@ bool P2PManager::remember_peer_address(const std::string& address,
 
 void P2PManager::mark_peer_address_attempt(const std::string& address,
                                            uint16_t port,
-                                           bool success) {
+                                           bool success,
+                                           const std::string& proven_identity) {
     if (!address_manager_ || IsLocalOrWildcardAddress(address) || port == 0) {
         return;
     }
@@ -5704,7 +5709,7 @@ void P2PManager::mark_peer_address_attempt(const std::string& address,
     auto network_addr = NetworkAddressForPeer(address, port);
     address_manager_->addAddress(network_addr, success ? "connect-success" : "connect-failure");
     if (success) {
-        address_manager_->markGood(network_addr);
+        address_manager_->markGood(network_addr, proven_identity);
     } else {
         address_manager_->markAttempt(network_addr, false);
     }
@@ -6825,6 +6830,7 @@ void P2PManager::peer_handler_loop(std::shared_ptr<PeerInfo> peer) {
             // The keepalive reaper reads last_message_at under peers_mutex_.
             // Use the same lock for direct-peer receive updates as relay peers.
             std::lock_guard<std::mutex> lock(peers_mutex_);
+            message->source_session = peer_locked->our_nonce;
             peer_locked->last_message_at = std::chrono::system_clock::now();
             peer_locked->last_seen = std::chrono::system_clock::now();
         }
@@ -7247,7 +7253,8 @@ bool P2PManager::perform_handshake(PeerInfo* peer) {
               << " (our_height=" << our_height << ", peer_height=" << peer->best_height << ")" << std::endl;
 
     if (peer->is_outbound) {
-        mark_peer_address_attempt(peer->address, peer->port, true);
+        mark_peer_address_attempt(peer->address, peer->port, true,
+                                  peer->identity_proven ? NodeIdHex(peer->their_node_id) : "");
     }
 
     if (peer->is_feeler) {
@@ -8103,7 +8110,7 @@ void P2PManager::handle_addr(const std::string& peer_address, const P2PMessage& 
         if (!external_ip_.empty() && addr == external_ip_ && port == listen_port_) continue;
         // Reject addresses with non-standard ports — these are almost certainly
         // ephemeral source ports from inbound connections, not real listening ports.
-        if (port != listen_port_) continue;
+        if (!IsPeerServicePort(port, listen_port_)) continue;
 
         // Add as a connect candidate and feed addrman. Inbound socket source
         // ports are still rejected above; only explicit listening addresses
@@ -8119,7 +8126,7 @@ void P2PManager::handle_addr(const std::string& peer_address, const P2PMessage& 
                   << peer_address << std::endl;
         // Persist discovered peers so they survive restart
         if (!peers_file_path_.empty()) {
-            save_peers_with_seeds(peers_file_path_);
+            save_peers_with_seeds(peers_file_path_, /*save_history=*/false);
         }
 
         // Phase B (v8 peer discovery): relay to 2 random outbound peers
@@ -8163,6 +8170,47 @@ void P2PManager::relay_addresses_to_peers(
     }
     std::cout << "[P2P] Relayed " << addresses.size()
               << " address(es) to " << fanout << " peer(s)" << std::endl;
+}
+
+bool P2PManager::record_verified_proof(const std::string& address, uint64_t session,
+                                       uint32_t height) {
+    if (!address_manager_ || !session || !height) return false;
+    std::string ip, identity;
+    uint16_t port;
+    {
+        std::lock_guard lock(peers_mutex_);
+        const auto it = connected_peers_.find(address);
+        if (it == connected_peers_.end()) return false;
+        const auto& peer = *it->second;
+        // Proof validation may have been queued. A replacement connection at
+        // the same endpoint must not get credit for the previous session.
+        if (!peer.is_connected || !peer.release_handshake_complete.load(std::memory_order_acquire) ||
+            !peer.is_outbound || peer.is_feeler || peer.is_home_peer() ||
+            !peer.identity_proven || peer.our_nonce != session) return false;
+        ip = peer.address;
+        port = peer.port;
+        identity = NodeIdHex(peer.their_node_id);
+    }
+    return address_manager_->recordVerifiedProof(NetworkAddressForPeer(ip, port), identity, height);
+}
+
+double P2PManager::proof_preference(const std::string& address) const {
+    if (!address_manager_) return 1.0;
+    std::string ip;
+    uint16_t port;
+    {
+        std::lock_guard lock(peers_mutex_);
+        const auto it = connected_peers_.find(address);
+        if (it == connected_peers_.end()) return 1.0;
+        const auto& peer = *it->second;
+        if (!peer.is_connected || !peer.release_handshake_complete.load(std::memory_order_acquire) ||
+            !peer.is_outbound || !peer.identity_proven || peer.is_home_peer() || peer.is_feeler) {
+            return 1.0;
+        }
+        ip = peer.address;
+        port = peer.port;
+    }
+    return address_manager_->proofPreference(NetworkAddressForPeer(ip, port));
 }
 
 std::optional<uint64_t> P2PManager::peer_session_nonce(const std::string& peer_address) const {
@@ -10403,7 +10451,7 @@ bool HexToBytes(const std::string& hex, std::vector<uint8_t>* out) {
 }  // namespace
 
 void P2PManager::write_peers_file_atomic(const std::string& peers_file_path,
-                                          const std::string& content) {
+                                          const std::string& content, bool owner_only) {
     // Multiple save triggers exist (periodic maintenance, peer events and
     // shutdown). They all use the same .tmp name, so serialize the complete
     // write/flush/replace transaction rather than merely individual streams.
@@ -10429,6 +10477,17 @@ void P2PManager::write_peers_file_atomic(const std::string& peers_file_path,
                       << " for atomic peers save" << std::endl;
             return;
         }
+#ifndef _WIN32
+        if (owner_only && ::chmod(tmp_path.c_str(), S_IRUSR | S_IWUSR) != 0) {
+            tmp.close();
+            std::error_code ec;
+            std::filesystem::remove(tmp_path, ec);
+            std::cerr << "[P2P] Could not secure local peer history" << std::endl;
+            return;
+        }
+#else
+        (void)owner_only;  // The data directory's ACL applies.
+#endif
         tmp.write(content.data(), static_cast<std::streamsize>(content.size()));
         if (!tmp) {
             std::cerr << "[P2P] write() failed for " << tmp_path << std::endl;
@@ -10531,7 +10590,7 @@ void P2PManager::load_peers(const std::string& peers_file_path) {
 
         if (iss >> addr >> port >> last_seen) {
             // Skip stale entries with ephemeral ports (not real listening ports)
-            if (port != listen_port_) {
+            if (!IsPeerServicePort(port, listen_port_)) {
                 skipped++;
                 continue;
             }
@@ -10542,6 +10601,18 @@ void P2PManager::load_peers(const std::string& peers_file_path) {
             }
         } else {
             skipped++;
+        }
+    }
+
+    // A copied peers.dat carries contacts only. A separate, local history
+    // may promote existing contacts within the ordinary tried pool limits.
+    if (address_manager_) {
+        const std::string path = peers_file_path + ".history";
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(path, ec) &&
+            std::filesystem::file_size(path, ec) <= 1024 * 1024 && !ec) {
+            std::ifstream history(path);
+            if (history) address_manager_->restoreLocalHistory(history);
         }
     }
 
@@ -10570,12 +10641,13 @@ void P2PManager::save_peers(const std::string& peers_file_path) {
     std::cout << "[P2P] Saved " << total << " peers to " << peers_file_path << std::endl;
 }
 
-void P2PManager::save_peers_with_seeds(const std::string& peers_file_path) {
+void P2PManager::save_peers_with_seeds(const std::string& peers_file_path, bool save_history) {
     std::ostringstream buf;
     buf << PEERS_FILE_HEADER << "\n";
 
     auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
     std::unordered_set<std::string> written;
+    std::vector<std::pair<std::string, std::chrono::system_clock::time_point>> active;
     size_t total = 0;
 
     {
@@ -10604,6 +10676,10 @@ void P2PManager::save_peers_with_seeds(const std::string& peers_file_path) {
             const auto& peer = pair.second;
             if (!peer->is_outbound) continue;
             std::string key = dinero::network::FormatEndpoint(peer->address, peer->port);
+            if (save_history && peer->is_connected && !peer->is_feeler && !peer->is_home_peer() &&
+                peer->release_handshake_complete.load(std::memory_order_acquire)) {
+                active.emplace_back(key, peer->last_message_at);
+            }
             if (written.insert(key).second) {
                 buf << peer->address << " " << peer->port << " "
                     << (peer->last_seen_unix > 0 ? peer->last_seen_unix : now) << "\n";
@@ -10630,6 +10706,16 @@ void P2PManager::save_peers_with_seeds(const std::string& peers_file_path) {
     }
 
     write_peers_file_atomic(peers_file_path, buf.str());
+    // Only periodic and shutdown saves flush local observations. Receiving
+    // addresses must not trigger extra writes or alter another peer's rating.
+    if (address_manager_ && save_history) {
+        // Never nest the address manager lock inside the peer list lock.
+        for (const auto& [key, last_message] : active) {
+            address_manager_->recordConnectedActivity(key, last_message);
+        }
+        write_peers_file_atomic(peers_file_path + ".history",
+                                address_manager_->localHistory(), /*owner_only=*/true);
+    }
     std::cout << "[P2P] Saved " << total
               << " peers (bootstrap + connected + discovered) to "
               << peers_file_path << std::endl;

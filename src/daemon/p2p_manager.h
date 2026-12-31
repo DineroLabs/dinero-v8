@@ -257,6 +257,8 @@ struct P2PMessage {
     std::string command;
     std::vector<uint8_t> payload;
     uint32_t checksum;
+    // Local receive metadata only. Never read from or sent on the wire.
+    uint64_t source_session{0};
     
     // Standard Bitcoin-like message types
     // addr_recv_ip/port: the address of the peer we're sending this version TO
@@ -701,6 +703,9 @@ public:
     // the exact peer. Existing callers (zero) keep their ordinary behavior.
     bool send_to_peer(const std::string& peer_address, const P2PMessage& message,uint64_t expected_session=0);
     std::optional<uint64_t> peer_session_nonce(const std::string& peer_address) const;
+    // Only call after the proof and its block were accepted locally.
+    bool record_verified_proof(const std::string& address, uint64_t session, uint32_t height);
+    double proof_preference(const std::string& address) const;
     struct PeerSession {std::string address;uint64_t nonce=0,services=0;};
     // One locked snapshot: never combine a former connection's capabilities
     // with a replacement connection's nonce. No height-provider callback.
@@ -753,7 +758,7 @@ public:
     // ========================================================================
     void load_peers(const std::string& peers_file_path);
     void save_peers(const std::string& peers_file_path);
-    void save_peers_with_seeds(const std::string& peers_file_path);
+    void save_peers_with_seeds(const std::string& peers_file_path, bool save_history = true);
     // Durable relay reachability cache. Fresh relay hints survive an ordinary
     // restart, but are still bounded by the same 15-minute TTL and failure
     // policy as live gossip. The file contains discovery metadata only; relay
@@ -766,7 +771,7 @@ public:
     // place. Survives mid-write crashes and power loss. Used by both
     // save_peers and save_peers_with_seeds.
     void write_peers_file_atomic(const std::string& peers_file_path,
-                                 const std::string& content);
+                                 const std::string& content, bool owner_only = false);
 
     // Phase B (v8 peer discovery): forward newly-received addresses to a
     // small random subset of other outbound peers. Without this, addresses
@@ -1775,7 +1780,8 @@ private:
                                uint16_t port,
                                const std::string& source_peer,
                                uint64_t services = 0);
-    void mark_peer_address_attempt(const std::string& address, uint16_t port, bool success);
+    void mark_peer_address_attempt(const std::string& address, uint16_t port, bool success,
+                                   const std::string& proven_identity = {});
     std::vector<std::pair<std::string, uint16_t>> get_local_advertised_addresses() const;
     std::vector<std::pair<std::string, uint16_t>> collect_advertisable_addresses(size_t max_count) const;
     bool send_addr_list_to_peer(PeerInfo* peer,

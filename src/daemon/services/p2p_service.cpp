@@ -2582,7 +2582,8 @@ bool P2PService::Start() {
             // Resolve first, then drop any A records that point at our own interfaces. Only
             // register the hostname if at least one non-local A record remains — otherwise the
             // hostname resolves entirely to us and would create a self-loop on every reconnect.
-            auto dns_seeds = dinero::config::getDnsSeeds(network);
+            const auto dns_seeds = config_->GetBool("p2p.dnsseed", true)
+                ? dinero::config::getDnsSeeds(network) : std::vector<std::string>{};
             for (const auto& dns_seed : dns_seeds) {
                 struct addrinfo hints{}, *result = nullptr;
                 hints.ai_family = AF_INET;
