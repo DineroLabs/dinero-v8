@@ -133,8 +133,9 @@ struct OrchardSnapshotStoreTestAccess {
         std::lock_guard<AnnotatedRecursiveMutex> lock(mutex);
         return OrchardSnapshotStore::Install(mutex,db,token,files,headers,file,stop);
     }
-    static auto Restore(AnnotatedRecursiveMutex& mutex,const ChainDB& db,const consensus::HeaderChainSelector& headers) {
-        std::lock_guard<AnnotatedRecursiveMutex> lock(mutex);return OrchardSnapshotStore::Restore(mutex,db,headers);
+    static auto Restore(AnnotatedRecursiveMutex& mutex,const ChainDB& db,const consensus::HeaderChainSelector& headers,
+        consensus::OrchardSnapshotStop stop = {},const std::function<void(uint64_t,uint64_t)>& progress = {}) {
+        std::lock_guard<AnnotatedRecursiveMutex> lock(mutex);return OrchardSnapshotStore::Restore(mutex,db,headers,stop,progress);
     }
     static auto RestoreRetained(AnnotatedRecursiveMutex& mutex,const ChainDB& db,
         const consensus::HeaderChainSelector& headers,const auto& previous) {
@@ -3307,7 +3308,18 @@ TEST(OrchardSnapshotRuntime, RealRegtestActivationFullAndCompactImportReopenAndF
         // authenticate and restore that durable base for both profiles.
         MutableParams().state_commitment_burial_depth=1;
         installed.full.reset();installed.compact.reset();db.close();ASSERT_EQ(db.init(database_path),Status::Ok);
-        auto restored=Access::Restore(mutex,db,headers);
+        // A node that is asked to stop while it starts leaves the restore, before
+        // it or in the middle of the reading, and the next one is complete.
+        const auto proof_bytes=storage::ReadOrchardSnapshotBase(db)->proof_bytes;
+        for(const bool reading:{false,true}) {
+            std::atomic<bool> stopped{!reading};uint64_t read=0;
+            EXPECT_THROW(Access::Restore(mutex,db,headers,OrchardSnapshotStop(stopped),
+                [&](uint64_t done,uint64_t total){EXPECT_EQ(total,proof_bytes);read=done;stopped=true;}),std::runtime_error);
+            EXPECT_EQ(read>0,reading);
+        }
+        uint64_t read=0;
+        auto restored=Access::Restore(mutex,db,headers,{},[&](uint64_t done,uint64_t){EXPECT_GT(done,read);read=done;});
+        EXPECT_EQ(read,proof_bytes);
         {
             auto repeated=Access::RestoreRetained(mutex,db,headers,restored);
             EXPECT_EQ(repeated.reads.baseline,restored.reads.baseline);

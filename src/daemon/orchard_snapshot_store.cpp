@@ -1643,7 +1643,8 @@ consensus::OrchardSnapshotSection OrchardSnapshotStore::Capture(const ChainDB& d
 }
 consensus::OrchardSnapshotSection OrchardSnapshotStore::Capture(const ChainDB& db,
     consensus::OrchardSnapshotProfile profile,const std::vector<uint8_t>& accumulator,
-    std::shared_ptr<const consensus::OrchardSnapshotCatalog> retained,bool project) {
+    std::shared_ptr<const consensus::OrchardSnapshotCatalog> retained,bool project,
+    consensus::OrchardSnapshotStop stop) {
     using namespace consensus;OrchardSnapshotSection s;s.profile=profile;s.accumulator=accumulator;
     s.state=Need(db.getOrchardState());s.retirement=Need(db.getLegacyRetirementState());
     s.base_catalog=storage::catalog::State::Decode(Need(db.getOrchardCatalogState(s.state.block_hash)));
@@ -1660,7 +1661,7 @@ consensus::OrchardSnapshotSection OrchardSnapshotStore::Capture(const ChainDB& d
     Need(db.forEachOrchardAnchor([&](const auto& anchor,uint64_t refs){s.anchors.push_back({anchor,refs});return true;}));
     if(retained) {
         if(project)retained=OrchardSnapshotCatalog::Project(std::move(retained),s.parent_catalog,s.base_catalog,
-            [&](const uint256& id){return Need(db.getOrchardCatalogNode(id));});
+            [&](const uint256& id){stop.Check();return Need(db.getOrchardCatalogNode(id));});
         // Reuse only the immutable decoded scratch bytes. The live store is
         // freshly checked in key order, with no node-sized random-I/O copy and
         // no authority from a cached existence/absence result. Missing, changed
@@ -1669,12 +1670,13 @@ consensus::OrchardSnapshotSection OrchardSnapshotStore::Capture(const ChainDB& d
         std::unique_ptr<rocksdb::Iterator> it(db.db_->NewIterator(reads,db.cf_[db.idx_utreexo_].get()));
         const std::string prefix="Morchard_catalog_v1/node/";it->Seek(prefix);
         retained->ForEach([&](const uint256& id,const std::string& bytes) {
+            stop.Check();
             auto key=prefix;key.append(reinterpret_cast<const char*>(id.data),32);
             while(it->Valid()&&it->key().compare(rocksdb::Slice(key))<0)it->Next();
             Require(it->Valid()&&it->key()==rocksdb::Slice(key)&&it->value()==rocksdb::Slice(bytes));
         });
         Require(it->status().ok());s.disk_nodes=std::move(retained);
-        ValidateOrchardSnapshotSection(s);return s;
+        ValidateOrchardSnapshotSection(s,stop);return s;
     }
     const auto read=[&](const auto& id){return Need(db.getOrchardCatalogNode(id));};
     auto inventory=std::make_shared<OrchardSnapshotCatalog>(std::filesystem::path(db.db_->GetName()).parent_path());
@@ -2087,7 +2089,7 @@ std::unique_ptr<OrchardBranchReplay> OrchardSnapshotStore::ReplayFromBaseline(co
     return std::unique_ptr<OrchardBranchReplay>(new OrchardBranchReplay(baseline,history,{height,hash,work}));
 }
 consensus::OrchardSnapshotSection OrchardSnapshotStore::ReadBaseline(const ChainDB& db,
-    consensus::OrchardSnapshotStop stop) {
+    consensus::OrchardSnapshotStop stop,const ReadProgress& progress) {
     stop.Check();
     const auto base=storage::ReadOrchardSnapshotBase(db);Require(bool(base));
     std::string chunk;size_t position=0;uint64_t loaded=0,part=0;crypto::CSHA256 proof_hash;
@@ -2099,6 +2101,7 @@ consensus::OrchardSnapshotSection OrchardSnapshotStore::ReadBaseline(const Chain
                 Need(db.getRaw(storage::OrchardSnapshotProofKey(base->proof_digest,part++),chunk));
                 Require(chunk.size()==std::min<uint64_t>(storage::OrchardSnapshotProofChunkBytes,base->proof_bytes-loaded));
                 proof_hash.Write(chunk);loaded+=chunk.size();position=0;
+                if(progress)progress(loaded,base->proof_bytes);
             }
             const auto n=std::min(bytes.size(),chunk.size()-position);
             std::copy_n(reinterpret_cast<const uint8_t*>(chunk.data()+position),n,bytes.data());
@@ -2151,11 +2154,12 @@ bool OrchardSnapshotStore::RecoverBaseMarkers(AnnotatedRecursiveMutex& mutex,Cha
     Need(db.writeBatch(token,std::move(batch),true));return true;
 }
 OrchardSnapshotStore::Publication OrchardSnapshotStore::Restore(AnnotatedRecursiveMutex& mutex,const ChainDB& db,
-    const consensus::HeaderChainSelector& headers) {
-    return Restore(mutex,db,headers,StartupReads{});
+    const consensus::HeaderChainSelector& headers,consensus::OrchardSnapshotStop stop,const ReadProgress& progress) {
+    return Restore(mutex,db,headers,StartupReads{},stop,progress);
 }
 OrchardSnapshotStore::Publication OrchardSnapshotStore::Restore(AnnotatedRecursiveMutex& mutex,const ChainDB& db,
-    const consensus::HeaderChainSelector& headers,const StartupReads& retained) {
+    const consensus::HeaderChainSelector& headers,const StartupReads& retained,
+    consensus::OrchardSnapshotStop stop,const ReadProgress& progress) {
     using namespace consensus;mutex.AssertHeld("restore authenticated Orchard snapshot");
     const auto descriptor=storage::ReadOrchardSnapshotBase(db);Require(bool(descriptor));
     auto baseline=retained.baseline;
@@ -2168,8 +2172,8 @@ OrchardSnapshotStore::Publication OrchardSnapshotStore::Restore(AnnotatedRecursi
             hash.Write(bytes);loaded+=bytes.size();
         }
         uint256 digest;hash.Finalize(digest.data);Require(digest==descriptor->proof_digest);
-    } else baseline=std::make_shared<const OrchardSnapshotSection>(ReadBaseline(db));
-    const auto& base=*baseline;(void)Authenticate(base,headers,0);
+    } else baseline=std::make_shared<const OrchardSnapshotSection>(ReadBaseline(db,stop,progress));
+    const auto& base=*baseline;(void)Authenticate(base,headers,0,true,stop);
     const auto tip=Need(db.getTip()),consistent=Need(db.getValidatedTip());
     Require(tip.height>=int(base.state.height)&&tip.hash==consistent.hash&&tip.height==consistent.height);
     const auto selected=storage::catalog::State::Decode(Need(db.getOrchardCatalogState(tip.hash)));
@@ -2177,15 +2181,16 @@ OrchardSnapshotStore::Publication OrchardSnapshotStore::Restore(AnnotatedRecursi
     if(compact)accumulator=selected.stump;
     else {
         UtreexoForest restored;std::string error;
+        stop.Check();
         Need(storage::RestoreHistoricalForest(db,uint32_t(tip.height),restored,error,[&](uint32_t height,uint256& hash){
             uint32_t selected_height=0;
             return headers.GetAncestorHashByHash(tip.hash,height,hash,selected_height)&&selected_height==uint32_t(tip.height);
         }));accumulator=restored.serializeCanonicalLeaves(ORCHARD_SNAPSHOT_MAX_SECTION_BYTES);
     }
     const auto current=Capture(db,base.profile,accumulator,
-        retained.selected_nodes?retained.selected_nodes:base.disk_nodes,!retained.selected_nodes);
+        retained.selected_nodes?retained.selected_nodes:base.disk_nodes,!retained.selected_nodes,stop);
     // An older version may have taken the tip. A daemon leaves such a branch after this.
-    (void)Authenticate(current,headers,0,false,{},ShieldedFormatRule::Recorded);
+    (void)Authenticate(current,headers,0,false,stop,ShieldedFormatRule::Recorded);
     uint256 base_ancestor;uint32_t selected_height=0;
     Require(headers.GetAncestorHashByHash(tip.hash,base.state.height,base_ancestor,selected_height)&&
         selected_height==uint32_t(tip.height)&&base_ancestor==base.state.block_hash);

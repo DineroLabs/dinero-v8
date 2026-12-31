@@ -1084,6 +1084,7 @@ void P2PService::StartSchedulerTickLoop() {
         return;
     }
 
+    scheduler_tick_pause_.Start();
     scheduler_tick_thread_ = std::thread([this]() {
         util::SetThreadName("din-sched");  // #298: readable gdb backtraces
         if (logger_interface_) {
@@ -1317,8 +1318,8 @@ void P2PService::StartSchedulerTickLoop() {
                 MaybeRepeatWaitingPayments(now);
             }
             // Stored blocks of a better branch are waiting: come back soon.
-            std::this_thread::sleep_for(more_to_connect ? std::chrono::milliseconds(250)
-                                                        : scheduler_tick_interval_);
+            scheduler_tick_pause_.For(more_to_connect ? std::chrono::milliseconds(250)
+                                                      : scheduler_tick_interval_);
         }
 
         if (logger_interface_) {
@@ -1675,6 +1676,7 @@ void P2PService::MaybeRequestHeadersForPeerTip(const std::string& peer_addr,
 
 void P2PService::StopSchedulerTickLoop() {
     scheduler_tick_running_.store(false, std::memory_order_relaxed);
+    scheduler_tick_pause_.Stop();
     if (scheduler_tick_thread_.joinable()) {
         scheduler_tick_thread_.join();
     }

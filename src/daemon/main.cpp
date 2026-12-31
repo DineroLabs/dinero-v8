@@ -9,6 +9,7 @@
 #include "daemon/regtest_pow_profile.h"
 #include "daemon/daemon_app.h"
 #include "common/logger.h"  // issue #224: requestLogReopen() for SIGHUP
+#include "common/startup.h"
 #include "daemon/db_repair.h"  // Database repair utility
 #include "daemon/doctor/doctor_command.h"  // dinerod doctor subcommand
 #include "daemon/datadir_guard.h"
@@ -76,7 +77,8 @@ uint32_t g_magic = 0;  // Set at startup; never the literal default.
 }
 
 // Global flag for shutdown signal
-static std::atomic<bool> g_shutdown_requested{false};
+// The start looks at the same flag, so a node that is still starting stops too.
+static std::atomic<bool>& g_shutdown_requested = dinero::startup::g_stop_requested;
 
 int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service);
 
@@ -532,6 +534,28 @@ long ParseEmbeddedParentPid(const std::string& value) {
     return 0;
 }
 
+// The program that started this one holds the other end of the standard input
+// and closes it to ask for a clean stop. That works on every system, also on
+// Windows where a program without a window cannot be sent a signal, and also
+// while there is no RPC yet. The plain read keeps no stream lock at exit.
+void StopWhenStandardInputCloses() {
+    std::thread([] {
+        char bytes[64];
+#ifdef _WIN32
+        const HANDLE in = GetStdHandle(STD_INPUT_HANDLE);
+        if (in == nullptr || in == INVALID_HANDLE_VALUE) return;
+        DWORD count = 0;
+        while (ReadFile(in, bytes, sizeof(bytes), &count, nullptr) && count > 0) {}
+#else
+        ssize_t count = 0;
+        do count = ::read(STDIN_FILENO, bytes, sizeof(bytes));
+        while (count > 0 || (count < 0 && errno == EINTR));
+#endif
+        std::cout << "[EmbeddedParent] Asked to stop\n" << std::flush;
+        g_shutdown_requested.store(true);
+    }).detach();
+}
+
 #ifndef _WIN32
 void RequestShutdownFromParentMonitor(const char* reason) {
     std::cout << "[EmbeddedParent] " << reason << "; initiating shutdown\n";
@@ -756,6 +780,13 @@ void signal_handler(int signal) {
     g_shutdown_requested = true;
 }
 
+// Asked to stop before the start was through: not a failure.
+static bool StoppedWhileStarting() {
+    if (!g_shutdown_requested) return false;
+    std::cout << "[Shutdown] Stopped while starting\n" << std::flush;
+    return true;
+}
+
 // Print usage information
 void print_usage(const char* program_name) {
     std::cout << "Usage: " << program_name << " [options]\n\n";
@@ -787,6 +818,7 @@ void print_usage(const char* program_name) {
     std::cout << "  --service           Run under Windows Service Control Manager\n";
 #endif
     std::cout << "  --embedded-parent-pid=<pid>  Internal: shut down when GUI parent exits\n";
+    std::cout << "  --stop-when-stdin-closes=1   Internal: shut down when the program that started this one closes the pipe\n";
     std::cout << "\n";
     std::cout << "Recovery Options:\n";
     std::cout << "  --reindex                      Rebuild block index and UTXO set from blk*.dat files\n";
@@ -872,6 +904,7 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     bool repair_confirm = false;
     bool wipe_stale_chain = false;
     long embedded_parent_pid = 0;
+    bool stop_when_stdin_closes = false;
     uint16_t wallet_socket_port = 0;  // 0 = use default (will be set from env or default)
     long shielded_epoch_reset_override = -1;  // <0 = unset; REGTEST test-only fork activation
     long shielded_spend_auth_override = -1;
@@ -1054,6 +1087,8 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
             wipe_stale_chain = true;
         } else if (arg.find("--embedded-parent-pid=") == 0) {
             embedded_parent_pid = ParseEmbeddedParentPid(arg.substr(22));
+        } else if (arg == "--stop-when-stdin-closes=1") {
+            stop_when_stdin_closes = true;
         } else if (arg.find("--wallet-socket-port=") == 0) {
             std::string port_str = arg.substr(21);  // Skip "--wallet-socket-port="
             try {
@@ -1261,6 +1296,7 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
         StartEmbeddedParentMonitor(static_cast<pid_t>(embedded_parent_pid));
     }
 #endif
+    if (stop_when_stdin_closes && !run_as_daemon) StopWhenStandardInputCloses();
 
     if (private_light_regtest && !regtest_enforce_pow) {
         std::cerr << "--dinero-light-regtest requires --regtest-enforce-pow\n"; return 1;
@@ -1690,6 +1726,7 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
             std::cerr << "[FATAL] Failed to initialize daemon\n";
             return 1;
         }
+        if (StoppedWhileStarting()) return 0;
     }
     // A recovery target must run on the v3 wallet index: that is the only
     // route that rebuilds a copied wallet's history from the chain. A new
@@ -1782,6 +1819,7 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
 
     // Initialize with command-line arguments (DaemonApp will parse and inject into ConfigService)
     if (!app.Init(argc, argv)) {
+        if (StoppedWhileStarting()) return 0;
         std::cerr << "[FATAL] Failed to initialize daemon\n";
         return 1;
     }
@@ -1792,9 +1830,10 @@ int RunDaemonMain(int argc, char* argv[], bool running_as_windows_service) {
     std::cout << "\n";
 
     if (!app.Start()) {
-        std::cerr << "[FATAL] Failed to start daemon\n";
+        const bool stopped = StoppedWhileStarting();
+        if (!stopped) std::cerr << "[FATAL] Failed to start daemon\n";
         app.Stop();
-        return 2;
+        return stopped ? 0 : 2;
     }
 
     // ✅ BRIDGE PATTERN STATUS: Week 5 - Wallet bridge removed

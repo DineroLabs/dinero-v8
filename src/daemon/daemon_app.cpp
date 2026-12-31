@@ -13,6 +13,7 @@
 #include "daemon/utreexo_block_payload.h"
 #include "consensus/csn_replay_data.h"
 #include "daemon/daemon_app.h"
+#include "wallet/runtime_replay_spool.h"
 #include "daemon/reopen_candidate_journal.h"
 #include "storage/orchard_storage_mode.h"
 #include "storage/orchard_snapshot_base.h"
@@ -98,6 +99,7 @@
 #include "common/serialization.h"  // Phase N: Block deserialization
 #include "primitives/transaction.h"  // Pool payout callback tx decode + txid
 #include "common/crash_injection.h"
+#include "common/startup.h"
 #include <sstream>  // P2P sync fix: For parsing pipe-separated headers
 #include "storage/archival_block_reader.h"
 #include "storage/forest_restore.h"
@@ -698,7 +700,14 @@ DaemonApp::RecoveryStorage DaemonApp::PrepareRecoveryFolderStorage(
 #endif
 }
 
+// The set-up pass of a brand-new folder writes the genesis records that nothing
+// writes later. It is over in a moment and is not left half done.
+bool DaemonApp::StopRequestedWhileStarting() const {
+    return !fresh_store_bootstrap_only_ && startup::StopRequested();
+}
+
 bool DaemonApp::Init(int argc, char** argv) {
+    startup::Progress("opening");
     std::cout << "[DaemonApp] Initializing services..." << std::endl;
 
     ClosePoolRuntime();
@@ -910,6 +919,16 @@ bool DaemonApp::Init(int argc, char** argv) {
     // spelling is a symlink or a config file supplies a different datadir.
     // Embedded callers without a datadir guard retain their existing API.
     if (locked_datadir_) config->Set("datadir", locked_datadir_->string());
+
+    // A node that was killed could not remove its work folders. This process
+    // holds the folder's lock and has not made one of its own yet.
+    if (static std::atomic<bool> looked{false};
+        locked_datadir_guard_ && locked_datadir_guard_->IsHeld() && !looked.exchange(true)) {
+        const std::filesystem::path root = locked_datadir_guard_->DataDir();
+        const auto removed = wallet::detail::RuntimeReplaySpool::RemoveLeftovers(root) +
+            wallet::detail::RuntimeReplaySpool::RemoveLeftovers(root / "blockchain");
+        if (removed) std::cout << "[DaemonApp] Removed " << removed << " work folder(s) of a node that was killed" << std::endl;
+    }
 
     // Phase D.1 (Dinero Core 1.0): wire `debug.log_file` from final
     // config (file + CLI overrides applied) into LoggerService BEFORE
@@ -3058,8 +3077,10 @@ bool DaemonApp::Init(int argc, char** argv) {
 
     // Initialize all services
     for (auto& service : services_) {
+        if (StopRequestedWhileStarting()) return false;
         std::cout << "[DaemonApp] Initializing " << service->Name() << "..." << std::endl;
         if (!service->Init(ctx_)) {
+            if (StopRequestedWhileStarting()) return false;
             std::cerr << "[DaemonApp] ❌ Failed to initialize " << service->Name() << std::endl;
             return false;
         }
@@ -7563,9 +7584,15 @@ bool DaemonApp::Start() {
                 return false;
             }
         }
+        if (StopRequestedWhileStarting()) {
+            Stop();
+            return false;
+        }
+        if (service == ctx_.wallet) startup::Progress("wallets");
+        if (service == ctx_.p2p) startup::Progress("network");
         std::cout << "[DaemonApp] Starting " << service->Name() << "..." << std::endl;
         if (!service->Start()) {
-            std::cerr << "[DaemonApp] ❌ Failed to start " << service->Name() << std::endl;
+            if (!StopRequestedWhileStarting()) std::cerr << "[DaemonApp] ❌ Failed to start " << service->Name() << std::endl;
             // Stop services that were already started
             Stop();
             return false;
@@ -7877,6 +7904,7 @@ bool DaemonApp::Start() {
             return false;
         }
         std::cout << "[DaemonApp] ✅ " << ctx_.rpc->Name() << " started" << std::endl;
+        startup::Progress("ready");
     } else {
         std::cerr << "[DaemonApp] ⚠️  RPC service unavailable during listener startup" << std::endl;
     }

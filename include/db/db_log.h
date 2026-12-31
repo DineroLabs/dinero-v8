@@ -35,7 +35,7 @@ struct SqlLog {
     static bool prepare(sqlite3_stmt** stmt, sqlite3* db, const char* sql, const char* tag) {
         int rc = sqlite3_prepare_v2(db, sql, -1, stmt, nullptr);
         bool ok = (rc == SQLITE_OK);
-        dinero::g_logger.info("[SQL-PREP] " + std::string(tag) + " " + std::string(sql) + " ok=" + (ok ? "true" : "false"));
+        dinero::g_logger.debug("[SQL-PREP] " + std::string(tag) + " " + std::string(sql) + " ok=" + (ok ? "true" : "false"));
         if (!ok) {
             dinero::g_logger.error("[SQL-PREP-ERR] " + std::string(tag) + " " + std::string(sqlite3_errmsg(db)));
         }
@@ -47,7 +47,7 @@ struct SqlLog {
         bool ok = (rc == SQLITE_DONE || rc == SQLITE_ROW);
         int changes = sqlite3_changes(sqlite3_db_handle(stmt));
         
-        dinero::g_logger.info("[SQL-EXEC] " + std::string(tag) + " ok=" + (ok ? "true" : "false") + " rowsChanged=" + std::to_string(changes));
+        dinero::g_logger.debug("[SQL-EXEC] " + std::string(tag) + " ok=" + (ok ? "true" : "false") + " rowsChanged=" + std::to_string(changes));
         
         if (!ok) {
             dinero::g_logger.error("[SQL-EXEC-ERR] " + std::string(tag) + " " + std::string(sqlite3_errmsg(sqlite3_db_handle(stmt))));

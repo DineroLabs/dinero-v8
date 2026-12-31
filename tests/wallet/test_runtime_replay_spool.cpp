@@ -2,6 +2,8 @@
 #include "wallet/runtime_replay_disk_membership.h"
 #include "wallet/runtime_replay_index.h"
 #include <gtest/gtest.h>
+#include <fstream>
+#include <random>
 #include <set>
 
 namespace dinero::wallet::detail {
@@ -111,6 +113,42 @@ TEST(RuntimeReplaySpool,FrozenReadViewsReleaseOnRefusalAndException) {
     EXPECT_EQ(sqlite3_get_autocommit(db),1);
     {RuntimeReplaySpool::ReadBatch view(spool);EXPECT_EQ(*spool.Get(Bytes{1}),Bytes{2});}
     EXPECT_EQ(sqlite3_get_autocommit(db),1);
+}
+TEST(RuntimeReplaySpool,LeftoversOfAKilledProcessAreRemovedAndNothingElse) {
+    namespace fs=std::filesystem;
+    struct Folder{fs::path path=fs::temp_directory_path()/("dinero-spool-leftovers-"+std::to_string(std::random_device{}()));
+        Folder(){fs::create_directory(path);} ~Folder(){std::error_code ignored;fs::remove_all(path,ignored);}} folder;
+    const auto make=[&](const std::string& name,std::initializer_list<const char*> files) {
+        fs::create_directory(folder.path/name);
+        for(const auto* file:files)std::ofstream(folder.path/name/file)<<"x";
+        return folder.path/name;
+    };
+    const std::string hex(31,'0');
+    // What a spool really leaves behind, copied while one is open.
+    fs::path real;
+    {
+        RuntimeReplaySpool spool(folder.path);
+        fs::path open;for(const auto& entry:fs::directory_iterator(folder.path))open=entry.path();
+        ASSERT_FALSE(open.empty());
+        real=folder.path/("dno-spool-"+hex+"f");fs::copy(open,real,fs::copy_options::recursive);
+    }
+    ASSERT_TRUE(fs::exists(real/"records.sqlite"));
+    const std::vector<fs::path> gone{real,make("dno-spool-"+hex+"1",{}),
+        make("dno-spool-"+hex+"2",{"records.sqlite","records.sqlite-journal","records.sqlite-wal","records.sqlite-shm"})};
+    std::vector<fs::path> kept{make("dno-spool-"+hex+"3",{"records.sqlite","wallet.db"}),make("dno-spool-"+hex,{}),
+        make("dno-spool-"+hex+"44",{}),make("dno-spool-"+hex+"G",{}),make("my-dno-spool-"+hex+"5",{}),make("wallets",{"records.sqlite"})};
+    fs::create_directory(make("dno-spool-"+hex+"6",{})/"records.sqlite");kept.push_back(folder.path/("dno-spool-"+hex+"6"));
+    std::ofstream(folder.path/("dno-spool-"+hex+"7"))<<"a file";kept.push_back(folder.path/("dno-spool-"+hex+"7"));
+#ifndef _WIN32
+    fs::create_directory_symlink(folder.path/"wallets",folder.path/("dno-spool-"+hex+"8"));kept.push_back(folder.path/("dno-spool-"+hex+"8"));
+#endif
+    EXPECT_EQ(RuntimeReplaySpool::RemoveLeftovers(folder.path),gone.size());
+    for(const auto& path:gone)EXPECT_FALSE(fs::exists(path))<<path;
+    for(const auto& path:kept)EXPECT_TRUE(fs::exists(path))<<path;
+    EXPECT_TRUE(fs::exists(folder.path/"wallets"/"records.sqlite"));
+    EXPECT_TRUE(fs::exists(kept[0]/"records.sqlite")&&fs::exists(kept[0]/"wallet.db"));
+    EXPECT_EQ(RuntimeReplaySpool::RemoveLeftovers(folder.path),0u);
+    EXPECT_EQ(RuntimeReplaySpool::RemoveLeftovers(folder.path/"not there"),0u);
 }
 TEST(RuntimeReplaySpool,ExplicitPagerBudgetIsBoundedAndLeavesDefaultUnchanged) {
     EXPECT_THROW((RuntimeReplaySpool({},false,0)),std::runtime_error);

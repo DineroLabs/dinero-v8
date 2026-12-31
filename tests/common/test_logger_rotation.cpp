@@ -3,13 +3,19 @@
 // under NDEBUG).
 
 #include "common/logger.h"
+#include "common/startup.h"
+#include "common/stoppable_wait.h"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <sstream>
 #include <string>
+#include <thread>
 
 namespace fs = std::filesystem;
 
@@ -99,4 +105,70 @@ TEST(LoggerRotation, ReopenAfterExternalRename) {
     EXPECT_NE(ReadFile(logpath + ".moved").find("before"), std::string::npos);  // old line in moved file
 
     fs::remove_all(dir);
+}
+
+// Loading a long chain leaves out its line for every block, and only that:
+// warnings, other threads and what comes after it are written.
+TEST(LoggerQuietInfo, LeavesOutInfoOfThisThreadOnly) {
+    const auto dir = fs::temp_directory_path() / "dinero_log_quiet";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    const std::string logpath = (dir / "debug.log").string();
+    dinero::Logger logger;
+    logger.setLogLevel(dinero::LogLevel::DEBUG);
+    logger.setLogFile(logpath);
+    logger.info("before");
+    {
+        const dinero::QuietInfo quiet;
+        {
+            const dinero::QuietInfo again;
+            logger.info("hidden-1");
+        }
+        logger.debug("hidden-2");
+        logger.info("hidden-3");
+        logger.warning("a warning");
+        logger.error("an error");
+        std::thread([&] { logger.info("another thread"); }).join();
+    }
+    logger.info("after");
+    logger.shutdown();
+    const std::string text = ReadFile(logpath);
+    EXPECT_EQ(text.find("hidden"), std::string::npos) << text;
+    for (const char* line : {"before", "a warning", "an error", "another thread", "after"})
+        EXPECT_NE(text.find(line), std::string::npos) << line;
+    fs::remove_all(dir);
+}
+
+// The lines the desktop app reads while the node starts.
+TEST(StartupProgress, WritesBeginAndEndOfAStepAndNotEveryCount) {
+    std::ostringstream captured;
+    auto* const previous = std::cout.rdbuf(captured.rdbuf());
+    dinero::startup::Progress("opening");
+    for (int i = 0; i <= 100000; ++i) dinero::startup::Progress("blocks", i, 100000);
+    dinero::startup::Progress("wallets");
+    std::cout.rdbuf(previous);
+    const std::string text = captured.str();
+    EXPECT_EQ(text.rfind("[Startup] opening\n[Startup] blocks 0/100000\n", 0), 0u) << text.substr(0, 200);
+    const std::string end = "[Startup] blocks 100000/100000\n[Startup] wallets\n";
+    ASSERT_GE(text.size(), end.size());
+    EXPECT_EQ(text.substr(text.size() - end.size()), end);
+    // Twice a second at most: far fewer lines than counts on any machine.
+    EXPECT_LT(std::count(text.begin(), text.end(), '\n'), 1000);
+}
+
+TEST(StoppableWait, StopEndsThePauseAtOnce) {
+    using namespace std::chrono;
+    dinero::StoppableWait pause;
+    EXPECT_TRUE(pause.For(milliseconds(1)));
+    bool whole = true;
+    const auto begin = steady_clock::now();
+    std::thread worker([&] { whole = pause.For(minutes(10)); });
+    std::this_thread::sleep_for(milliseconds(20));
+    pause.Stop();
+    worker.join();
+    EXPECT_FALSE(whole);
+    EXPECT_FALSE(pause.For(minutes(10)));  // Stopped before the pause began.
+    EXPECT_LT(steady_clock::now() - begin, minutes(5));
+    pause.Start();
+    EXPECT_TRUE(pause.For(milliseconds(1)));
 }

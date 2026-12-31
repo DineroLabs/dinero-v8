@@ -18,6 +18,7 @@
 #include <string>
 #include "bundledsnapshotpolicy.h"
 #include "daemonstartuppolicy.h"
+#include "daemonlifetime.h"
 #include "daemonoutput.h"
 #include "walletstartup.h"
 #include "walletrecoverypolicy.h"
@@ -369,7 +370,7 @@ static QString defaultDaemonPath() {
 }
 
 // Path to dinero-cli, used by the graceful-shutdown helper to send a
-// `dinero-cli stop` RPC before falling back to terminate()/kill(). Mirrors
+// `dinero-cli stop` RPC before falling back to kill(). Mirrors
 // defaultDaemonPath()'s search order; dinero-cli ships in the same directory
 // as dinerod on every platform.
 static QString defaultCliPath() {
@@ -434,10 +435,10 @@ static QString defaultCliPath() {
 // Fix has two parts:
 //
 //   1. gracefulShutdownDaemon(): a clean shutdown sequence that runs on
-//      normal Qt exit (when app.exec() returns). Sends `dinero-cli stop`
-//      first so dinerod flushes wallet / chain / mempool state to disk,
-//      then falls back to QProcess::terminate() and finally kill() if
-//      the daemon doesn't acknowledge.
+//      normal Qt exit (when app.exec() returns). Closes the pipe to dinerod
+//      and sends `dinero-cli stop`; either makes dinerod flush wallet / chain /
+//      mempool state to disk and exit, the first also while it is starting.
+//      kill() is only for a daemon that does not stop.
 //
 //   2. assignDaemonToWinJobObject(): on Windows only, the dinerod child
 //      is assigned to a Job Object with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE.
@@ -597,44 +598,28 @@ static void gracefulShutdownDaemon(QProcess* daemonProc, const QString& datadir)
         return;
     }
 
-    qDebug() << "Shutting down daemon (RPC stop -> terminate -> kill)...";
+    qDebug() << "Shutting down daemon...";
 
-    // Step 1: graceful RPC stop using the cookie from this daemon's datadir.
-    // History download and P2P workers may still be active when Qt closes.
+    // Step 1: close the pipe to the node. It then stops by itself, also when it
+    // is still starting and has no RPC yet.
+    daemonProc->closeWriteChannel();
+
+    // Step 2: graceful RPC stop using the cookie from this daemon's datadir.
     const QString cliPath = defaultCliPath();
-    constexpr int kGracefulStopMs = 120'000;
     if (QFile::exists(cliPath)) {
         QProcess stopProc;
         stopProc.start(cliPath, QStringList() << (QStringLiteral("-datadir=") + datadir)
                        << "-rpcclienttimeout=5" << "stop");
-        const bool accepted = stopProc.waitForFinished(7000)
-            && stopProc.exitStatus() == QProcess::NormalExit && stopProc.exitCode() == 0;
-        if (daemonProc->state() == QProcess::NotRunning
-            || daemonProc->waitForFinished(accepted ? kGracefulStopMs : 5000)) {
-            qDebug() << "Daemon exited after RPC stop attempt"
-                     << daemonProc->exitCode() << daemonProc->exitStatus();
-            return;
-        }
-        qWarning() << "Daemon still active after RPC stop attempt; escalating";
+        stopProc.waitForFinished(7000);
     } else {
         qDebug() << "dinero-cli not found at" << cliPath << "; skipping RPC stop";
     }
 
-    // Step 2: ask the OS to terminate (SIGTERM on POSIX,
-    // CtrlBreak/CloseWindow on Windows GUI; for our console-less daemon
-    // this typically just calls TerminateProcess after a short grace).
-    daemonProc->terminate();
-    if (daemonProc->waitForFinished(5000)) {
-        qDebug() << "Daemon terminated";
-        return;
-    }
-
-    // Step 3: hard kill. Last resort; daemon may have left state in an
-    // inconsistent disk state, but on next start dinerod will doctor-check
-    // and recover.
-    qWarning() << "Daemon didn't respond to terminate() within 5s; calling kill()";
-    daemonProc->kill();
-    daemonProc->waitForFinished(3000);
+    // Step 3: wait. History download and P2P workers may still be active when
+    // Qt closes. Only a node that does not stop at all is ended by force; it
+    // checks and recovers its files on the next start.
+    dinero::qt::stopDaemonOrKill(daemonProc);
+    qDebug() << "Daemon stopped" << daemonProc->exitCode() << daemonProc->exitStatus();
 }
 
 // Exit code for genesis mismatch (must match dinerod main.cpp)
@@ -905,7 +890,7 @@ static QProcess* startDaemon(const QString& datadir, dinero::DebugConsole* debug
     if (!datadir.isEmpty()) {
         args << "--datadir" << datadir;
     }
-    args << QString("--embedded-parent-pid=%1").arg(QCoreApplication::applicationPid());
+    args << dinero::qt::daemonLifetimeArgs();
     // Scheduled Orchard has no typed adapter for the legacy Lightning oracles.
     // Desktop does not use them, so declare them disabled before daemon startup.
     args << "--lightning.oracles.enable=0";
@@ -973,6 +958,13 @@ static QProcess* startDaemon(const QString& datadir, dinero::DebugConsole* debug
 
         if (isDaemonRunning(100)) {
             qDebug() << "Daemon is ready!";
+            return daemonProc;
+        }
+
+        // A node with a long chain needs longer than this wait. Once it loads
+        // its chain, the window can show how far it is.
+        if (dinero::qt::daemonIsLoadingChain(dinero::qt::readDaemonStartup(datadir))) {
+            qDebug() << "Daemon is loading its chain";
             return daemonProc;
         }
     }
@@ -1848,7 +1840,7 @@ int main(int argc, char** argv) {
       if (!datadir.isEmpty()) {
         wipeArgs << "--datadir" << datadir;
       }
-      wipeArgs << "--wipe-stale-chain";
+      wipeArgs << "--wipe-stale-chain" << dinero::qt::daemonLifetimeArgs();
       wipeArgs << "--lightning.oracles.enable=0";
       appendDaemonNetworkArgs(wipeArgs);
       wipeArgs << currentBootstrapAddnodes();
