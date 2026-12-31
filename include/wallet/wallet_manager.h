@@ -188,11 +188,11 @@ public:
     // nullopt if that is wrong. Neither call changes the open wallet.
     std::optional<std::vector<uint8_t>> ReadOwnSeed(const std::string& password);
     void createFromSeed(const std::string& name, const std::vector<uint8_t>& seed);
-    // The open wallet's unspent coins by script (hex), rewards that are not
-    // mature yet too.
-    std::map<std::string, uint64_t> UnspentByScript() const;
+    // What the open wallet has on each script (hex) it ever had a coin on,
+    // rewards that are not mature yet too; 0 if all of it is spent.
+    std::map<std::string, uint64_t> AmountByScript() const;
     // Takes out the scripts that are this wallet's own: its addresses, and the
-    // P2MR addresses that its seed gives.
+    // P2MR addresses that its recovery finds.
     void EraseOwnScripts(std::map<std::string, uint64_t>& coins);
 
     // Address generation (Taproot-only; non-taproot requests are ignored/rejected by callers).

@@ -694,7 +694,7 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
             // The copy knows every address that this wallet has given out.
             receive_count = std::max(kGapLimit, given_out);
             change_count = std::max(kGapLimit, wallet_manager->getNextAddressIndex(0, 1));
-            source_coins = wallet_manager->UnspentByScript();
+            source_coins = wallet_manager->AmountByScript();
             source_wallet = wallet_manager->current();
             // Its words come along if it has them. Many old wallets have none.
             if (const auto words = wallet_manager->loadAuthoritativeBip39Mnemonic(nullptr, &master_seed); words && !words->passphrase_required)

@@ -3700,10 +3700,10 @@ std::optional<uint32_t> WalletManager::PathIndex(const std::string& path, const 
     return index;
 }
 
-std::map<std::string, uint64_t> WalletManager::UnspentByScript() const {
+std::map<std::string, uint64_t> WalletManager::AmountByScript() const {
     std::lock_guard<std::recursive_mutex> ownership(database_lifecycle_mutex_);
     if (!db_) throw std::runtime_error("No wallet is currently open");
-    IssuedStatement coins(db_, "SELECT lower(script_pubkey),SUM(amount) FROM utxos WHERE is_spent=0 GROUP BY 1");
+    IssuedStatement coins(db_, "SELECT lower(script_pubkey),SUM(CASE WHEN is_spent=0 THEN amount ELSE 0 END) FROM utxos GROUP BY 1");
     std::map<std::string, uint64_t> found;
     int rc;
     while ((rc = sqlite3_step(coins.value.get())) == SQLITE_ROW)
@@ -3718,14 +3718,21 @@ void WalletManager::EraseOwnScripts(std::map<std::string, uint64_t>& coins) {
     const auto quantum = [&] {
         return std::any_of(coins.begin(), coins.end(), [](const auto& coin) { return coin.first.starts_with("5320"); });
     };
-    for (uint32_t index = 0; index < 200 && quantum(); ++index) {
-        auto key = DeriveV7Bip32Material(0, 0, index);
+    // As many as the recovery of this wallet looks for.
+    NativeRestoreWindow window{0, 0, wallet::kRestoreP2mrGap};
+    for (int64_t index = 0; quantum(); ++index) {
+        if (index == window.rows) {
+            if (!window.Open()) return;
+            window.rows = window.Target();
+        }
+        auto key = DeriveV7Bip32Material(0, 0, uint32_t(index));
         if (!key) return;
         const auto pair = wallet::pq::DerivePQKeypair(key->private_key, key->chain_code, 0);
         OPENSSL_cleanse(key->private_key.data(), key->private_key.size());
         OPENSSL_cleanse(key->chain_code.data(), key->chain_code.size());
-        coins.erase(util::hex(wallet::BuildP2MRScriptPubKey(
-            wallet::pq::ComputeSingleLeafMerkleRoot(consensus::pq::SCHEME_ID_ML_DSA_65, pair.pubkey()))));
+        if (coins.erase(util::hex(wallet::BuildP2MRScriptPubKey(
+                wallet::pq::ComputeSingleLeafMerkleRoot(consensus::pq::SCHEME_ID_ML_DSA_65, pair.pubkey())))) != 0)
+            window.used = index + 1;
     }
 }
 

@@ -4,6 +4,8 @@
 // only): uses CanonicalRecoveryFixture, NativeV3IndexScope and NativeTestCount.
 
 #include "wallet/bip39.h"
+#include "wallet/pq_derivation.h"
+#include "consensus/pq/scheme_registry.h"
 #include "wallet/taproot_keys.h"
 #include "external/bech32/bech32.hpp"
 #include "consensus/coin_type.h"
@@ -669,6 +671,19 @@ TEST(WalletV3NativeRestore, CoinsThatTheSeedDoesNotGiveAreReported) {
         ASSERT_TRUE(decoded.is_valid);quantum=util::hex(decoded.script_pubkey);
     }
     ASSERT_TRUE(quantum.starts_with("5320")) << quantum;
+    // The P2MR address that the seed gives at an index.
+    const auto p2mr=[&](uint32_t index) {
+        auto use=WalletService::AcquireWalletUse(f.wallet);
+        const auto key=use->Wallet().DeriveV7Bip32Material(0,0,index);
+        OrchardAdmissionFixture::Require(key.has_value());
+        const auto pair=wallet::pq::DerivePQKeypair(key->private_key,key->chain_code,0);
+        return util::hex(wallet::BuildP2MRScriptPubKey(wallet::pq::ComputeSingleLeafMerkleRoot(
+            consensus::pq::SCHEME_ID_ML_DSA_65,pair.pubkey())));
+    };
+    ASSERT_EQ(p2mr(7),quantum);
+    // The recovery looks at 40 of them, and at more after each used one: here
+    // at 100, 220, 460 and 940.
+    const std::map<char,std::string> later{{'1',p2mr(39)},{'2',p2mr(99)},{'3',p2mr(219)},{'4',p2mr(459)},{'5',p2mr(940)}};
     OpenWallet(f,"canonical-recovery","canonical-fixture-pass");
     const auto add=[&](char id,const std::string& script,int64_t amount) {
         LegacyWalletSql(f,"INSERT INTO utxos(wallet_id,txid,vout,address,amount,script_pubkey,height,is_coinbase,is_spent) "
@@ -678,9 +693,13 @@ TEST(WalletV3NativeRestore, CoinsThatTheSeedDoesNotGiveAreReported) {
     add('a',quantum,400000000);                          // the seed's own P2MR address
     add('b',"5120"+std::string(64,'c'),250000000);       // an imported key
     add('c',"5320"+std::string(64,'d'),50000000);        // a P2MR contract
+    for(const auto& [id,script]:later)add(id,script,id=='5'?25000000:700000000);
+    add('d',"5120"+std::string(64,'e'),900000000);       // an imported key
+    // These two have only been used in the past.
+    LegacyWalletSql(f,"UPDATE utxos SET is_spent=1 WHERE txid IN('"+std::string(64,'2')+"','"+std::string(64,'d')+"')");
     const auto second=CopyOpenWallet(f,"copy-second");
     ASSERT_TRUE(second["success"].asBool()) << second.toStyledString();
-    EXPECT_NEAR(second["coins_not_copied"].asDouble(),3.0,1e-9);
+    EXPECT_NEAR(second["coins_not_copied"].asDouble(),3.25,1e-9);
     f.wallet->Stop();
 }
 
