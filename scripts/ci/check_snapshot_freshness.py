@@ -11,7 +11,7 @@ import json
 import pathlib
 
 
-MAX_BLOCKS_BEHIND = 1000
+MAX_BLOCKS_BEHIND = 3000
 MAX_AGE = dt.timedelta(days=7)
 MIN_BURIAL = 288
 

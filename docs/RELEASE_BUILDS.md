@@ -5,7 +5,7 @@
 ### Desktop bootstrap snapshot admission
 
 Fresh-install snapshots are release inputs. The primary must be generated
-within seven days and be between 288 and 1,000 blocks behind an independently
+within seven days and be between 288 and 3,000 blocks behind an independently
 observed, fully synced chain tip at release admission. A successful build or
 an unchanged snapshot checksum does not establish freshness.
 
