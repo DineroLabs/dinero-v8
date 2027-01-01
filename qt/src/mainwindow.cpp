@@ -37,6 +37,7 @@
 #endif
 #include "miningsessionstatus.h"
 #include "peerheightsemantics.h"
+#include "peerdisplayname.h"
 #include "responsiveuipolicy.h"
 #include "transactiontypedisplay.h"
 #include "walletbackuplock.h"
@@ -711,21 +712,11 @@ PeerDisplay peerDisplay(const QJsonObject& peer, int row) {
   const QString location = peerLocationLabel(endpoint, row);
   const QString raw = peer["subver"].toString();
   PeerDisplay display{location, QString("%1\nEndpoint: %2").arg(location, endpoint), peerClientLabel(raw)};
-  // The endpoint stays in UserRole for actions. The name is self-reported,
-  // even when the handshake proved possession of the node ID.
-  if (!peer["identity_proven"].toBool()) return display;
-  static const QRegularExpression idPattern(QStringLiteral(R"(\A[0-9a-f]{40}\z)"));
-  static const QRegularExpression agentPattern(QStringLiteral(
-      R"(\A(/dinerod(?::[A-Za-z0-9._-]{1,64}|-ios-utreexo|-mac-fullblock)) \(([A-Za-z0-9_-][A-Za-z0-9 _-]{0,23})\)/\z)"));
-  const QString id = peer["node_id"].toString();
-  if (!idPattern.match(id).hasMatch()) return display;
-  const auto agent = agentPattern.match(raw);
-  if (!agent.hasMatch()) return display;
-  const QString name = agent.captured(2);
-  if (name.endsWith(' ') || name.contains("  ")) return display;
-  display.label = name;
-  display.tooltip += QString("\nPeer-supplied name: %1\nNode ID: %2").arg(name, id);
-  display.client = peerClientLabel(agent.captured(1) + "/");
+  const auto nickname = dinero::qt::peerDisplayName(peer);
+  if (nickname.name.isEmpty()) return display;
+  display.label = nickname.name;
+  display.tooltip += QString("\nPeer-supplied name: %1\nNode ID: %2").arg(nickname.name, nickname.id);
+  display.client = peerClientLabel(nickname.client);
   return display;
 }
 

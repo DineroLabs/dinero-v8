@@ -194,6 +194,8 @@ struct PeerRow {
     qint64  bytes_recv{0};
     std::chrono::seconds connected_for{0};
     std::chrono::seconds last_message_ago{0};
+    QString public_name;
+    QString named_node_id;
 };
 
 // Phase 3 — local topology view model. This is intentionally a Qt-side
@@ -207,6 +209,7 @@ struct TopologyNode {
     QString bucket;     // hot/warm/demote/relay_candidate/empty
     int     quality_score{-1};
     bool    connected{false};
+    QString named_node_id;
 };
 
 struct TopologyEdge {

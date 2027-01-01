@@ -7,6 +7,9 @@
 
 #include <QGraphicsEllipseItem>
 #include <QGraphicsScene>
+#include <QGraphicsView>
+#include <QScrollBar>
+#include <QToolButton>
 #include <QLabel>
 #include <QPainter>
 #include <QtTest/QtTest>
@@ -60,6 +63,77 @@ private Q_SLOTS:
         s.setTopologySnapshot(snap);
         QCOMPARE(s.renderedNodeCountForTest(), 2);
         QCOMPARE(s.renderedEdgeCountForTest(), 1);
+    }
+
+    void dense_map_fits_and_preserves_zoom() {
+        TopologySection section;
+        section.resize(920, 430);
+        section.show();
+        auto* view = section.findChild<QGraphicsView*>();
+        auto* closer = section.findChild<QToolButton*>("topologyZoomIn");
+        auto* farther = section.findChild<QToolButton*>("topologyZoomOut");
+        auto* fit = section.findChild<QToolButton*>("topologyFit");
+        QVERIFY(view && closer && farther && fit);
+        QVERIFY(QTest::qWaitForWindowExposed(&section));
+        auto graph = [](int n) {
+            TopologySnapshot s;
+            s.nodes.append(TopologyNode{"self", "This node", {}, "self", {}, -1, true});
+            for (int i = 0; i < n; ++i) {
+                const QString addr = QString("192.0.2.%1:20999").arg(i + 1);
+                const auto id = "peer:" + addr;
+                const bool hint = i >= 125;
+                const auto kind = hint ? "hint" : (i < 3 ? "fleet" : "direct");
+                const auto label = i < 4 ? QStringList{"SJ", "NA", "EU1", "Archive West"}.at(i) : addr;
+                s.nodes.append(TopologyNode{id, label, addr, kind, {}, -1, !hint,
+                                            i == 3 ? QString(40, 'a') : QString()});
+                s.edges.append(TopologyEdge{"self", id, hint ? "hint" : "direct", {}});
+            }
+            return s;
+        };
+        const auto checkFit = [&](int count) {
+            QCoreApplication::processEvents();
+            const auto visible = view->mapToScene(view->viewport()->rect()).boundingRect();
+            QVector<QRectF> dots;
+            for (auto* item : view->scene()->items()) {
+                if (!qgraphicsitem_cast<QGraphicsEllipseItem*>(item)) continue;
+                const auto bounds = item->sceneBoundingRect();
+                QVERIFY(visible.contains(bounds));
+                for (const auto& previous : dots) QVERIFY(!previous.intersects(bounds));
+                dots.append(bounds);
+                QVERIFY(!item->toolTip().isEmpty());
+            }
+            QCOMPARE(dots.size(), count + 1);
+            QCOMPARE(section.renderedEdgeCountForTest(), count);
+        };
+        section.setTopologySnapshot(graph(6));
+        checkFit(6);
+        const double smallGraphScale = view->transform().m11();
+        const auto dense = graph(135);
+        section.setTopologySnapshot(dense);
+        checkFit(135);
+        const auto scale = view->transform().m11();
+        QVERIFY(scale < smallGraphScale);
+        closer->click();
+        closer->click();
+        QVERIFY(view->transform().m11() > scale);
+        QCOMPARE(view->dragMode(), QGraphicsView::ScrollHandDrag);
+        auto* bar = view->verticalScrollBar();
+        QVERIFY(bar->maximum() > bar->minimum());
+        bar->setValue(bar->minimum() + 7);
+        const int position = bar->value();
+        const auto before = view->transform().m11();
+        for (int i = 0; i < 4; ++i) section.setTopologySnapshot(dense);
+        QCOMPARE(view->transform().m11(), before);
+        QVERIFY(qAbs(bar->value() - position) <= 1);
+        farther->click();
+        QVERIFY(view->transform().m11() < before);
+        fit->click();
+        QCOMPARE(view->transform().m11(), scale);
+        checkFit(135);
+        section.resize(480, 315);
+        checkFit(135);
+        section.setTopologySnapshot(graph(6));
+        checkFit(6);
     }
 
     void dinero_mark_on_every_node() {

@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include "nodepoller.h"
+#include "peerdisplayname.h"
 #include "rpcclient.h"
 
 #include <QJsonArray>
@@ -17,9 +18,10 @@ namespace dinero::qt::dashboard {
 
 namespace {
 QString fleetNameFor(const QString& addr) {
-    if (addr.startsWith("173.249.200.59"))  return "SJ";
-    if (addr.startsWith("172.93.167.32"))  return "NA";
-    if (addr.startsWith("92.118.190.62"))  return "EU1";
+    const auto host = addr.section(':', 0, 0);
+    if (host == "173.249.200.59") return "SJ";
+    if (host == "172.93.167.32") return "NA";
+    if (host == "92.118.190.62") return "EU1";
     return {};
 }
 
@@ -50,6 +52,7 @@ QString compactNodeId(const QString& hex) {
 }
 
 QString labelForPeer(const PeerRow& peer) {
+    if (!peer.public_name.isEmpty()) return peer.public_name;
     if (!peer.fleet_name.isEmpty()) return peer.fleet_name;
     if (peer.via_relay) return QStringLiteral("relay peer");
     return peer.addr;
@@ -166,6 +169,7 @@ TopologySnapshot NodePoller::BuildTopologySnapshot(
         TopologyNode node;
         node.id = QStringLiteral("peer:%1").arg(peer.addr);
         node.label = labelForPeer(peer);
+        node.named_node_id = peer.named_node_id;
         node.endpoint = peer.addr;
         node.kind = peer.via_relay
             ? QStringLiteral("relay_virtual")
@@ -552,6 +556,9 @@ void NodePoller::parsePeers(const QJsonValue& result) {
         r.services         = static_cast<quint64>(
             p.value("services").toString().toULongLong(nullptr, 16));
         r.subversion       = p.value("subver").toString();
+        const auto nickname = peerDisplayName(p);
+        r.public_name = nickname.name;
+        r.named_node_id = nickname.id;
         r.bytes_sent       = static_cast<qint64>(
             p.value("bytessent").toDouble(0));
         r.bytes_recv       = static_cast<qint64>(

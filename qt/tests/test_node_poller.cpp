@@ -210,6 +210,33 @@ private Q_SLOTS:
         QCOMPARE(ci.max_peer_height,      qint64(27402));
     }
 
+    void names_do_not_assign_fleet_membership_or_replace_the_endpoint() {
+        TestablePoller poller;
+        QSignalSpy rows(&poller, &NodePoller::peersUpdated);
+        QSignalSpy maps(&poller, &NodePoller::topologyUpdated);
+        const QString addr = "192.0.2.12:20999";
+        const QString id(40, 'a');
+        QJsonObject peer{{"addr", addr}, {"identity_proven", true}, {"node_id", id},
+                         {"subver", "/dinerod:8.3.1 (Archive West)/"}};
+        poller.feed("getpeerinfo", QJsonArray{peer});
+        QVERIFY(!rows.isEmpty() && !maps.isEmpty());
+        const auto peers = rows.last().at(0).value<QVector<PeerRow>>();
+        QCOMPARE(peers.size(), 1);
+        QCOMPARE(peers[0].public_name, QString("Archive West"));
+        QCOMPARE(peers[0].named_node_id, id);
+        QVERIFY(peers[0].fleet_name.isEmpty());
+        const auto graph = maps.last().at(0).value<dinero::qt::dashboard::TopologySnapshot>();
+        QCOMPARE(graph.nodes.size(), 2);
+        QCOMPARE(graph.nodes[1].label, peers[0].public_name);
+        QCOMPARE(graph.nodes[1].kind, QString("direct"));
+        QCOMPARE(graph.nodes[1].endpoint, addr);
+        QCOMPARE(graph.nodes[1].named_node_id, id);
+        peer["identity_proven"] = false;
+        poller.feed("getpeerinfo", QJsonArray{peer});
+        const auto unproved = rows.last().at(0).value<QVector<PeerRow>>();
+        QVERIFY(unproved[0].public_name.isEmpty());
+    }
+
     void degraded_after_three_consecutive_failures() {
         TestablePoller p;
         QSignalSpy spy(&p, &NodePoller::daemonStateChanged);

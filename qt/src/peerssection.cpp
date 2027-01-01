@@ -10,6 +10,7 @@
 #include <QLabel>
 #include <QMenu>
 #include <QRegularExpression>
+#include <QScrollBar>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <QVBoxLayout>
@@ -18,6 +19,19 @@
 namespace dinero::qt::dashboard {
 
 namespace {
+
+class PeerItem final : public QTreeWidgetItem {
+public:
+    using QTreeWidgetItem::QTreeWidgetItem;
+    bool operator<(const QTreeWidgetItem& other) const override {
+        if (!treeWidget() || treeWidget()->sortColumn() != 3)
+            return QTreeWidgetItem::operator<(other);
+        const auto left = data(3, Qt::UserRole).toLongLong();
+        const auto right = other.data(3, Qt::UserRole).toLongLong();
+        if (left != right) return left < right;
+        return data(3, Qt::UserRole + 1).toBool() < other.data(3, Qt::UserRole + 1).toBool();
+    }
+};
 
 bool isBannableEndpoint(const QString& endpoint) {
     if (endpoint.trimmed().startsWith(QStringLiteral("relay:"))) {
@@ -56,7 +70,7 @@ PeersSection::PeersSection(QWidget* parent) : QWidget(parent) {
     tree_->setRootIsDecorated(false);
     tree_->setUniformRowHeights(false);
     tree_->setSortingEnabled(true);
-    tree_->sortByColumn(0, Qt::DescendingOrder);
+    tree_->sortByColumn(3, Qt::DescendingOrder);
     tree_->header()->setSectionResizeMode(2, QHeaderView::Stretch);
     connect(tree_, &QTreeWidget::itemClicked,
             this, &PeersSection::onRowClicked);
@@ -79,11 +93,12 @@ void PeersSection::onPeersUpdated(const QVector<PeerRow>& peers) {
     headerLabel_->setText(QString("PEERS (%1 connected)")
         .arg(peers.size()));
 
+    const int scroll = tree_->verticalScrollBar()->value();
     tree_->setSortingEnabled(false);
     tree_->clear();
 
     for (const auto& r : peers) {
-        auto* item = new QTreeWidgetItem(tree_);
+        auto* item = new PeerItem(tree_);
         populateRow(item, r);
         if (expandedAddrs_.contains(r.addr)) {
             populateDetailChild(item, r);
@@ -92,6 +107,7 @@ void PeersSection::onPeersUpdated(const QVector<PeerRow>& peers) {
     }
 
     tree_->setSortingEnabled(true);
+    tree_->verticalScrollBar()->setValue(scroll);
 }
 
 void PeersSection::setReferenceHeight(qint64 height) {
@@ -109,6 +125,11 @@ void PeersSection::populateRow(QTreeWidgetItem* item, const PeerRow& r) {
     item->setText(1, r.via_relay ? "⇄" : (r.is_inbound ? "↓" : "↑"));
 
     QString who = r.addr;
+    if (!r.public_name.isEmpty()) {
+        who.prepend(r.public_name + " · ");
+        item->setToolTip(2, QString("Peer-supplied name: %1\nNode ID: %2\n%3")
+                            .arg(r.public_name, r.named_node_id, r.addr));
+    }
     if (!r.fleet_name.isEmpty()) who += " · " + r.fleet_name;
     if (r.via_relay && !r.relay_via_addr.isEmpty()) {
         who += QString(" (via %1)").arg(r.relay_via_addr);
@@ -117,6 +138,10 @@ void PeersSection::populateRow(QTreeWidgetItem* item, const PeerRow& r) {
 
     // A block a peer only announced is not one it follows.
     const qint64 height = r.checked_height >= 0 ? r.checked_height : r.height;
+    // Keep the fallback observed height visible, but sort only on what
+    // the peer reports having validated, just as Overview does.
+    item->setData(3, Qt::UserRole, r.checked_height);
+    item->setData(3, Qt::UserRole + 1, r.checked_height >= 0 && !r.fleet_name.isEmpty());
     const bool stale = height >= 0 && referenceHeight_ > 0 &&
                        referenceHeight_ - height > dinero::qt::kPeerBehindBlocks;
     item->setText(3, height < 0 ? QString("—")
