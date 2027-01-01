@@ -38,7 +38,12 @@ client string. Restart the daemon to change or remove the name.
 Peers receive the name in the version handshake and can see it in
 `getpeerinfo` under `subver`. Check your own string with `getnetworkinfo`.
 Choose a name you are comfortable associating publicly with your address.
-Anyone can copy a nickname. Verify the expected node ID and
+The desktop wallet reserves SJ, NA and EU1 for its known server addresses.
+It ignores nicknames that claim these labels or replace the wallet's own
+connection labels. Other nicknames appear with a short form of the peer's
+proven node ID. The raw client string is still available in diagnostics.
+Anyone can copy a nickname. A short ID only helps distinguish entries
+visually. Verify the expected full node ID and
 `identity_proven` when identity matters. The name has no role in discovery,
 peer selection, service approvals or consensus.
 

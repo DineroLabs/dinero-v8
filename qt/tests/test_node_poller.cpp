@@ -230,7 +230,7 @@ private Q_SLOTS:
         QVERIFY(peers[0].fleet_name.isEmpty());
         const auto graph = maps.last().at(0).value<dinero::qt::dashboard::TopologySnapshot>();
         QCOMPARE(graph.nodes.size(), 2);
-        QCOMPARE(graph.nodes[1].label, peers[0].public_name);
+        QCOMPARE(graph.nodes[1].label, QString("Archive West · aaaa…aaaa"));
         QCOMPARE(graph.nodes[1].kind, QString("direct"));
         QCOMPARE(graph.nodes[1].endpoint, addr);
         QCOMPARE(graph.nodes[1].named_node_id, id);
@@ -238,6 +238,43 @@ private Q_SLOTS:
         poller.feed("getpeerinfo", QJsonArray{peer});
         const auto unproved = rows.last().at(0).value<QVector<PeerRow>>();
         QVERIFY(unproved[0].public_name.isEmpty());
+    }
+
+    void server_labels_belong_to_known_endpoints_only() {
+        TestablePoller poller;
+        QSignalSpy samples(&poller, &NodePoller::peersUpdated);
+        QSignalSpy maps(&poller, &NodePoller::topologyUpdated);
+        const auto peer = [](QString addr, QString name) {
+            return QJsonObject{{"addr", addr}, {"identity_proven", true}, {"node_id", QString(40, 'c')},
+                               {"subver", QString("/dinerod:8.3.1 (%1)/").arg(name)}};
+        };
+        const QString other = "192.0.2.40:20999";
+        for (const auto name : {"SJ", "na", "Eu1", "S-J", "N A", "e_u_1", "SJ Server", "West-NA",
+                                "EU1_backup", "This node", "Local Node", "Network Peer 1", "Private Peer"}) {
+            poller.feed("getpeerinfo", QJsonArray{peer(other, name)});
+            QVERIFY(!samples.isEmpty() && !maps.isEmpty());
+            const auto row = samples.last()[0].value<QVector<PeerRow>>().at(0);
+            QVERIFY2(row.public_name.isEmpty(), name);
+            QVERIFY(row.named_node_id.isEmpty() && row.fleet_name.isEmpty());
+            const auto graph = maps.last()[0].value<dinero::qt::dashboard::TopologySnapshot>();
+            QCOMPARE(graph.nodes.at(1).label, other);
+            QCOMPARE(graph.nodes.at(1).kind, QString("direct"));
+        }
+        poller.feed("getpeerinfo", QJsonArray{
+            peer("173.249.200.59:20999", "NA"),
+            peer("172.93.167.32:20999", "Other name"),
+            peer("92.118.190.62:20999", "SJ"),
+            peer(other, "Nashville")});
+        const auto peers = samples.last()[0].value<QVector<PeerRow>>();
+        const auto graph = maps.last()[0].value<dinero::qt::dashboard::TopologySnapshot>();
+        const QStringList expected{"SJ", "NA", "EU1"};
+        for (int i = 0; i < 3; ++i) {
+            QCOMPARE(peers.at(i).fleet_name, expected.at(i));
+            QVERIFY(peers.at(i).public_name.isEmpty());
+            QCOMPARE(graph.nodes.at(i+1).label, expected.at(i));
+            QCOMPARE(graph.nodes.at(i+1).kind, QString("fleet"));
+        }
+        QCOMPARE(peers.at(3).public_name, QString("Nashville"));
     }
 
     void polling_never_collapses_a_live_map_while_waiting_for_peers() {

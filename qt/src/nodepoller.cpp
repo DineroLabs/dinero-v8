@@ -52,8 +52,8 @@ QString compactNodeId(const QString& hex) {
 }
 
 QString labelForPeer(const PeerRow& peer) {
-    if (!peer.public_name.isEmpty()) return peer.public_name;
     if (!peer.fleet_name.isEmpty()) return peer.fleet_name;
+    if (!peer.public_name.isEmpty()) return peerNicknameLabel(peer.public_name, peer.named_node_id);
     if (peer.via_relay) return QStringLiteral("relay peer");
     return peer.addr;
 }
@@ -568,7 +568,7 @@ void NodePoller::parsePeers(const QJsonValue& result) {
         r.services         = static_cast<quint64>(
             p.value("services").toString().toULongLong(nullptr, 16));
         r.subversion       = p.value("subver").toString();
-        const auto nickname = peerDisplayName(p);
+        const auto nickname = peerDisplayName(p, !r.fleet_name.isEmpty());
         r.public_name = nickname.name;
         r.named_node_id = nickname.id;
         r.bytes_sent       = static_cast<qint64>(

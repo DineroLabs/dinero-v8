@@ -366,7 +366,7 @@ private Q_SLOTS:
         refresh();
         for (auto* item : {list->item(0, 0), full->item(0, 1)}) {
             QVERIFY(item);
-            QCOMPARE(item->text(), QString("Archive West"));
+            QCOMPARE(item->text(), QString("Archive West · bbbb…bbbb"));
             QCOMPARE(item->data(Qt::UserRole).toString(), addr);
             QVERIFY(item->toolTip().contains("Private Peer"));
             QVERIFY(item->toolTip().contains(addr));
@@ -385,9 +385,27 @@ private Q_SLOTS:
             QCOMPARE(list->item(0, 0)->text(), QString("Private Peer"));
         }
         peer["addr"] = "203.0.113.7:20999";
+        for (const auto name : {"SJ", "Na", "eu1", "S J", "NA-backup", "EU_1", "This node"}) {
+            peer["subver"] = QString("/dinerod:05dc10ba2 (%1)/").arg(name);
+            refresh();
+            QCOMPARE(list->item(0, 0)->text(), QString("Network Peer 1"));
+            QCOMPARE(full->item(0, 1)->text(), QString("Network Peer 1"));
+            QCOMPARE(list->item(0, 6)->text(), QString("Dinero Core 8.3.0"));
+            QCOMPARE(full->item(0, 3)->text(), QString("Dinero Core 8.3.0"));
+        }
+        peer["addr"] = "173.249.200.59:20999";
+        peer["subver"] = "/dinerod:8.3.1 (Other name)/";
+        refresh();
+        QCOMPARE(list->item(0, 0)->text(), QString("SJ · US-West"));
+        QCOMPARE(full->item(0, 1)->text(), QString("SJ · US-West"));
+        peer["addr"] = "203.0.113.7:20999";
         peer["subver"] = "/dinerod:8.3.1 (Relay-2_West)/";
         refresh();
-        QCOMPARE(list->item(0, 0)->text(), QString("Relay-2_West"));
+        QCOMPARE(list->item(0, 0)->text(), QString("Relay-2_West · bbbb…bbbb"));
+        peer["node_id"] = QString(40, 'a');
+        refresh();
+        QCOMPARE(list->item(0, 0)->text(), QString("Relay-2_West · aaaa…aaaa"));
+        QCOMPARE(full->item(0, 1)->text(), list->item(0, 0)->text());
         peer.remove("node_id");
         refresh();
         QCOMPARE(list->item(0, 0)->text(), QString("Network Peer 1"));
