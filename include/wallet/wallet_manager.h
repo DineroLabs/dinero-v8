@@ -183,6 +183,18 @@ public:
     bool isAddressMine(const std::string& addr) const;
     bool isScriptMine(const std::string& script_pubkey) const;
 
+    // For a new wallet made from the open one's own seed (wallet.restore,
+    // from_open_wallet). The seed takes the wallet's password, if it has one;
+    // nullopt if that is wrong. Neither call changes the open wallet.
+    std::optional<std::vector<uint8_t>> ReadOwnSeed(const std::string& password);
+    void createFromSeed(const std::string& name, const std::vector<uint8_t>& seed);
+    // What the open wallet has on each script (hex) it ever had a coin on,
+    // rewards that are not mature yet too; 0 if all of it is spent.
+    std::map<std::string, uint64_t> AmountByScript() const;
+    // Takes out the scripts that are this wallet's own: its addresses, and the
+    // P2MR addresses that its recovery finds.
+    void EraseOwnScripts(std::map<std::string, uint64_t>& coins);
+
     // Address generation (Taproot-only; non-taproot requests are ignored/rejected by callers).
     std::string getNewAddress(const std::string& label = "", const std::string& address_type = "taproot");
     std::string getNewChangeAddress(const std::string& label = "", const std::string& address_type = "taproot");
@@ -1509,7 +1521,7 @@ public:
      * raw-seed wallets, locked wallets, or corrupt/mismatched records.
      */
     std::optional<Bip39RecoveryMaterial> loadAuthoritativeBip39Mnemonic(
-        std::string* error_out = nullptr) const;
+        std::string* error_out = nullptr, const std::vector<uint8_t>* seed_of_locked_wallet = nullptr) const;
 
     bool hasAuthoritativeBip39Mnemonic() const;
 

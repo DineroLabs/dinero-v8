@@ -6097,6 +6097,11 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
   configure_file(
     "${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures/candidate-envelope.bin"
     "${CMAKE_CURRENT_BINARY_DIR}/orchard-transaction-rpc-fixtures/candidate-envelope.bin" COPYONLY)
+  # __FILE__ is repository-relative in reproducible builds. Stage the
+  # restore test's input alongside the other fixtures used by this target.
+  configure_file(
+    "${CMAKE_SOURCE_DIR}/resources/schema/wallet_schema.sql"
+    "${CMAKE_CURRENT_BINARY_DIR}/orchard-transaction-rpc-fixtures/wallet_schema.sql" COPYONLY)
   target_compile_definitions(test_assumeutxo_replay PRIVATE
     DINERO_TEST_REAL_VAULT_RUNTIME=1
     DINERO_WALLET_RAW_ORCHARD=$<TARGET_EXISTS:dinero_orchard_backend>

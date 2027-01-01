@@ -602,6 +602,8 @@ set(GUI_SOURCES
   src/walletnameutils.h
   src/walletrename.cpp
   src/walletrename.h
+  src/oldwalletcopy.cpp
+  src/oldwalletcopy.h
   src/advisorybanner.cpp
   src/advisorybanner.h
   src/connection_manager.cpp

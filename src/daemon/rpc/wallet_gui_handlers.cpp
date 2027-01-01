@@ -7,9 +7,12 @@
 #include "wallet/bip39.h"
 #include "common/logger.h"
 #include "consensus/coin_type.h"
+#include "consensus/subsidy.h"
 #include "external/bech32/bech32.hpp"  // For address decoding
+#include <algorithm>
 #include <array>
 #include <cstring>
+#include <map>
 #include <optional>
 #include <stdexcept>
 #include <openssl/crypto.h>  // For OPENSSL_cleanse
@@ -588,6 +591,8 @@ din::Json RpcCreateHDWallet(const din::Json& params, dinero::WalletManager* wall
 
 din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* wallet_manager) {
     din::Json result = din::obj();
+    // Set for a copy of the open wallet: it is opened again if the copy fails.
+    std::string source_wallet, unfinished_copy;
     
     try {
         // Check wallet manager
@@ -654,14 +659,50 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
             }
             if (params.isMember("skip_checksum")) skip_checksum = params["skip_checksum"].asBool();
         }
-        
-        // Validate mnemonic
-        if (mnemonic.empty()) {
+
+        // BIP44 gap limit: this many receive and change addresses are given out
+        // below, so that wallet.rescanblockchain can find all historical UTXOs.
+        constexpr int kGapLimit = 20;
+        int receive_count = kGapLimit, change_count = kGapLimit;
+        std::vector<uint8_t> master_seed;
+        std::map<std::string, uint64_t> source_coins;
+
+        // from_open_wallet: the new wallet gets the seed of the open one instead
+        // of one from words. For a wallet from before private accounts, which
+        // cannot be given one. The open wallet is only read.
+        const bool from_open_wallet = params.isObject() && params.isMember("from_open_wallet") &&
+                                      params["from_open_wallet"].isBool() && params["from_open_wallet"].asBool();
+        if (from_open_wallet) {
+            const auto refuse = [&](const char* error, const char* code) {
+                result["error"] = error;
+                result["error_code"] = code;
+                return result;
+            };
+            if (!mnemonic.empty()) return refuse("Give either words or from_open_wallet", "wallet_copy_with_words");
+            if (!wallet_manager->hasActiveWallet()) return refuse("No wallet is open", "wallet_not_open");
+            if (!wallet_manager->getSetting("orchard_account_catalog_v1").empty())
+                return refuse("This wallet can hold private coins itself; it needs no copy", "wallet_copy_not_needed");
+            if (!encryption_password.empty() && !wallet_manager->isWalletEncrypted())
+                return refuse("This wallet has no password", "wallet_has_no_password");
+            auto seed = wallet_manager->ReadOwnSeed(encryption_password);
+            if (!seed) return refuse("Wrong password", "wallet_password_wrong");
+            master_seed = std::move(*seed);
+            const int given_out = wallet_manager->getNextAddressIndex(0, 0);
+            const auto first = DeriveBip86FirstAddressFromSeed(master_seed);
+            if (given_out > 0 && (!first || !wallet_manager->isAddressMine(*first)))
+                return refuse("The addresses of this wallet do not come from its seed", "wallet_copy_other_addresses");
+            // The copy knows every address that this wallet has given out.
+            receive_count = std::max(kGapLimit, given_out);
+            change_count = std::max(kGapLimit, wallet_manager->getNextAddressIndex(0, 1));
+            source_coins = wallet_manager->AmountByScript();
+            source_wallet = wallet_manager->current();
+            // Its words come along if it has them. Many old wallets have none.
+            if (const auto words = wallet_manager->loadAuthoritativeBip39Mnemonic(nullptr, &master_seed); words && !words->passphrase_required)
+                mnemonic = words->mnemonic;
+        } else if (mnemonic.empty()) {
             result["error"] = "Mnemonic is required";
             return result;
-        }
-
-        if (!dinero::bip39::ValidateMnemonic(mnemonic)) {
+        } else if (!dinero::bip39::ValidateMnemonic(mnemonic)) {
             if (!skip_checksum) {
                 result["error"] = "Invalid BIP39 mnemonic (checksum failed)";
                 return result;
@@ -680,8 +721,8 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
 
         // Step 1 (pre-DB invariant): Convert mnemonic to seed and derive first address
         // BEFORE creating/opening wallet DB state.
-        std::vector<uint8_t> master_seed;
-        if (!dinero::bip39::MnemonicToSeed(mnemonic, bip39_passphrase, master_seed, skip_checksum)) {
+        if (!from_open_wallet &&
+            !dinero::bip39::MnemonicToSeed(mnemonic, bip39_passphrase, master_seed, skip_checksum)) {
             result["error"] = "Failed to derive seed from mnemonic";
             return result;
         }
@@ -721,8 +762,9 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
 
         // The creation owner also rejects an existing file, including one not
         // enrolled in the registry. Only this recovery seed is initialized.
-        wallet_manager->createFromBip39(
-            wallet_name, mnemonic, bip39_passphrase, skip_checksum);
+        if (from_open_wallet) unfinished_copy = wallet_name;
+        if (mnemonic.empty()) wallet_manager->createFromSeed(wallet_name, master_seed);
+        else wallet_manager->createFromBip39(wallet_name, mnemonic, bip39_passphrase, skip_checksum);
         wallet_created = true;
         wallet_manager->open(wallet_name);
         // The restored wallet gets its P2MR master now, before any encryption
@@ -731,6 +773,7 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
 
         std::string policy_error;
         if (!PersistWalletPolicyWithRetry(wallet_manager, wallet_name, policy, "RpcRestoreWallet", &policy_error)) {
+            if (from_open_wallet) throw std::runtime_error("wallet policy: " + policy_error);
             if (wallet_created) {
                 TryRollbackWalletCreate(wallet_manager, wallet_name);
             }
@@ -738,18 +781,15 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
             return result;
         }
 
-        const bool recovery_material_stored = !skip_checksum;
+        const bool recovery_material_stored = !skip_checksum && !mnemonic.empty();
 
         // Reset birthday to 0 so rescan covers full chain history.
         // The restored seed may have been used before this wallet was created.
         wallet_manager->setBirthdayHeight(0);
 
         // Step 3: Generate and persist addresses for rescan discovery.
-        // BIP44 gap limit: derive 20 external (receive) + 20 internal (change) addresses
-        // so that wallet.rescanblockchain can find all historical UTXOs.
         // Without this, only index-0 would be in watch_scripts and the rescan
         // would miss every UTXO sent to addresses at index 1, 2, 3, ...
-        constexpr int kGapLimit = 20;
         std::vector<std::string> restored_addresses;
 
         // BIP86-only: generate Taproot addresses exclusively.
@@ -758,6 +798,7 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
         // Generate and persist first address
         std::string first_address = wallet_manager->getNewAddress("", address_type);
         if (first_address.empty()) {
+            if (from_open_wallet) throw std::runtime_error("address 0 is unavailable");
             result["error"] = "Failed to generate address 0";
             return result;
         }
@@ -765,6 +806,7 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
         // Invariant: index-0 address generated from persisted wallet state must
         // match the mnemonic-derived preflight address.
         if (first_address != preflight_first_address.value()) {
+            if (from_open_wallet) throw std::runtime_error("the first address differs");
             if (wallet_created) {
                 TryRollbackWalletCreate(wallet_manager, wallet_name);
             }
@@ -777,9 +819,11 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
 
         // Pre-derive remaining external (receive) addresses up to gap limit.
         // Each getNewAddress() call persists the address + watch_script to DB.
-        for (int i = 1; i < kGapLimit; ++i) {
+        for (int i = 1; i < receive_count; ++i) {
             std::string addr = wallet_manager->getNewAddress("", address_type);
             if (addr.empty()) {
+                // A copy that misses an address of the old wallet could miss its coins.
+                if (from_open_wallet) throw std::runtime_error("address " + std::to_string(i) + " is unavailable");
                 dinero::g_logger.warn("Restore: failed to derive external address at index " + std::to_string(i));
                 break;
             }
@@ -787,16 +831,27 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
         }
 
         // Pre-derive internal (change) addresses up to gap limit.
-        for (int i = 0; i < kGapLimit; ++i) {
+        for (int i = 0; i < change_count; ++i) {
             std::string change_addr = wallet_manager->getNewChangeAddress("", address_type);
             if (change_addr.empty()) {
+                if (from_open_wallet) throw std::runtime_error("change address " + std::to_string(i) + " is unavailable");
                 dinero::g_logger.warn("Restore: failed to derive change address at index " + std::to_string(i));
                 break;
             }
         }
 
         dinero::g_logger.info("Restore: derived " + std::to_string(restored_addresses.size()) +
-                              " external + " + std::to_string(kGapLimit) + " change addresses for rescan discovery");
+                              " external + " + std::to_string(change_count) + " change addresses for rescan discovery");
+
+        // Coins of the open wallet that its seed does not give (imported keys,
+        // contracts): the copy cannot have them, they stay where they are.
+        if (from_open_wallet) {
+            wallet_manager->EraseOwnScripts(source_coins);
+            uint64_t left = 0;
+            for (const auto& [script, amount] : source_coins) left += amount;
+            result["copied_from"] = source_wallet;
+            result["coins_not_copied"] = double(left) / dinero::ConsensusSubsidy::UNA_PER_DIN;
+        }
 
         std::string fingerprint;
         if (restored_fingerprint.has_value()) {
@@ -812,6 +867,7 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
         }
 
         // Return success
+        unfinished_copy.clear();
         result["success"] = true;
         result["encrypted"] = !encryption_password.empty();
         result["fingerprint"] = fingerprint;
@@ -832,9 +888,17 @@ din::Json RpcRestoreWallet(const din::Json& params, dinero::WalletManager* walle
         result["addresses"] = addresses_array;
         result["gap_limit"] = kGapLimit;
 
-        dinero::g_logger.info("✅ Restored HD wallet: " + wallet_name + " from mnemonic (addresses persisted)");
+        dinero::g_logger.info("✅ Restored HD wallet: " + wallet_name + " from " +
+                              (from_open_wallet ? "wallet " + source_wallet : "mnemonic") + " (addresses persisted)");
         
     } catch (const std::exception& e) {
+        if (!unfinished_copy.empty()) try {
+            // Nothing but this copy has the name: it was refused above otherwise.
+            if (wallet_manager->current() != source_wallet) wallet_manager->open(source_wallet);
+            if (wallet_manager->exists(unfinished_copy)) wallet_manager->remove(unfinished_copy);
+        } catch (const std::exception& undo) {
+            dinero::g_logger.error("An unfinished wallet copy was left behind: " + std::string(undo.what()));
+        }
         result["error"] = std::string("Wallet restoration failed: ") + e.what();
         dinero::g_logger.error(result["error"].asString());
     }

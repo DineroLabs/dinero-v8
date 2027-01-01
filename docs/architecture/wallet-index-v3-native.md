@@ -245,6 +245,14 @@ creation owner (as `wallet.createhd`), so the worker cannot enroll a
 half-restored wallet; the HTTP and NodeCore dispatchers exempt it from their
 shared reader.
 
+**Wallets from before private accounts.** Such a wallet stays transparent-only.
+`wallet.restore` with `from_open_wallet=true` makes a second wallet from its seed
+through the same restored-seed route, so that one enrolls, replays the history
+and recovers account 0 like any restore. It gets as many receive and change
+addresses as the old wallet gave out, not only the gap window. Index rows are
+keyed by each wallet's own delivery identity, so both can be followed side by
+side in one data folder.
+
 **Orchard spends and shields.** The spend route already worked against the
 v3 source; the refusal is removed. A shield's transparent change goes to a
 pooled change address the enrollment receipts already cover

@@ -54,7 +54,7 @@ inline QString appPageStyle() {
     "QGroupBox { border: 1px solid #30353d; border-radius: 10px; margin-top: 10px; padding-top: 8px; background: #20242a; font-weight: 600; } "
     "QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; color: #cad2db; } "
     "QLineEdit, QComboBox, QSpinBox, QTextEdit, QPlainTextEdit { background: #1f2328; color: #d7dde5; "
-    "border: 1px solid #353b44; border-radius: 6px; padding: 6px; selection-background-color: #3e4550; } "
+    "border: 1px solid #353b44; border-radius: 6px; padding: 6px; selection-background-color: #3e4550; selection-color: #f1f4f7; } "
     "QPushButton { background: #2b3037; color: #e6ebf1; border: 1px solid #3c434d; border-radius: 7px; padding: 6px 12px; font-weight: 600; } "
     "QPushButton:hover { background: #333942; } "
     "QPushButton:pressed { background: #262b31; } "

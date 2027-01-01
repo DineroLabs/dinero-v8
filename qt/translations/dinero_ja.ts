@@ -804,6 +804,81 @@
     </message>
 </context>
 <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>プライベートアドレス付きの新しいウォレット</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>「%1」は古いウォレットで、公開コインしか保管できません。Dinero は同じ鍵から新しいウォレットを作成できます。新しいウォレットには同じ公開コインが表示され、プライベートアドレスもあります。
+
+何も送金されず、古いウォレットはそのまま残ります。</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>新しいウォレットの名前</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>古いウォレットのパスワード</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>パスワードがない場合は空欄にしてください</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>新しいウォレットには同じパスワードが設定されます。</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>新しいウォレットを作成</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>その名前のウォレットはすでにあります。別の名前を選んでください。</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>新しいウォレットを作成しています…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>パスワードが違います。何も変更されていません。</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>新しいウォレットは作成されませんでした: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>「%1」の準備ができ、開いています。ノードがこのウォレットのためにチェーンを読み込んでいます。しばらく時間がかかることがあります。その後は「%2」と同じ公開コインが表示され、プライベートコインを受け取れます。</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>今後は新しいウォレットだけを使ってください。どちらか一方から支払うと、もう一方のコインも使われます。古いウォレットは削除せずに保管してください。</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>古いウォレットの復元用の単語は、新しいウォレットでも使えます。</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>古いウォレットには復元用の単語がないため、新しいウォレットにもありません。ファイルをバックアップしてください（%1）。</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN は古いウォレットにだけ残ります。このウォレットに追加された鍵またはコントラクトのコインです。</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+</context>
+<context>
     <name>dinero::DebugConsole</name>
     <message>
         <source>Clear</source>
@@ -2275,16 +2350,8 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>準備完了。「コントラクトを作成」を選ぶと送信前に最終確認が表示されます。</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>復元済み透明残高 · 公開送金に対応 · Orchard とプライベート操作は利用不可</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>この復元済みウォレットは Orchard 登録が完了するまで既存のアドレスを使います。</translation>
     </message>
     <message>
         <source>Generating...</source>
@@ -4469,6 +4536,18 @@ Enter destination address:</source>
     <message>
         <source>Peer details</source>
         <translation>ピアの詳細</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>プライベートアドレス付きの新しいウォレットを作成…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>この古いウォレットで保管・送金できるのは公開コインだけです。</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>この古いウォレットでは今あるアドレスをそのまま使います。新しいアドレスが必要な場合は、残高の下のボタンでこのウォレットから新しいウォレットを作成してください。</translation>
     </message>
 </context>
 <context>

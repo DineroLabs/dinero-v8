@@ -804,6 +804,81 @@
     </message>
 </context>
 <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>نجی پتے والا نیا والیٹ</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” ایک پرانا والیٹ ہے اور اس میں صرف عوامی سکے رہ سکتے ہیں۔ Dinero اسی کلید سے نیا والیٹ بنا سکتا ہے۔ وہ وہی عوامی سکے دکھاتا ہے اور اس کا ایک نجی پتہ بھی ہوتا ہے۔
+
+کچھ بھی بھیجا نہیں جاتا، اور آپ کا پرانا والیٹ جوں کا توں رہتا ہے۔</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>نئے والیٹ کا نام</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>پرانے والیٹ کا پاس ورڈ</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>اگر اس کا پاس ورڈ نہیں تو خالی چھوڑیں</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>نئے والیٹ کو وہی پاس ورڈ ملتا ہے۔</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>نیا والیٹ بنائیں</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>اس نام کا والیٹ پہلے سے موجود ہے۔ کوئی اور نام چنیں۔</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>نیا والیٹ بن رہا ہے…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>پاس ورڈ غلط ہے۔ کچھ نہیں بدلا گیا۔</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>نیا والیٹ نہیں بنا: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” تیار ہے اور کھلا ہے۔ آپ کا نوڈ اب اس کے لیے چین پڑھ رہا ہے، جس میں کچھ وقت لگ سکتا ہے۔ اس کے بعد یہ وہی عوامی سکے دکھائے گا جو “%2” میں ہیں، اور آپ اس میں نجی سکے وصول کر سکتے ہیں۔</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>اب سے صرف نیا والیٹ استعمال کریں: دونوں میں سے کسی ایک سے ادائیگی دوسرے کے سکے بھی خرچ کرتی ہے۔ پرانا والیٹ سنبھال کر رکھیں، اسے حذف نہ کریں۔</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>پرانے والیٹ کے بحالی کے الفاظ نئے کے لیے بھی درست ہیں۔</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>پرانے والیٹ کے بحالی کے الفاظ نہیں ہیں، اس لیے نئے کے بھی نہیں ہیں۔ اس کی فائل کا بیک اپ بنائیں (%1)۔</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN صرف پرانے والیٹ میں رہتے ہیں: یہ ان کلیدوں یا معاہدوں کے ہیں جو اس میں شامل کیے گئے تھے۔</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>منسوخ کریں</translation>
+    </message>
+</context>
+<context>
     <name>dinero::DebugConsole</name>
     <message>
         <source>Clear</source>
@@ -2275,16 +2350,8 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>تیار ہے۔ ’معاہدہ بنائیں‘ میں کچھ بھی بھیجنے سے پہلے حتمی تصدیق دکھائی جاتی ہے۔</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>بحال شدہ شفاف بیلنس · عوامی ترسیل ممکن · Orchard/نجی کارروائیاں دستیاب نہیں</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Orchard اندراج مکمل ہونے تک یہ بحال شدہ والیٹ اپنے موجودہ پتے استعمال کرتا ہے۔</translation>
     </message>
     <message>
         <source>Generating...</source>
@@ -4469,6 +4536,18 @@ Enter destination address:</source>
     <message>
         <source>Peer details</source>
         <translation>پیئرز کی تفصیلات</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>نجی پتے والا نیا والیٹ بنائیں…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>یہ پرانا والیٹ صرف عوامی سکے رکھ اور بھیج سکتا ہے۔</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>یہ پرانا والیٹ اپنے موجودہ پتے برقرار رکھتا ہے۔ نئے پتوں کے لیے، اس کے بیلنس کے نیچے والے بٹن سے اس کا نیا والیٹ بنائیں۔</translation>
     </message>
 </context>
 <context>

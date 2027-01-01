@@ -625,6 +625,29 @@ Successful recovery returns `success`, `wallet_name`, `first_address`,
 `encrypted`, and the derived receive-address gap window. Recovery from a mnemonic
 does not include separately imported keys or a historical random PQ master.
 
+**A new wallet from the open one.** A wallet from before private accounts
+(`wallet_scope` is `legacy_transparent_only`) cannot be given a private address.
+With the named parameters `name`, `from_open_wallet=true` and `password` the node
+makes a new wallet from the seed of the open one instead of from words. It has
+every address the old wallet gave out, and a private account. The old wallet is
+only read and may stay locked; nothing is sent. `password` is its password and
+becomes the password of the new wallet; leave it out if there is none.
+
+The reply also has `copied_from`, and `coins_not_copied`: the DIN that stay in the
+old wallet only, because they belong to imported keys or contracts. A wallet
+without recovery words gives a new one without words (`mnemonic_exportable` is
+false), so back up its file. If the new wallet cannot be completed it is removed
+and the old one is open again.
+
+Refusals change nothing and carry an `error_code`: `wallet_copy_with_words`,
+`wallet_not_open`, `wallet_copy_not_needed`, `wallet_has_no_password`,
+`wallet_password_wrong`, `wallet_copy_other_addresses`. Like every restore it
+needs a node that was synced from the first block.
+
+```bash
+dinero-cli wallet.restore '{"name":"Savings 2","from_open_wallet":true,"password":"..."}'
+```
+
 ---
 
 ### scanutxos

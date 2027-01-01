@@ -21,7 +21,7 @@ private Q_SLOTS:
     void existingFundMovingMethodsCannotBeHiddenByAReplyAlias() {
         for (const auto& method:{"wallet.shield","wallet.unshield","wallet.transfer",
              "wallet.sendtoaddress","sendtoaddress","sendrawtransaction",
-             "wallet.sendrawtransaction","wallet.covenant.create"}) {
+             "wallet.sendrawtransaction","wallet.covenant.create","wallet.restore"}) {
             QJsonObject request{{"method",method},{"__replyAs","overview.refresh"}};
             QVERIFY2(RpcRetryPolicy::RequiresExplicitRetry(request),method);
         }

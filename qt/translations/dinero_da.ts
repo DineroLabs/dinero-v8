@@ -804,6 +804,81 @@
     </message>
 </context>
 <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Ny tegnebog med en privat adresse</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” er en ældre tegnebog og kan kun indeholde offentlige mønter. Dinero kan lave en ny tegnebog ud fra den samme nøgle. Den viser de samme offentlige mønter og har også en privat adresse.
+
+Der sendes intet, og din gamle tegnebog bliver, som den er.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Navn på den nye tegnebog</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Adgangskode til den gamle tegnebog</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Lad feltet være tomt, hvis den ikke har en adgangskode</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Den nye tegnebog får den samme adgangskode.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Lav ny tegnebog</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Der findes allerede en tegnebog med det navn. Vælg et andet navn.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Den nye tegnebog laves…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Adgangskoden er forkert. Intet blev ændret.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Den nye tegnebog blev ikke lavet: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” er klar og åben. Din node læser nu kæden for den, og det kan tage et stykke tid. Derefter viser den de samme offentlige mønter som “%2”, og du kan modtage private mønter i den.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Brug fra nu af kun den nye tegnebog: en betaling fra den ene bruger også den andens mønter. Behold den gamle tegnebog, slet den ikke.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Den gamle tegnebogs gendannelsesord gælder også for den nye.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Den gamle tegnebog har ingen gendannelsesord, så det har den nye heller ikke. Tag en sikkerhedskopi af dens fil (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN bliver kun i den gamle tegnebog: de hører til nøgler eller kontrakter, der er føjet til den.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuller</translation>
+    </message>
+</context>
+<context>
     <name>dinero::DebugConsole</name>
     <message>
         <source>Clear</source>
@@ -2275,16 +2350,8 @@ Mobilvenlige modtagelsesadresser afledes af samme BIP39-frase.</translation>
         <translation>Klar. Opret kontrakt viser en sidste bekræftelse, før noget sendes.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Transparent saldo gendannet · Offentlig afsendelse understøttes · Orchard/private handlinger er ikke tilgængelige</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Denne gendannede tegnebog bruger sine eksisterende adresser, indtil Orchard-tilmeldingen er fuldført.</translation>
     </message>
     <message>
         <source>Generating...</source>
@@ -4469,6 +4536,18 @@ Indtast destinationsadresse:</translation>
     <message>
         <source>Peer details</source>
         <translation>Detaljer om peers</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Lav en ny tegnebog med en privat adresse…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Denne ældre tegnebog kan kun indeholde og sende offentlige mønter.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Denne ældre tegnebog beholder de adresser, den har. Lav en ny tegnebog ud fra den med knappen under saldoen for at få nye.</translation>
     </message>
 </context>
 <context>

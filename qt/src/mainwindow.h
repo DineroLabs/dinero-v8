@@ -131,6 +131,7 @@ private Q_SLOTS:
   void onWalletLockToggle();  // Single toggle for lock/unlock
   void onLockWallet();
   void onUnlockWallet();
+  void onCopyOldWallet();
   void onEncryptWallet();
   void onLoadSelectedWallet();
   void onRenameSelectedWallet();
@@ -409,6 +410,7 @@ private:
   QLabel* lblReceivePathHint_ = nullptr;
   QLabel* lblBalance_;
   QLabel* lblBalanceScope_ = nullptr;
+  QPushButton* btnCopyOldWallet_ = nullptr;
   // v7 PQ health indicator
   QLabel* lblPqRatio_ = nullptr;
   class QProgressBar* barPqRatio_ = nullptr;
@@ -858,6 +860,9 @@ private:
   // After the node renamed a wallet: moves the app's own per-wallet state
   // to the new name and refreshes the wallet list.
   void handleWalletRenamed(const QJsonObject& result);
+  // Shows a wallet that the node has open already.
+  void adoptOpenWallet(const QString& walletName, const QString& fingerprint);
+  void unlockWallet(const QString& password, bool quiet = false);
   QPushButton* btnRescanWallet_;
   QLabel* lblWalletName_;           // Shows active wallet name
   bool singleWalletMode_;
@@ -1018,6 +1023,7 @@ private:
   qint64 walletBalanceVerifiedAtMs_ = 0;
   bool walletSendReady_ = false;
   bool walletTransparentV3SendReady_ = false;
+  bool walletIsOld_ = false;  // from before private accounts (wallet_scope legacy_transparent_only)
   bool legacyShieldedBalanceUnsupported_ = false;
   QString walletSendUnavailableReason_ = "Waiting for a current wallet balance";
   double cachedP2mrBalance_ = 0.0;

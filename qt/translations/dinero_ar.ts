@@ -804,6 +804,81 @@
     </message>
 </context>
 <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>محفظة جديدة بعنوان خاص</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” محفظة قديمة ولا يمكنها أن تحوي سوى العملات العامة. يستطيع Dinero إنشاء محفظة جديدة من المفتاح نفسه. وهي تعرض العملات العامة نفسها ولها عنوان خاص أيضًا.
+
+لا يُرسل أي شيء، وتبقى محفظتك القديمة كما هي.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>اسم المحفظة الجديدة</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>كلمة مرور المحفظة القديمة</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>اتركه فارغًا إذا لم تكن لها كلمة مرور</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>تحصل المحفظة الجديدة على كلمة المرور نفسها.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>إنشاء محفظة جديدة</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>توجد محفظة بهذا الاسم بالفعل. اختر اسمًا آخر.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>جارٍ إنشاء المحفظة الجديدة…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>كلمة المرور غير صحيحة. لم يتغير شيء.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>لم تُنشأ المحفظة الجديدة: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” جاهزة ومفتوحة. تقرأ عقدتك السلسلة من أجلها الآن، وقد يستغرق ذلك بعض الوقت. بعد ذلك تعرض العملات العامة نفسها التي في “%2”، ويمكنك استلام العملات الخاصة فيها.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>من الآن فصاعدًا استخدم المحفظة الجديدة فقط: أي دفعة من إحداهما تنفق عملات الأخرى أيضًا. احتفظ بالمحفظة القديمة ولا تحذفها.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>كلمات الاسترداد للمحفظة القديمة صالحة للجديدة أيضًا.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>ليست للمحفظة القديمة كلمات استرداد، لذلك ليست للجديدة كلمات أيضًا. انسخ ملفها احتياطيًا (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>يبقى %1 DIN في المحفظة القديمة فقط: فهي تخص مفاتيح أو عقودًا أُضيفت إليها.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+</context>
+<context>
     <name>dinero::DebugConsole</name>
     <message>
         <source>Clear</source>
@@ -2275,16 +2350,8 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>جاهز. سيطلب «إنشاء عقد» تأكيدًا نهائيًا قبل إرسال أي شيء.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>الرصيد الشفاف المستردّ · الإرسال العلني مدعوم · عمليات Orchard والعمليات الخاصة غير متاحة</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>تستخدم هذه المحفظة المستردّة عناوينها الحالية حتى يكتمل التسجيل في Orchard.</translation>
     </message>
     <message>
         <source>Generating...</source>
@@ -4469,6 +4536,18 @@ Enter destination address:</source>
     <message>
         <source>Peer details</source>
         <translation>تفاصيل النظراء</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>إنشاء محفظة جديدة بعنوان خاص…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>لا يمكن لهذه المحفظة القديمة أن تحوي وترسل سوى العملات العامة.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>تحتفظ هذه المحفظة القديمة بعناوينها الحالية. للحصول على عناوين جديدة، أنشئ منها محفظة جديدة بالزر الموجود أسفل رصيدها.</translation>
     </message>
 </context>
 <context>

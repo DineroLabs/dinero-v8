@@ -804,6 +804,81 @@
     </message>
 </context>
 <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>کیف پول جدید با آدرس خصوصی</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>«%1» یک کیف پول قدیمی است و فقط می‌تواند سکه‌های عمومی داشته باشد. Dinero می‌تواند از همان کلید یک کیف پول جدید بسازد. این کیف پول همان سکه‌های عمومی را نشان می‌دهد و آدرس خصوصی هم دارد.
+
+چیزی ارسال نمی‌شود و کیف پول قدیمی شما همان‌طور که هست می‌ماند.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>نام کیف پول جدید</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>گذرواژه کیف پول قدیمی</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>اگر گذرواژه ندارد خالی بگذارید</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>کیف پول جدید همان گذرواژه را می‌گیرد.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>ساخت کیف پول جدید</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>کیف پولی با این نام از قبل وجود دارد. نام دیگری انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>در حال ساخت کیف پول جدید…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>گذرواژه اشتباه است. چیزی تغییر نکرد.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>کیف پول جدید ساخته نشد: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>«%1» آماده و باز است. گره شما اکنون زنجیره را برای آن می‌خواند و این ممکن است کمی طول بکشد. پس از آن همان سکه‌های عمومی «%2» را نشان می‌دهد و می‌توانید سکه‌های خصوصی در آن دریافت کنید.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>از این پس فقط از کیف پول جدید استفاده کنید: پرداخت از هر یک از این دو، سکه‌های دیگری را هم خرج می‌کند. کیف پول قدیمی را نگه دارید و آن را حذف نکنید.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>کلمات بازیابی کیف پول قدیمی برای کیف پول جدید هم معتبر است.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>کیف پول قدیمی کلمات بازیابی ندارد، پس کیف پول جدید هم ندارد. از فایل آن پشتیبان بگیرید (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN فقط در کیف پول قدیمی می‌ماند: این سکه‌ها به کلیدها یا قراردادهایی تعلق دارند که به آن افزوده شده‌اند.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>لغو</translation>
+    </message>
+</context>
+<context>
     <name>dinero::DebugConsole</name>
     <message>
         <source>Clear</source>
@@ -2275,16 +2350,8 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>آماده است. با زدن «ایجاد قرارداد» پیش از هرگونه ارسال از شما تأیید نهایی خواسته می‌شود.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>موجودی شفاف بازیابی‌شده · ارسال عمومی پشتیبانی می‌شود · عملیات Orchard و خصوصی در دسترس نیست</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>این کیف پول بازیابی‌شده تا تکمیل ثبت در Orchard از آدرس‌های فعلی خود استفاده می‌کند.</translation>
     </message>
     <message>
         <source>Generating...</source>
@@ -4469,6 +4536,18 @@ Enter destination address:</source>
     <message>
         <source>Peer details</source>
         <translation>جزئیات همتاها</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>ساخت کیف پول جدید با آدرس خصوصی…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>این کیف پول قدیمی فقط می‌تواند سکه‌های عمومی داشته باشد و ارسال کند.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>این کیف پول قدیمی آدرس‌های فعلی خود را نگه می‌دارد. برای آدرس‌های جدید، با دکمه زیر موجودی آن یک کیف پول جدید از آن بسازید.</translation>
     </message>
 </context>
 <context>

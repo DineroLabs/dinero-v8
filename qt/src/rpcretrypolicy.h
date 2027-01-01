@@ -13,6 +13,8 @@ inline bool RequiresExplicitRetry(const QJsonObject& request) {
         method == "wallet.transfer" || method == "wallet.sendtoaddress" ||
         method == "sendtoaddress" || method == "sendrawtransaction" ||
         method == "wallet.sendrawtransaction" || method.startsWith("wallet.covenant.") ||
+        // It creates a wallet, and carries words or a password.
+        method == "wallet.restore" ||
         // Account creation, issuance and payments are effects. Reads also carry
         // the selected wallet binding and must not silently move to a peer.
         method.startsWith("wallet.orchard.");

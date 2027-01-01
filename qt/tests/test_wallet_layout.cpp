@@ -27,6 +27,7 @@
 #include <QFileInfo>
 #include <algorithm>
 #include <memory>
+#include "desktopstyle.h"
 #include "mainwindow.h"
 #include "mynodedashboard.h"
 #include "nodepoller.h"
@@ -34,6 +35,7 @@
 #include "connection_manager.h"
 #include "rpcclient.h"
 #include "walletwizard.h"
+#include "oldwalletcopy.h"
 #include "walletrecoverypending.h"
 #include "walletstartup.h"
 #include "walletrecoverypolicy.h"
@@ -1002,7 +1004,7 @@ private Q_SLOTS:
         auto* scope = named<QLabel>(*window, "walletBalanceScope");
         QVERIFY(scope);
         QVERIFY(!scope->isHidden());
-        QVERIFY(scope->text().contains("Public sends supported"));
+        QVERIFY(scope->text().contains("public coins only"));
         QVERIFY(!window->btnHardwareWalletSend_->isEnabled());
         QVERIFY(!window->btnConsolidate_->isEnabled());
         QVERIFY(!window->btnNewAddress_->isEnabled());
@@ -1025,6 +1027,178 @@ private Q_SLOTS:
         Q_EMIT rpc->rpcError("wallet.getbalance", -32603,
             "Legacy transparent wallet is catching up to the selected chain");
         QVERIFY(!window->btnSend_->isEnabled());
+    }
+
+    // What the dialog asks of the node, and what it says for each answer.
+    void oldWalletCopyAsksTheNodeOnce() {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        QList<QJsonObject> asked;
+        QList<QByteArray> answers{
+            R"({"result":{"error":"Wrong password","error_code":"wallet_password_wrong"},"error":null})",
+            R"({"result":null,"error":{"code":-32603,"message":"Wallet already exists: Savings 2. Restore under a new wallet name; existing wallets cannot be overwritten."}})",
+            R"({"result":null,"error":{"code":-32603,"message":"disk full"}})",
+            R"({"result":{"success":true,"wallet_name":"Savings 3","mnemonic_exportable":true},"error":null})"};
+        connect(&server, &QTcpServer::newConnection, &server, [&] {
+            while (auto* socket = server.nextPendingConnection()) {
+                auto bytes = std::make_shared<QByteArray>();
+                connect(socket, &QTcpSocket::readyRead, socket, [&, socket, bytes] {
+                    bytes->append(socket->readAll());
+                    const auto start = bytes->indexOf("\r\n\r\n");
+                    const auto request = QJsonDocument::fromJson(bytes->mid(start + 4)).object();
+                    if (start < 0 || request.isEmpty()) return;
+                    asked << request;
+                    const QByteArray body = answers.value(asked.size() - 1);
+                    socket->write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: "
+                                  + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+                    socket->disconnectFromHost();
+                });
+                connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+            }
+        });
+        RpcClient rpc(nullptr, dir_.path());
+        rpc.setEndpoint(QUrl(QString("http://127.0.0.1:%1/").arg(server.serverPort())));
+        OldWalletCopyDialog dialog(&rpc, "Savings", {"Savings"});
+        dialog.show();
+        auto* name = named<QLineEdit>(dialog, "oldWalletCopyName");
+        auto* password = named<QLineEdit>(dialog, "oldWalletCopyPassword");
+        auto* status = named<QLabel>(dialog, "oldWalletCopyStatus");
+        auto* make = named<QPushButton>(dialog, "oldWalletCopyMake");
+        QVERIFY(name && password && status && make);
+        QCOMPARE(name->text(), QString("Savings 2"));
+        QCOMPARE(password->echoMode(), QLineEdit::Password);
+
+        // A name that is taken does not reach the node.
+        name->setText("savings");
+        make->click();
+        QVERIFY(status->text().contains("already exists"));
+        QVERIFY(make->isEnabled());
+        QVERIFY(asked.isEmpty());
+
+        name->setText("Savings 2");
+        password->setText("first");
+        make->click();
+        QVERIFY(!make->isEnabled());
+        dialog.reject();
+        QVERIFY2(dialog.isVisible(), "the dialog waits for the node's answer");
+        QTRY_VERIFY(make->isEnabled());
+        QVERIFY(status->text().contains("password is wrong"));
+        make->click();
+        QTRY_VERIFY(make->isEnabled());
+        QVERIFY(status->text().contains("already exists"));
+        name->setText("Savings 3");
+        password->setText("second");
+        make->click();
+        QTRY_VERIFY(make->isEnabled());
+        QVERIFY(status->text().contains("disk full"));
+        QVERIFY(dialog.isVisible());
+        make->click();
+        QTRY_COMPARE(dialog.result(), int(QDialog::Accepted));
+        QVERIFY(!dialog.isVisible());
+        QCOMPARE(dialog.password(), QString("second"));
+        QCOMPARE(dialog.made().value("wallet_name").toString(), QString("Savings 3"));
+        QCOMPARE(asked.size(), 4);
+        QCOMPARE(asked.last().value("method").toString(), QString("wallet.restore"));
+        QCOMPARE(asked.last().value("params").toObject(),
+                 (QJsonObject{{"name", "Savings 3"}, {"from_open_wallet", true}, {"password", "second"}}));
+
+        const auto words = OldWalletCopyDialog::readyText("Savings", dialog.made());
+        QVERIFY(words.contains("Savings 3") && words.contains("use only the new wallet"));
+        QVERIFY(words.contains("recovery words of the old wallet are good"));
+        QVERIFY(!words.contains("DIN stay"));
+        const auto rest = OldWalletCopyDialog::readyText("Savings", {{"wallet_name", "Savings 3"},
+            {"mnemonic_exportable", false}, {"coins_not_copied", 1234.5}});
+        QVERIFY(rest.contains("Backup Wallet Data"));
+        QVERIFY(rest.contains("1,234.50000000 DIN stay in the old wallet"));
+    }
+
+    // Every line of it can be read, also the longest answer of the node.
+    void oldWalletCopyShowsAllItsText() {
+        DesktopStyle::install();
+        RpcClient rpc(nullptr, dir_.path());
+        OldWalletCopyDialog dialog(&rpc, "Savings", {"Savings"});
+        const auto readable = [&] {
+            QCoreApplication::sendPostedEvents();
+            for (auto* label : dialog.findChildren<QLabel*>())
+                if (label->height() < label->heightForWidth(label->width())) return false;
+            for (auto* field : dialog.findChildren<QLineEdit*>())
+                if (field->height() < field->sizeHint().height()) return false;
+            return true;
+        };
+        dialog.show();
+        QVERIFY(readable());
+        const int before = dialog.height();
+        named<QPushButton>(dialog, "oldWalletCopyMake")->click();
+        Q_EMIT rpc.rpcError("wallet.copyopen", -1, QString("The node said why it could not be done. ").repeated(12));
+        QVERIFY(readable());
+        QVERIFY(dialog.height() > before);
+
+        // The name is selected when it opens: readable by day as well.
+        for (const char* theme : {"light", "graphite"}) {
+            QSettings().setValue("desktop/theme", theme);
+            DesktopStyle::refresh();
+            OldWalletCopyDialog shown(&rpc, "Savings", {"Savings"});
+            shown.show();
+            const auto colours = named<QLineEdit>(shown, "oldWalletCopyName")->palette();
+            QVERIFY2(qAbs(colours.color(QPalette::Highlight).lightness() -
+                          colours.color(QPalette::HighlightedText).lightness()) > 100, theme);
+        }
+        QSettings().remove("desktop/theme");
+        DesktopStyle::refresh();
+    }
+
+    // Only an older wallet offers it. Afterwards the app shows the new wallet,
+    // unlocked with the password that was typed, and says what comes next.
+    void oldWalletOffersANewOneWithAPrivateAddress() {
+        auto window = makeWindow();
+        QVERIFY(window);
+        auto* rpc = window->findChild<RpcClient*>();
+        QVERIFY(rpc);
+        QVERIFY(bindTestWallet(*window, "OlderWallet"));
+        auto* button = named<QPushButton>(*window, "walletCopyOld");
+        QVERIFY(button);
+        QVERIFY(button->isHidden());
+        const auto balance = [&](const QString& scope, bool sendReady) {
+            QJsonObject reply{{"walletname", "OlderWallet"}, {"confirmed", 12.0}, {"unconfirmed", 0.0},
+                              {"immature", 0.0}, {"send_ready", sendReady}};
+            if (!scope.isEmpty()) reply.insert("wallet_scope", scope);
+            if (sendReady && !scope.isEmpty()) reply.insert("send_scope", "transparent_recovered_v3");
+            Q_EMIT rpc->rpcResult("wallet.getbalance", reply);
+        };
+        balance({}, true);
+        QVERIFY(button->isHidden());
+        balance("legacy_transparent_only", false);  // a locked one
+        QVERIFY(!button->isHidden());
+        balance("legacy_transparent_only", true);
+        QVERIFY(!button->isHidden());
+
+        QString told;
+        QTimer::singleShot(0, window.get(), [&] {
+            auto* dialog = window->findChild<OldWalletCopyDialog*>();
+            QVERIFY(dialog && dialog->isVisible());
+            named<QLineEdit>(*dialog, "oldWalletCopyPassword")->setText("old-password");
+            named<QPushButton>(*dialog, "oldWalletCopyMake")->click();
+            QTimer::singleShot(0, window.get(), [&] {
+                for (auto* widget : QApplication::topLevelWidgets()) {
+                    auto* box = qobject_cast<QMessageBox*>(widget);
+                    if (!box || !box->isVisible()) continue;
+                    told = box->text();
+                    box->accept();
+                }
+            });
+            Q_EMIT rpc->rpcResult("wallet.copyopen", QJsonObject{{"success", true}, {"wallet_name", "OlderWallet 2"},
+                {"fingerprint", "0a1b2c3d"}, {"mnemonic_exportable", true}, {"coins_not_copied", 0.0}});
+        });
+        button->click();
+        QVERIFY(told.contains("OlderWallet 2"));
+        QCOMPARE(window->currentWalletName_, QString("OlderWallet 2"));
+        QVERIFY(hasSelectedWallet(*window, "OlderWallet 2"));
+        QVERIFY2(button->isHidden(), "the new wallet needs no copy");
+        QVERIFY(named<QLabel>(*window, "walletTotalBalance")->text() != "12.00000000 DIN");
+        QVERIFY(!window->walletUnlocked_);
+        Q_EMIT rpc->rpcResult("wallet.unlock", QJsonObject{{"success", true}});
+        QVERIFY(window->walletUnlocked_);
+        QVERIFY2(!QApplication::activeModalWidget(), "one message is enough");
     }
 
 #if defined(DIN_ENABLE_ORCHARD_UI) && DIN_ENABLE_ORCHARD_UI

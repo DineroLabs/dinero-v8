@@ -8922,6 +8922,8 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
     if (params.isObject() && params.isMember("rescan") && params["rescan"].isBool()) {
         rescan_requested = params["rescan"].asBool();
     }
+    const bool from_open_wallet = params.isObject() && params.isMember("from_open_wallet") &&
+                                  params["from_open_wallet"].isBool() && params["from_open_wallet"].asBool();
 
     // Same first-run window as wallet.createhd: while the node is still loading
     // its starting snapshot (or its height has not reached the base), refuse
@@ -8964,7 +8966,9 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
             std::string refusal = "Snapshot-aware wallet recovery is required; existing wallet was not changed";
             if (from_snapshot)
                 refusal += ". This node was started from a snapshot and does not have the older blocks that show this "
-                           "wallet's coins. The coins are safe. Restore the words on a node that was synced from the first block.";
+                           "wallet's coins. The coins are safe. " +
+                           std::string(from_open_wallet ? "Make the new wallet" : "Restore the words") +
+                           " on a node that was synced from the first block.";
             result["error"] = refusal;
             result["recovery_required"] = true;
             return result;
@@ -9013,6 +9017,9 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
             if (result.isMember("success") && result["success"].asBool() && !native_v3_recovery &&
                 rescan_requested)
                 RecoverRestoreP2MR(ctx, result, params, running_restore->name, nullptr);
+        } else if (from_open_wallet) {
+            // The wallet that was open may have been closed and opened again.
+            wallet_service->EnsureRuntimeWalletBindings();
         }
     }
 

@@ -804,6 +804,81 @@
     </message>
 </context>
 <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>গোপন ঠিকানাসহ নতুন ওয়ালেট</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” একটি পুরোনো ওয়ালেট, এতে শুধু পাবলিক কয়েন রাখা যায়। Dinero একই কী থেকে একটি নতুন ওয়ালেট তৈরি করতে পারে। সেটি একই পাবলিক কয়েন দেখায় এবং তার একটি গোপন ঠিকানাও থাকে।
+
+কিছুই পাঠানো হয় না, আর আপনার পুরোনো ওয়ালেট যেমন আছে তেমনই থাকে।</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>নতুন ওয়ালেটের নাম</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>পুরোনো ওয়ালেটের পাসওয়ার্ড</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>পাসওয়ার্ড না থাকলে খালি রাখুন</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>নতুন ওয়ালেট একই পাসওয়ার্ড পায়।</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>নতুন ওয়ালেট তৈরি করুন</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>এই নামে একটি ওয়ালেট আগে থেকেই আছে। অন্য নাম বেছে নিন।</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>নতুন ওয়ালেট তৈরি হচ্ছে…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>পাসওয়ার্ড ভুল। কিছুই বদলানো হয়নি।</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>নতুন ওয়ালেট তৈরি হয়নি: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” প্রস্তুত এবং খোলা আছে। আপনার নোড এখন এর জন্য চেইন পড়ছে, এতে কিছুটা সময় লাগতে পারে। এরপর এটি “%2”-এর মতো একই পাবলিক কয়েন দেখাবে, আর আপনি এতে গোপন কয়েন গ্রহণ করতে পারবেন।</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>এখন থেকে শুধু নতুন ওয়ালেট ব্যবহার করুন: দুটির যেকোনো একটি থেকে পেমেন্ট করলে অন্যটির কয়েনও খরচ হয়। পুরোনো ওয়ালেট রেখে দিন, মুছবেন না।</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>পুরোনো ওয়ালেটের পুনরুদ্ধারের শব্দগুলো নতুনটির জন্যও কাজ করে।</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>পুরোনো ওয়ালেটের কোনো পুনরুদ্ধারের শব্দ নেই, তাই নতুনটিরও নেই। এর ফাইলের ব্যাকআপ রাখুন (%1)।</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN শুধু পুরোনো ওয়ালেটেই থাকে: এগুলো তাতে যোগ করা কী বা চুক্তির।</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>বাতিল করুন</translation>
+    </message>
+</context>
+<context>
     <name>dinero::DebugConsole</name>
     <message>
         <source>Clear</source>
@@ -2275,16 +2350,8 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>প্রস্তুত। ‘কন্ট্র্যাক্ট তৈরি করুন’ বাছলে কিছু পাঠানোর আগে চূড়ান্ত নিশ্চিতকরণ চাওয়া হবে।</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>পুনরুদ্ধার করা স্বচ্ছ ব্যালেন্স · প্রকাশ্যে পাঠানো সমর্থিত · Orchard/গোপন কাজ উপলব্ধ নয়</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Orchard নিবন্ধন সম্পন্ন না হওয়া পর্যন্ত পুনরুদ্ধার করা এই ওয়ালেট বর্তমান ঠিকানাগুলো ব্যবহার করে।</translation>
     </message>
     <message>
         <source>Generating...</source>
@@ -4469,6 +4536,18 @@ Enter destination address:</source>
     <message>
         <source>Peer details</source>
         <translation>পিয়ারের বিবরণ</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>গোপন ঠিকানাসহ নতুন ওয়ালেট তৈরি করুন…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>এই পুরোনো ওয়ালেট শুধু পাবলিক কয়েন রাখতে ও পাঠাতে পারে।</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>এই পুরোনো ওয়ালেট তার বর্তমান ঠিকানাগুলোই রাখে। নতুন ঠিকানার জন্য এর ব্যালেন্সের নিচের বোতাম দিয়ে এটি থেকে একটি নতুন ওয়ালেট তৈরি করুন।</translation>
     </message>
 </context>
 <context>

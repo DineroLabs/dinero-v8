@@ -5629,14 +5629,6 @@ Uskoro stižu ključ za oporavak, vremenska blokada i prilagođene skripte</tran
         <translation>Spremno. Nakon klika na kreiranje ugovora slijedi završna potvrda prije slanja.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Oporavljeno javno stanje · Javno slanje dostupno · Orchard i privatne radnje nedostupne</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Oporavljeni novčanik koristi postojeće adrese do završetka registracije u Orchard.</translation>
-    </message>
-    <message>
         <source>Mining Address Unavailable</source>
         <translation>Adresa za rudarenje nije dostupna</translation>
     </message>
@@ -6560,6 +6552,18 @@ Unesite odredišnu adresu:</translation>
         <source>Peer details</source>
         <translation>Detalji o peer-ovima</translation>
     </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Napravi novi novčanik s privatnom adresom…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Ovaj stariji novčanik može držati i slati samo javne novčiće.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Ovaj stariji novčanik zadržava adrese koje ima. Za nove napravite od njega novi novčanik dugmetom ispod salda.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -6799,6 +6803,81 @@ Unesite odredišnu adresu:</translation>
         <location filename="../src/marketplacewidget.cpp" line="946"/>
         <source>Accept Offer</source>
         <translation>Prihvati ponudu</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Novi novčanik s privatnom adresom</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>„%1“ je stariji novčanik i može držati samo javne novčiće. Dinero može napraviti novi novčanik od istog ključa. On prikazuje iste javne novčiće i ima i privatnu adresu.
+
+Ništa se ne šalje, a stari novčanik ostaje kakav jeste.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Ime novog novčanika</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Lozinka starog novčanika</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Ostavite prazno ako nema lozinku</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Novi novčanik dobija istu lozinku.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Napravi novi novčanik</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Novčanik s tim imenom već postoji. Odaberite drugo ime.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Pravi se novi novčanik…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Lozinka je pogrešna. Ništa nije promijenjeno.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Novi novčanik nije napravljen: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>„%1“ je spreman i otvoren. Vaš node sada čita lanac za njega, što može potrajati. Nakon toga prikazuje iste javne novčiće kao „%2“ i u njega možete primati privatne novčiće.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Od sada koristite samo novi novčanik: plaćanje iz jednog od njih troši i novčiće drugog. Sačuvajte stari novčanik, nemojte ga brisati.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Riječi za oporavak starog novčanika vrijede i za novi.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Stari novčanik nema riječi za oporavak, pa ih nema ni novi. Napravite kopiju njegove datoteke (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN ostaje samo u starom novčaniku: pripadaju ključevima ili ugovorima koji su mu dodani.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Otkaži</translation>
     </message>
 </context>
 <context>

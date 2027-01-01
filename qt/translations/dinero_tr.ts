@@ -5629,14 +5629,6 @@ Kurtarma anahtarı, zaman kilidi ve özel betikler yakında</translation>
         <translation>Hazır. Sözleşme oluştur seçeneği gönderimden önce son bir onay gösterir.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Açık bakiye kurtarıldı · Açık gönderim destekleniyor · Orchard ve gizli işlemler kullanılamıyor</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Kurtarılan cüzdan, Orchard kaydı tamamlanana kadar mevcut adresleri kullanır.</translation>
-    </message>
-    <message>
         <source>Mining Address Unavailable</source>
         <translation>Madencilik adresi kullanılamıyor</translation>
     </message>
@@ -6560,6 +6552,18 @@ Hedef adresi girin:</translation>
         <source>Peer details</source>
         <translation>Eş ayrıntıları</translation>
     </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Gizli adresli yeni bir cüzdan oluştur…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Bu eski cüzdan yalnızca herkese açık coinleri tutabilir ve gönderebilir.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Bu eski cüzdan mevcut adreslerini korur. Yenileri için bakiyesinin altındaki düğmeyle ondan yeni bir cüzdan oluşturun.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
@@ -6799,6 +6803,81 @@ Hedef adresi girin:</translation>
         <location filename="../src/marketplacewidget.cpp" line="946"/>
         <source>Accept Offer</source>
         <translation>Teklifi kabul et</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Gizli adresli yeni cüzdan</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” daha eski bir cüzdan ve yalnızca herkese açık coinleri tutabilir. Dinero aynı anahtardan yeni bir cüzdan oluşturabilir. Bu cüzdan aynı herkese açık coinleri gösterir ve ayrıca gizli bir adresi vardır.
+
+Hiçbir şey gönderilmez ve eski cüzdanınız olduğu gibi kalır.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Yeni cüzdanın adı</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Eski cüzdanın parolası</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Parolası yoksa boş bırakın</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Yeni cüzdan aynı parolayı alır.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Yeni cüzdan oluştur</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Bu adda bir cüzdan zaten var. Başka bir ad seçin.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Yeni cüzdan oluşturuluyor…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Parola yanlış. Hiçbir şey değiştirilmedi.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Yeni cüzdan oluşturulmadı: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” hazır ve açık. Düğümünüz şimdi onun için zinciri okuyor, bu biraz sürebilir. Ardından “%2” ile aynı herkese açık coinleri gösterir ve içinde gizli coin alabilirsiniz.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Bundan sonra yalnızca yeni cüzdanı kullanın: ikisinden birinden yapılan ödeme diğerinin coinlerini de harcar. Eski cüzdanı saklayın, silmeyin.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Eski cüzdanın kurtarma kelimeleri yenisi için de geçerlidir.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Eski cüzdanın kurtarma kelimeleri yok, bu yüzden yenisinin de yok. Dosyasını yedekleyin (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN yalnızca eski cüzdanda kalır: ona eklenen anahtarlara veya sözleşmelere aittir.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
     </message>
 </context>
 <context>

@@ -804,6 +804,81 @@
     </message>
 </context>
 <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Új tárca privát címmel</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>A(z) „%1” régebbi tárca, és csak nyilvános érméket tárolhat. A Dinero ugyanabból a kulcsból új tárcát tud létrehozni. Az ugyanazokat a nyilvános érméket mutatja, és privát címe is van.
+
+Semmi sem kerül elküldésre, és a régi tárca változatlan marad.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Az új tárca neve</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>A régi tárca jelszava</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Hagyja üresen, ha nincs jelszava</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Az új tárca ugyanazt a jelszót kapja.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Új tárca létrehozása</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Ilyen nevű tárca már létezik. Válasszon másik nevet.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Az új tárca létrehozása…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>A jelszó hibás. Semmi sem változott.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Az új tárca nem jött létre: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>A(z) „%1” elkészült és meg van nyitva. A csomópontja most olvassa végig hozzá a láncot, ez eltarthat egy ideig. Utána ugyanazokat a nyilvános érméket mutatja, mint a(z) „%2”, és privát érméket is fogadhat benne.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Mostantól csak az új tárcát használja: a kettő bármelyikéből indított fizetés a másik érméit is elkölti. Őrizze meg a régi tárcát, ne törölje.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>A régi tárca helyreállító szavai az újhoz is jók.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>A régi tárcának nincsenek helyreállító szavai, ezért az újnak sincsenek. Készítsen biztonsági mentést a fájljáról (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN csak a régi tárcában marad: olyan kulcsokhoz vagy szerződésekhez tartozik, amelyeket hozzáadtak.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Mégse</translation>
+    </message>
+</context>
+<context>
     <name>dinero::DebugConsole</name>
     <message>
         <source>Clear</source>
@@ -2275,16 +2350,8 @@ A mobilon is használható fogadási címek ugyanabból a BIP39 kifejezésből s
         <translation>Kész. A Szerződés létrehozása még küldés előtt végső megerősítést kér.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Helyreállított átlátszó egyenleg · Nyilvános küldés támogatott · Orchard/privát műveletek nem érhetők el</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>A helyreállított tárca az Orchard-regisztráció befejezéséig a meglévő címeit használja.</translation>
     </message>
     <message>
         <source>Generating...</source>
@@ -4469,6 +4536,18 @@ Add meg a célcímet:</translation>
     <message>
         <source>Peer details</source>
         <translation>Társak részletei</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Új tárca létrehozása privát címmel…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Ez a régebbi tárca csak nyilvános érméket tárolhat és küldhet.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Ez a régebbi tárca megtartja a meglévő címeit. Újakhoz hozzon létre belőle új tárcát az egyenlege alatti gombbal.</translation>
     </message>
 </context>
 <context>

@@ -804,6 +804,81 @@
     </message>
 </context>
 <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Nieuwe wallet met een privéadres</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” is een oudere wallet en kan alleen openbare munten bevatten. Dinero kan met dezelfde sleutel een nieuwe wallet maken. Die toont dezelfde openbare munten en heeft ook een privéadres.
+
+Er wordt niets verzonden en je oude wallet blijft zoals hij is.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Naam van de nieuwe wallet</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Wachtwoord van de oude wallet</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Laat leeg als hij geen wachtwoord heeft</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>De nieuwe wallet krijgt hetzelfde wachtwoord.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Nieuwe wallet maken</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Er bestaat al een wallet met die naam. Kies een andere naam.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>De nieuwe wallet wordt gemaakt…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Het wachtwoord is onjuist. Er is niets gewijzigd.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>De nieuwe wallet is niet gemaakt: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” is klaar en geopend. Je node leest nu de keten ervoor, dat kan even duren. Daarna toont hij dezelfde openbare munten als “%2” en kun je er privémunten in ontvangen.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Gebruik vanaf nu alleen de nieuwe wallet: een betaling uit een van de twee geeft ook de munten van de andere uit. Bewaar de oude wallet, verwijder hem niet.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>De herstelwoorden van de oude wallet gelden ook voor de nieuwe.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>De oude wallet heeft geen herstelwoorden, dus de nieuwe ook niet. Maak een back-up van het bestand (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN blijft alleen in de oude wallet: het hoort bij sleutels of contracten die eraan zijn toegevoegd.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuleren</translation>
+    </message>
+</context>
+<context>
     <name>dinero::DebugConsole</name>
     <message>
         <source>Clear</source>
@@ -2275,16 +2350,8 @@ Ontvangstadressen voor mobiel gebruik worden afgeleid van dezelfde BIP39-herstel
         <translation>Gereed. Contract aanmaken toont een laatste bevestiging voordat er iets wordt verzonden.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Transparant saldo hersteld · Openbaar verzenden ondersteund · Orchard-/privébewerkingen niet beschikbaar</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Deze herstelde wallet gebruikt zijn bestaande adressen tot de registratie bij Orchard is voltooid.</translation>
     </message>
     <message>
         <source>Generating...</source>
@@ -4469,6 +4536,18 @@ Voer het bestemmingsadres in:</translation>
     <message>
         <source>Peer details</source>
         <translation>Peerdetails</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Nieuwe wallet met een privéadres maken…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Deze oudere wallet kan alleen openbare munten bevatten en verzenden.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Deze oudere wallet houdt de adressen die hij heeft. Maak voor nieuwe adressen een nieuwe wallet met de knop onder het saldo.</translation>
     </message>
 </context>
 <context>
