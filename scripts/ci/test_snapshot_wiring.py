@@ -28,42 +28,45 @@ class SnapshotWiring(unittest.TestCase):
     def setUp(self):
         catalog = json.loads((ROOT / 'packaging/snapshot/desktop-inputs-candidate.json').read_text(encoding='utf-8'))
         pinned = [catalog['primary']['filename'], *(e['filename'] for e in catalog['fallbacks'])]
-        # Package defaults must follow the exact pinned primary and twelve
+        # Package defaults must follow the exact pinned primary and thirteen
         # older desktop recovery inputs. Native admission is qualified separately.
         self.names = pinned
         self.primary_height = catalog['primary']['height']
         self.primary_sha256 = catalog['primary']['sha256']
         self.store = catalog['store']
-        self.assertEqual(len(self.names), 13)
-        self.assertEqual(self.primary_height, 216548)
+        self.assertEqual(len(self.names), 14)
+        self.assertEqual(self.primary_height, 222237)
         self.assertEqual(self.primary_sha256,
-                         '10d1a933496f42611925767a8c61c207fe15cc12bd45bb5aababd06ab660e452')
-        self.assertEqual(catalog['fallbacks'][0]['height'], 210111)
+                         '589cbd9f6efaaee580ea6555357f8decaf61151ac3d81cd819726b5ff367c2f2')
+        self.assertEqual(catalog['fallbacks'][0]['height'], 216548)
         self.assertEqual(catalog['fallbacks'][0]['sha256'],
-                         '079f8b967f6fbae7c10145ad0a71172bd054f82645fb27f7ef737085ab0dd9bb')
-        self.assertEqual(catalog['fallbacks'][1]['height'], 206275)
+                         '10d1a933496f42611925767a8c61c207fe15cc12bd45bb5aababd06ab660e452')
+        self.assertEqual(catalog['fallbacks'][1]['height'], 210111)
         self.assertEqual(catalog['fallbacks'][1]['sha256'],
-                         '59ed2a74d7ad07d734bd4d2b5040570f9b82bf31d4c474887c67a7348d39d7ae')
-        self.assertEqual(catalog['fallbacks'][2]['height'], 198077)
+                         '079f8b967f6fbae7c10145ad0a71172bd054f82645fb27f7ef737085ab0dd9bb')
+        self.assertEqual(catalog['fallbacks'][2]['height'], 206275)
         self.assertEqual(catalog['fallbacks'][2]['sha256'],
-                         '073319519f068851c8110dc1b70401647411797aa4d9eeda4b88deabdd1b8596')
-        self.assertEqual(catalog['fallbacks'][3]['height'], 169068)
+                         '59ed2a74d7ad07d734bd4d2b5040570f9b82bf31d4c474887c67a7348d39d7ae')
+        self.assertEqual(catalog['fallbacks'][3]['height'], 198077)
         self.assertEqual(catalog['fallbacks'][3]['sha256'],
-                         '4b8e2e3e6976a286b42ca1a08a67c102a063c9e65baa7e7fef2e6e60bfbd2133')
-        self.assertEqual(catalog['fallbacks'][4]['height'], 167856)
+                         '073319519f068851c8110dc1b70401647411797aa4d9eeda4b88deabdd1b8596')
+        self.assertEqual(catalog['fallbacks'][4]['height'], 169068)
         self.assertEqual(catalog['fallbacks'][4]['sha256'],
-                         '902cc41720652b0a2ddef5e7b317c7265cf1c888629ffb884c88ff6541200df2')
-        self.assertEqual(catalog['fallbacks'][5]['height'], 163965)
+                         '4b8e2e3e6976a286b42ca1a08a67c102a063c9e65baa7e7fef2e6e60bfbd2133')
+        self.assertEqual(catalog['fallbacks'][5]['height'], 167856)
         self.assertEqual(catalog['fallbacks'][5]['sha256'],
-                         '7736af68fb2ca12b71319036206e99853bb595b4dd90c4f3e22e9c8e364a6646')
-        self.assertEqual(catalog['fallbacks'][6]['height'], 155650)
+                         '902cc41720652b0a2ddef5e7b317c7265cf1c888629ffb884c88ff6541200df2')
+        self.assertEqual(catalog['fallbacks'][6]['height'], 163965)
         self.assertEqual(catalog['fallbacks'][6]['sha256'],
-                         '3a8e7cde0d366a2d7498a083848fd2734173edca070bf813098494ba12796e9b')
-        self.assertEqual(catalog['fallbacks'][7]['height'], 153578)
+                         '7736af68fb2ca12b71319036206e99853bb595b4dd90c4f3e22e9c8e364a6646')
+        self.assertEqual(catalog['fallbacks'][7]['height'], 155650)
         self.assertEqual(catalog['fallbacks'][7]['sha256'],
-                         '3bb6185106744297a8ae0e6f51c0f734aab8a70eaa7044d8d5dc1880b1cf57cd')
-        self.assertEqual(catalog['fallbacks'][8]['height'], 153051)
+                         '3a8e7cde0d366a2d7498a083848fd2734173edca070bf813098494ba12796e9b')
+        self.assertEqual(catalog['fallbacks'][8]['height'], 153578)
         self.assertEqual(catalog['fallbacks'][8]['sha256'],
+                         '3bb6185106744297a8ae0e6f51c0f734aab8a70eaa7044d8d5dc1880b1cf57cd')
+        self.assertEqual(catalog['fallbacks'][9]['height'], 153051)
+        self.assertEqual(catalog['fallbacks'][9]['sha256'],
                          '20d87ae691ebc9cd4c42a8800ce7d69af58a4bb97a565f4a8bc1532792fb513f')
 
     def test_new_primary_retains_previous_desktop_inputs_and_release_receipts(self):
@@ -75,9 +78,9 @@ class SnapshotWiring(unittest.TestCase):
         current = inventory('8.2.11')
         previous = inventory('8.2.10')
         self.assertLess(previous, current)
-        for name in self.names[2:]:
+        for name in self.names[3:]:
             self.assertIn(name, previous)
-        primary = self.names[1]
+        primary = self.names[2]
         self.assertEqual(current - previous, {
             primary, primary + '.manifest.json',
             primary + '.publisher.manifest.json', primary + '.publisher.manifest.sig',
@@ -127,12 +130,15 @@ class SnapshotWiring(unittest.TestCase):
             self.assertNotIn(name, notes)
         self.assertIn(f'({self.store.replace("/releases/download/", "/releases/tag/")})', notes)
 
-    def test_gui_selection_and_windows_derivation_cover_all_thirteen(self):
+    def test_gui_selection_and_windows_derivation_cover_all_fourteen(self):
         source = (ROOT / 'qt/src/main.cpp').read_text(encoding='utf-8')
         builder = (ROOT / 'packaging/windows/build-installer.ps1').read_text(encoding='utf-8')
-        for name, constant in zip(self.names, ['Primary', 'V8211', 'V8210', 'V829', 'V828', 'PreviousRelease', 'ImmediatePrevious', 'PreviousPrimary', 'PriorFullV6', 'RecentFallback', 'Fallback', 'LegacyFallback', 'OldestFallback']):
+        for name, constant in zip(self.names, ['Primary', 'V830', 'V8211', 'V8210', 'V829', 'V828', 'PreviousRelease', 'ImmediatePrevious', 'PreviousPrimary', 'PriorFullV6', 'RecentFallback', 'Fallback', 'LegacyFallback', 'OldestFallback']):
             self.assertEqual(re.search(r'kBundledSnapshot' + constant + r'\[\]\s*=\s*"([^"]+)"', source)[1], name)
-            if constant == 'V8211':
+            if constant == 'V830':
+                self.assertIn("$v830Name = '" + name + "'", builder)
+                self.assertIn("throw 'Required H216548 exact-lifecycle snapshot fallback missing.'", builder)
+            elif constant == 'V8211':
                 self.assertIn("$v8211Name = '" + name + "'", builder)
                 self.assertIn("throw 'Required H210111 exact-lifecycle snapshot fallback missing.'", builder)
             elif constant == 'V8210':
@@ -164,10 +170,11 @@ class SnapshotWiring(unittest.TestCase):
         self.assertIn("throw 'Required oldest exact-lifecycle snapshot fallback missing.'", builder)
         self.assertIn("throw 'Required H153051 exact-lifecycle snapshot fallback missing.'", builder)
 
-    def test_linux_stages_all_thirteen(self):
+    def test_linux_stages_all_fourteen(self):
         source = (ROOT / 'packaging/linux/stage-snapshot-pair.sh').read_text(encoding='utf-8')
-        for name, variable in zip(self.names, ['PRIMARY_NAME', 'V8211_NAME', 'V8210_NAME', 'V829_NAME', 'V828_NAME', 'PREVIOUS_RELEASE_NAME', 'IMMEDIATE_PREVIOUS_NAME', 'PREVIOUS_PRIMARY_NAME', 'PRIOR_FULL_V6_NAME', 'RECENT_FALLBACK_NAME', 'FALLBACK_NAME', 'LEGACY_FALLBACK_NAME', 'OLDEST_FALLBACK_NAME']):
+        for name, variable in zip(self.names, ['PRIMARY_NAME', 'V830_NAME', 'V8211_NAME', 'V8210_NAME', 'V829_NAME', 'V828_NAME', 'PREVIOUS_RELEASE_NAME', 'IMMEDIATE_PREVIOUS_NAME', 'PREVIOUS_PRIMARY_NAME', 'PRIOR_FULL_V6_NAME', 'RECENT_FALLBACK_NAME', 'FALLBACK_NAME', 'LEGACY_FALLBACK_NAME', 'OLDEST_FALLBACK_NAME']):
             self.assertEqual(re.search(r'^' + variable + r'="([^"]+)"', source, re.M)[1], name)
+        self.assertIn('verify_and_stage "$V830_DATA"', source)
         self.assertIn('verify_and_stage "$V8211_DATA"', source)
         self.assertIn('verify_and_stage "$V8210_DATA"', source)
         self.assertIn('verify_and_stage "$V829_DATA"', source)
@@ -185,15 +192,16 @@ class SnapshotWiring(unittest.TestCase):
     def test_macos_defaults_and_copy_destinations_agree(self):
         source = (ROOT / 'packaging/mac/build-installer.sh').read_text(encoding='utf-8')
         defaults = re.findall(r'packaging/mac/snapshot/([^"}]+\.dat)', source)
-        self.assertEqual(defaults, [self.names[0], *self.names[9:]])
-        self.assertIn('SNAPSHOT_V8211_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[1], source)
-        self.assertIn('SNAPSHOT_V8210_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[2], source)
-        self.assertIn('SNAPSHOT_V829_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[3], source)
-        self.assertIn('SNAPSHOT_V828_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[4], source)
-        self.assertIn('SNAPSHOT_PREVIOUS_RELEASE_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[5], source)
-        self.assertIn('SNAPSHOT_IMMEDIATE_PREVIOUS_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[6], source)
-        self.assertIn('SNAPSHOT_PREVIOUS_PRIMARY_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[7], source)
-        self.assertIn('SNAPSHOT_PRIOR_FULL_V6_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[8], source)
+        self.assertEqual(defaults, [self.names[0], *self.names[10:]])
+        self.assertIn('SNAPSHOT_V830_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[1], source)
+        self.assertIn('SNAPSHOT_V8211_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[2], source)
+        self.assertIn('SNAPSHOT_V8210_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[3], source)
+        self.assertIn('SNAPSHOT_V829_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[4], source)
+        self.assertIn('SNAPSHOT_V828_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[5], source)
+        self.assertIn('SNAPSHOT_PREVIOUS_RELEASE_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[6], source)
+        self.assertIn('SNAPSHOT_IMMEDIATE_PREVIOUS_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[7], source)
+        self.assertIn('SNAPSHOT_PREVIOUS_PRIMARY_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[8], source)
+        self.assertIn('SNAPSHOT_PRIOR_FULL_V6_DAT="$(dirname "$SNAPSHOT_DAT")/' + self.names[9], source)
         for name in self.names:
             self.assertIn('Contents/Resources/' + name, source)
 
@@ -242,10 +250,10 @@ class SnapshotWiring(unittest.TestCase):
             self.assertIn('cmp -s "${GITHUB_WORKSPACE}/tooling/packaging/mac/build-installer.sh" packaging/mac/build-installer.sh', source)
 
         smoke = (ROOT / '.github/workflows/windows-openssl-release-smoke.yml').read_text(encoding='utf-8')
-        self.assertIn("-SnapshotFileName 'dinero-assumeutxo-216548-v6-full.dat'", smoke)
+        self.assertIn("-SnapshotFileName 'dinero-assumeutxo-222237-v6-full.dat'", smoke)
         self.assertIn('python packaging/snapshot/fetch_desktop_primary.py \\\n'
                       '            --destination snapshot-inputs\n', smoke)
-        self.assertIn('--publisher-signature snapshot-inputs/dinero-assumeutxo-216548-v6-full.dat.publisher.manifest.sig', smoke)
+        self.assertIn('--publisher-signature snapshot-inputs/dinero-assumeutxo-222237-v6-full.dat.publisher.manifest.sig', smoke)
         version = re.search(r"-Version '([^']+)'", smoke)[1]
         filename = 'Dinero-Server-' + version + '-windows-x86_64-Setup.exe'
         self.assertEqual(smoke.count(filename), 2, 'Install and artifact paths must match the built version')
@@ -315,7 +323,7 @@ class SnapshotWiring(unittest.TestCase):
         # A base whose manifest is not <payload>.manifest.json says so in the catalog.
         self.assertEqual({entry['filename']: entry['manifest_filename']
                           for entry in catalog['fallbacks'] if 'manifest_filename' in entry},
-                         {self.names[11]: 'dinero-assumeutxo-99677-v4.manifest.json'})
+                         {self.names[12]: 'dinero-assumeutxo-99677-v4.manifest.json'})
 
     def test_full_v6_fallbacks_precede_older_bases_in_every_runtime(self):
         for path in ('qt/src/main.cpp', 'docker-entrypoint.sh'):

@@ -127,7 +127,7 @@ if ((-not $SnapshotFileName -or -not $SnapshotRecentFallbackFileName -or -not $S
             $m = Select-String -Path $qtMain -Pattern 'kBundledSnapshotOldestFallback\[\]\s*=\s*"([^"]+)"' | Select-Object -First 1
             if ($m) { $SnapshotOldestFallbackFileName = $m.Matches[0].Groups[1].Value }
         }
-        Write-Host "Bundled snapshot names: primary=$SnapshotFileName fallbacks=H210111,H206275,H198077,H169068,H167856,H163965,H155650,H153578,$SnapshotRecentFallbackFileName,$SnapshotFallbackFileName,$SnapshotLegacyFallbackFileName,$SnapshotOldestFallbackFileName"
+        Write-Host "Bundled snapshot names: primary=$SnapshotFileName fallbacks=H216548,H210111,H206275,H198077,H169068,H167856,H163965,H155650,H153578,$SnapshotRecentFallbackFileName,$SnapshotFallbackFileName,$SnapshotLegacyFallbackFileName,$SnapshotOldestFallbackFileName"
     }
 }
 
@@ -412,7 +412,7 @@ try {
     $ErrorActionPreference = $oldEAP
 }
 
-# Bundle the full-v6 primary and twelve prior exact lifecycle bases. The old
+# Bundle the full-v6 primary and thirteen prior exact lifecycle bases. The old
 # files allow interrupted imports to restart after Program Files is replaced.
 $snap = Resolve-BundledSnapshot $SnapshotFileName $SnapshotPath $SnapshotStore 'primary'
 if ($snap) {
@@ -432,6 +432,22 @@ if ($snap) {
     }
 } elseif (-not $NoSnapshot) {
     throw 'Required primary snapshot missing; refusing to produce an installer that silently syncs from genesis.'
+}
+$v830Name = 'dinero-assumeutxo-216548-v6-full.dat'
+$v830Role = 'H216548 fallback'
+$v830Snap = Resolve-BundledSnapshot $v830Name '' $SnapshotStore $v830Role
+if ($v830Snap) {
+    $v830Manifest = Resolve-BundledSnapshotManifest $v830Name $v830Snap '' $SnapshotStore $v830Role
+    if (-not $v830Manifest) { throw 'Required H216548 snapshot fallback manifest missing.' }
+    Assert-SnapshotManifest $v830Snap $v830Manifest $v830Name $v830Role
+    $v830PublisherManifest = Resolve-PrimaryPublisherAsset $v830Snap "$v830Name.publisher.manifest.json" $SnapshotStore
+    $v830PublisherSignature = Resolve-PrimaryPublisherAsset $v830Snap "$v830Name.publisher.manifest.sig" $SnapshotStore
+    & python (Join-Path $ProjectRoot 'packaging\snapshot\check_desktop_primary.py') --recent-fallback --payload $v830Snap --manifest $v830Manifest --expected-name $v830Name --publisher-manifest $v830PublisherManifest --publisher-signature $v830PublisherSignature
+    if ($LASTEXITCODE -ne 0) { throw 'H216548 fallback is not the signed pinned full-v6 input.' }
+    Copy-Item $v830Snap (Join-Path $Stage $v830Name)
+    Copy-Item $v830Manifest (Join-Path $Stage "$v830Name.manifest.json")
+} elseif (-not $NoSnapshot) {
+    throw 'Required H216548 exact-lifecycle snapshot fallback missing.'
 }
 $v8211Name = 'dinero-assumeutxo-210111-v6-full.dat'
 $v8211Role = 'H210111 fallback'
@@ -618,7 +634,7 @@ $totalSize = (Get-ChildItem $Stage -Recurse | Measure-Object Length -Sum).Sum
 $fileCount = (Get-ChildItem $Stage -Recurse -File).Count
 Write-Host ("Stage: $fileCount files, {0:N2} MB" -f ($totalSize / 1MB))
 
-Write-Host "Running makensis (LZMA solid compression, takes ~1 min)..."
+Write-Host "Running makensis (per-file LZMA compression, takes ~1 min)..."
 $numericVersion = if ($Version -match '^(\d+)\.(\d+)\.(\d+)') {
     "$($Matches[1]).$($Matches[2]).$($Matches[3]).0"
 } else {
