@@ -88,7 +88,7 @@ private Q_SLOTS:
         QVERIFY(tree);
         QTRY_COMPARE(tree->topLevelItemCount(), 125);
         QVERIFY(tree->topLevelItem(0)->text(2).contains("SJ"));
-        QVERIFY(tree->topLevelItem(1)->text(2).contains("Archive West"));
+        QVERIFY(tree->topLevelItem(1)->text(2).contains("Archive West · aaaa…aaaa"));
         QVERIFY(tree->topLevelItem(1)->toolTip(2).contains(peers[108].named_node_id));
         QCOMPARE(tree->topLevelItem(1)->data(0, Qt::UserRole + 1).toString(), peers[108].addr);
         QCOMPARE(tree->topLevelItem(124)->data(0, Qt::UserRole + 1).toString(), peers[0].addr);

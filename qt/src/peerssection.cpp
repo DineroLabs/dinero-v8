@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include "peerssection.h"
+#include "peerdisplayname.h"
 
 #include "peerheightsemantics.h"
 
@@ -125,8 +126,8 @@ void PeersSection::populateRow(QTreeWidgetItem* item, const PeerRow& r) {
     item->setText(1, r.via_relay ? "⇄" : (r.is_inbound ? "↓" : "↑"));
 
     QString who = r.addr;
-    if (!r.public_name.isEmpty()) {
-        who.prepend(r.public_name + " · ");
+    if (r.fleet_name.isEmpty() && !r.public_name.isEmpty()) {
+        who.prepend(peerNicknameLabel(r.public_name, r.named_node_id) + " · ");
         item->setToolTip(2, QString("Peer-supplied name: %1\nNode ID: %2\n%3")
                             .arg(r.public_name, r.named_node_id, r.addr));
     }

@@ -725,12 +725,12 @@ PeerDisplay peerDisplay(const QJsonObject& peer, int row) {
   const QString endpoint = peer["addr"].toString();
   const QString location = peerLocationLabel(endpoint, row);
   const QString raw = peer["subver"].toString();
-  PeerDisplay display{location, QString("%1\nEndpoint: %2").arg(location, endpoint), peerClientLabel(raw)};
-  const auto nickname = dinero::qt::peerDisplayName(peer);
+  const auto nickname = dinero::qt::peerDisplayName(peer, isDefaultBootstrapPeerHost(peerHostFromEndpoint(endpoint)));
+  PeerDisplay display{location, QString("%1\nEndpoint: %2").arg(location, endpoint),
+                      peerClientLabel(nickname.client.isEmpty() ? raw : nickname.client)};
   if (nickname.name.isEmpty()) return display;
-  display.label = nickname.name;
+  display.label = dinero::qt::peerNicknameLabel(nickname.name, nickname.id);
   display.tooltip += QString("\nPeer-supplied name: %1\nNode ID: %2").arg(nickname.name, nickname.id);
-  display.client = peerClientLabel(nickname.client);
   return display;
 }
 
