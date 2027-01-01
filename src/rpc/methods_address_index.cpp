@@ -450,7 +450,8 @@ struct ScannedTransaction {
 // change during the scan makes it false. Stopping at the caller's count is
 // a requested bound, not missing data: it is reported as stop_reason
 // count_limit and leaves history_complete unchanged, because paging clients
-// treat a short page as exhaustion.
+// treat a short page as exhaustion. The same goes for since_height, the oldest
+// block a caller that already knows the older payments wants to see.
 // Optional cross-page anchor: page 1's (scan_from_height, scan_from_hash).
 // A later page checks that this block is still canonical before and after
 // its own scan; since a block hash commits to its ancestry, a holding anchor
@@ -480,12 +481,26 @@ static bool ParseHistoryAnchor(const Json& value, std::optional<HistoryAnchor>& 
     anchor = HistoryAnchor{value["height"].asInt(), hash};
     return true;
 }
+// Absent or null means from the first block on.
+static bool ParseSinceHeight(const Json& params, int& since_height, Json& error) {
+    since_height = 0;
+    if (!params.isMember("since_height") || params["since_height"].isNull()) return true;
+    const Json& value = params["since_height"];
+    if (value.isInt() && value.asInt() >= 0) {
+        since_height = value.asInt();
+        return true;
+    }
+    error["code"] = -8;
+    error["message"] = "since_height must be a non-negative integer";
+    return false;
+}
 struct HistoryCoverage {
     static constexpr size_t kMaxListedHeights = 32;
     std::optional<HistoryAnchor> anchor;
     int scan_from_height = -1;
     int lowest_scanned_height = -1;
     bool stopped_at_limit = false;
+    int since_height = 0;
     uint64_t skipped_heights = 0;
     std::vector<int> skipped_height_list;
     uint64_t unresolved_inputs = 0;
@@ -522,7 +537,8 @@ struct HistoryCoverage {
         out["scan_from_height"] = scan_from_height;
         out["scan_from_hash"] = start_hash ? start_hash->GetHex() : std::string();
         out["lowest_scanned_height"] = lowest_scanned_height;
-        out["stop_reason"] = assumed_utxo ? "assumed_utxo" : stopped_at_limit ? "count_limit" : "genesis";
+        out["stop_reason"] = assumed_utxo ? "assumed_utxo" : stopped_at_limit ? "count_limit"
+            : since_height > 0 ? "since_height" : "genesis";
         out["skipped_heights"] = static_cast<::Json::Value::UInt64>(skipped_heights);
         Json listed(::Json::arrayValue);
         for (int height : skipped_height_list) listed.append(height);
@@ -862,6 +878,13 @@ static Json computeAddressBatch(const ExecutionContext& ctx,
                 return result;
             }
         }
+        {
+            Json since_error;
+            if (!ParseSinceHeight(params, coverage.since_height, since_error)) {
+                result["error"] = since_error;
+                return result;
+            }
+        }
         coverage.Begin(*chain_db, assumed_utxo ? -1 : tip_height);
         bool scan_timed_out = false;
         size_t visited = 0;
@@ -918,7 +941,7 @@ static Json computeAddressBatch(const ExecutionContext& ctx,
         // block bodies. Do not turn a balance query into a futile 90k-height
         // scan while background history validation is incomplete.
         for (int height = assumed_utxo ? -1 : tip_height;
-             height >= 0 && history_transactions < static_cast<size_t>(count); --height) {
+             height >= coverage.since_height && history_transactions < static_cast<size_t>(count); --height) {
             if ((height & 0x3f) == 0 && BatchClock::now() > deadline) {
                 result.clear();
                 result["error"]["code"] = -32006;
@@ -1087,7 +1110,15 @@ Json rpc_getaddressbatch(const ExecutionContext& ctx, const Json& params) {
             return result;
         }
     }
-    key_builder << ctx.daemon->chainstate->getBestBlockHash() << ':' << history_count;
+    int since_height = 0;
+    {
+        Json since_error;
+        if (!ParseSinceHeight(params, since_height, since_error)) {
+            result["error"] = since_error;
+            return result;
+        }
+    }
+    key_builder << ctx.daemon->chainstate->getBestBlockHash() << ':' << history_count << ':' << since_height;
     if (anchor) key_builder << ":anchor:" << anchor->height << ':' << anchor->hash;
     for (const auto& address : addresses) key_builder << ':' << address;
     const std::string key = key_builder.str();

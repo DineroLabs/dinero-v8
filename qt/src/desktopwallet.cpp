@@ -114,20 +114,14 @@ void DesktopShell::buildOverview(){
     top->addLayout(actions);
     layout->insertWidget(0,hero);
 
-    auto* recent=card();
-    recent->setObjectName("desktopRecent");
-    auto* line=new QHBoxLayout(recent);
-    latest=label({},"desktopLastPayment");
-    latest->setWordWrap(true);
-    line->addWidget(latest,1);
-    line->addWidget(button(tr("Activity"),"desktopHistory",[this]{navigate("Transactions");}));
-    layout->insertWidget(1,recent);
     // Reorder whole rows. Keep the paired diagnostics aligned for comparisons.
     const QList<QPair<QString,QString>> groups={
-        {"desktopRecent",tr("Recent activity")},{"desktopConsensus",tr("Network and consensus")},
-        {"desktopServices",tr("Node and rewards")},{"desktopActivity",tr("Blocks and resources")},
+        {"desktopLive",tr("Live network")},{"desktopRecent",tr("Payments and rewards")},{"desktopActivity",tr("Peers and mining")},
+        {"desktopConsensus",tr("Coins and mempool")},{"desktopServices",tr("Node operation")},
         {"overviewAlertsBox",tr("Recent alerts")}};
-    const auto order=QSettings().value("desktop/overviewOrder").toStringList();
+    auto order=QSettings().value("desktop/overviewOrder").toStringList();
+    // An order that was saved before this row existed keeps it on top.
+    if(!order.isEmpty()&&!order.contains(QLatin1String("desktopLive")))order.prepend(QStringLiteral("desktopLive"));
     int position=1;
     for(const auto& key:order){
         if(!std::any_of(groups.cbegin(),groups.cend(),[&](const auto& pair){return pair.first==key;}))continue;
@@ -386,7 +380,6 @@ void DesktopShell::walletChanged(){
     hint->clear();
     identity->clear();
     identity->setToolTip({});
-    latest->clear();
     if(lookups)lookups->clear();
     if(win->explorerWindow_ && win->explorerWindow_->isVisible())win->explorerWindow_->hide();
     for(auto* filter:win->findChildren<QLineEdit*>())if(filter->property("desktopFilter").toBool())filter->clear();

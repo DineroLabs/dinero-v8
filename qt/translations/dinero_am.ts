@@ -291,10 +291,6 @@
         <translation>ቀሪ ሂሳብዎን ለማየት ቦርሳ ይክፈቱ</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>ግብይቶችን ለመጫን እንቅስቃሴን ይክፈቱ</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>ስራ ፈት</translation>
     </message>
@@ -575,26 +571,6 @@
         <translation>አብጅ</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>እንቅስቃሴ</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>የቅርብ ጊዜ እንቅስቃሴ</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>አውታረ መረብና ስምምነት</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>ኖድና ሽልማቶች</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>ብሎኮችና ሀብቶች</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>የቅርብ ጊዜ ማንቂያዎች</translation>
     </message>
@@ -787,10 +763,6 @@
         <translation>ከመስመር ውጭ · መጨረሻ የተፈተሸው %1  ·  የተቆለፈ ገንዘብ ሊያካትት ይችላል</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>መጨረሻ የተጫነው   ·   %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>አሰሳ ሰብስብ</translation>
     </message>
@@ -801,6 +773,105 @@
     <message>
         <source>Close</source>
         <translation>ዝጋ</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>ሰርዝ</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>ክፍያዎች እና ሽልማቶች</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>ማረጋገጥ</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>ቀጥታ ኔትወርክ</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>አቻዎች እና ማዕድን ማውጣት</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>ሳንቲሞች እና mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>የኖድ አሰራር</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>የግል አድራሻ ያለው አዲስ ቦርሳ</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” የቆየ ቦርሳ ነው፤ ይፋዊ ሳንቲሞችን ብቻ መያዝ ይችላል። Dinero ከተመሳሳይ ቁልፍ አዲስ ቦርሳ መፍጠር ይችላል። እሱም ተመሳሳይ ይፋዊ ሳንቲሞችን ያሳያል፤ የግል አድራሻም አለው።
+
+ምንም አይላክም፤ የቆየው ቦርሳዎም እንዳለ ይቆያል።</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>የአዲሱ ቦርሳ ስም</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>የቆየው ቦርሳ የይለፍ ቃል</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>የይለፍ ቃል ከሌለው ባዶ ይተዉት</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>አዲሱ ቦርሳ ተመሳሳይ የይለፍ ቃል ያገኛል።</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>አዲስ ቦርሳ ፍጠር</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>በዚህ ስም ቦርሳ አስቀድሞ አለ። ሌላ ስም ይምረጡ።</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>አዲሱ ቦርሳ እየተፈጠረ ነው…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>የይለፍ ቃሉ ትክክል አይደለም። ምንም አልተለወጠም።</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>አዲሱ ቦርሳ አልተፈጠረም፦ %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” ዝግጁ ነው፤ ተከፍቷልም። ኖድዎ አሁን ሰንሰለቱን ለእሱ እያነበበ ነው፤ ይህም ጊዜ ሊወስድ ይችላል። ከዚያ በኋላ ከ“%2” ጋር ተመሳሳይ ይፋዊ ሳንቲሞችን ያሳያል፤ በእሱም የግል ሳንቲሞችን መቀበል ይችላሉ።</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>ከአሁን ጀምሮ አዲሱን ቦርሳ ብቻ ይጠቀሙ፦ ከሁለቱ በአንዱ የሚደረግ ክፍያ የሌላውንም ሳንቲሞች ያወጣል። የቆየውን ቦርሳ ያስቀምጡ፤ አይሰርዙት።</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>የቆየው ቦርሳ የመልሶ ማግኛ ቃላት ለአዲሱም ያገለግላሉ።</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>የቆየው ቦርሳ የመልሶ ማግኛ ቃላት የሉትም፤ ስለዚህ አዲሱም የለውም። የፋይሉን ምትኬ ያስቀምጡ (%1)።</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN በቆየው ቦርሳ ውስጥ ብቻ ይቀራል፦ ወደ እሱ የተጨመሩ ቁልፎች ወይም ውሎች ናቸው።</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -988,8 +1059,8 @@
         <translation>በመገናኘት ላይ...</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 የሐረግና የአድራሻ ተኳኋኝነት</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>የሐረግና የአድራሻ ተኳኋኝነት</translation>
     </message>
     <message>
         <source>Connected</source>
@@ -1010,10 +1081,6 @@
     <message>
         <source>Receive</source>
         <translation>ተቀበል</translation>
-    </message>
-    <message>
-        <source>Activity</source>
-        <translation>እንቅስቃሴ</translation>
     </message>
     <message>
         <source>Close</source>
@@ -1056,8 +1123,8 @@
         <translation>የግንኙነት ችግር</translation>
     </message>
     <message>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 የብሎክቼይን ቅኝት በመድገም ላይ...</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>የብሎክቼይን ቅኝት በመድገም ላይ...</translation>
     </message>
     <message>
         <source>Daemon stopped</source>
@@ -1132,14 +1199,6 @@
         <translation>ቦርሳ አመስጥር</translation>
     </message>
     <message>
-        <source>Network Info</source>
-        <translation>የመረብ መረጃ</translation>
-    </message>
-    <message>
-        <source>v7 Consensus Health</source>
-        <translation>የv7 ስምምነት ጤንነት</translation>
-    </message>
-    <message>
         <source>Utreexo Validation</source>
         <translation>የ Utreexo ማረጋገጫ</translation>
     </message>
@@ -1178,18 +1237,6 @@
     <message>
         <source>Latest Blocks</source>
         <translation>የቅርብ ጊዜ ብሎኮች</translation>
-    </message>
-    <message>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>ከኖድዎ የመጡ አዳዲስ ብሎኮች። በአሳሽ ለመክፈት አንዱን ሁለቴ ይጫኑ።</translation>
-    </message>
-    <message>
-        <source>Open Explorer</source>
-        <translation>አሳሽ ክፈት</translation>
-    </message>
-    <message>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>ብሎኮችን፣ ግብይቶችንና አድራሻዎችን በተለየ መስኮት ይፈልጉ።</translation>
     </message>
     <message>
         <source>Node operation</source>
@@ -1252,12 +1299,8 @@
         <translation>በዚህ ኖድ በጥበቃ ላይ ያለ ግብይት የለም</translation>
     </message>
     <message>
-        <source>🌐 Peers</source>
-        <translation>🌐 አቻዎች</translation>
-    </message>
-    <message>
-        <source>0 peers</source>
-        <translation>0 አቻዎች</translation>
+        <source>Peers</source>
+        <translation>አቻዎች</translation>
     </message>
     <message>
         <source>Observed through this local node's P2P connection.
@@ -1278,24 +1321,20 @@ Shows — for peers on older builds that do not report it.</source>
         <translation>የማዕድን ሽልማቶቼ</translation>
     </message>
     <message>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ የቅርብ ጊዜ ማንቂያዎች</translation>
+        <source>Recent Alerts</source>
+        <translation>የቅርብ ጊዜ ማንቂያዎች</translation>
     </message>
     <message>
         <source>No recent alerts</source>
         <translation>የቅርብ ጊዜ ማንቂያ የለም</translation>
     </message>
     <message>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 መለኪያዎችን አውጣ (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>መለኪያዎችን አውጣ (JSON/CSV)</translation>
     </message>
     <message>
         <source>Overview</source>
         <translation>አጠቃላይ እይታ</translation>
-    </message>
-    <message>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 ቦርሳ ዳግም ቃኝ</translation>
     </message>
     <message>
         <source>If balance/history looks wrong, rescan blockchain for this wallet.</source>
@@ -1314,12 +1353,8 @@ Shows — for peers on older builds that do not report it.</source>
         <translation>ስለ ሐረግ ተኳኋኝነት</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;የቦርሳዎንና የመልሶ ማግኛ ሐረግዎን ቅጂ ይያዙ።&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;የ BIP39 መልሶ ማግኛ ሐረግ&lt;/b&gt; በሚደግፉት የኮምፒውተርና የስልክ ቦርሳዎች የ BIP86 Taproot አድራሻዎችን (&lt;code&gt;din1p...&lt;/code&gt;) ይመልሳል። የ &lt;b&gt;P2MR&lt;/b&gt; አድራሻዎች (&lt;code&gt;din1r...&lt;/code&gt;) ከዚሁ ሐረግ የሚመነጩ ከኳንተም ጥቃት የተጠበቁ ቁልፎች ይጠቀማሉ። ሐረጉን ሲመልሱ ቁልፎቹና ገንዘባቸው ይመለሳሉ። በተከታታይ 20 ጥቅም ላይ ያልዋሉ አድራሻዎች እስኪገኙ የ P2MR አድራሻዎች ይፈተሻሉ። በሐረጉ ያልተካተቱት ከሌላ ሐረግ የገቡ የ P2MR ቁልፎች ብቻ ናቸው። ለእነሱ የቦርሳ ቅጂ ይያዙ።&lt;br&gt;&lt;br&gt;✅ ኮምፒውተር (Qt ቦርሳ) - ሙሉ ኖድ፣ ማዕድን ማውጣት፣ Taproot፣ ከኳንተም ጥቃት የተጠበቀ P2MR መቀበል/ማውጣት&lt;br&gt;✅ ስልክ - በሚደግፉት መተግበሪያዎች ከሐረጉ ጋር ተኳኋኝ የ Taproot ክፍያዎች</translation>
-    </message>
-    <message>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 የሐረግ ቅጂ / በስልክ መመለስ</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;የቦርሳዎንና የመልሶ ማግኛ ሐረግዎን ቅጂ ይያዙ።&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;የ BIP39 መልሶ ማግኛ ሐረግ&lt;/b&gt; በሚደግፉት የኮምፒውተርና የስልክ ቦርሳዎች የ BIP86 Taproot አድራሻዎችን (&lt;code&gt;din1p...&lt;/code&gt;) ይመልሳል። የ &lt;b&gt;P2MR&lt;/b&gt; አድራሻዎች (&lt;code&gt;din1r...&lt;/code&gt;) ከዚሁ ሐረግ የሚመነጩ ከኳንተም ጥቃት የተጠበቁ ቁልፎች ይጠቀማሉ። ሐረጉን ሲመልሱ ቁልፎቹና ገንዘባቸው ይመለሳሉ። በተከታታይ 20 ጥቅም ላይ ያልዋሉ አድራሻዎች እስኪገኙ የ P2MR አድራሻዎች ይፈተሻሉ። በሐረጉ ያልተካተቱት ከሌላ ሐረግ የገቡ የ P2MR ቁልፎች ብቻ ናቸው። ለእነሱ የቦርሳ ቅጂ ይያዙ።&lt;br&gt;&lt;br&gt;ኮምፒውተር (Qt ቦርሳ) - ሙሉ ኖድ፣ ማዕድን ማውጣት፣ Taproot፣ ከኳንተም ጥቃት የተጠበቀ P2MR መቀበል/ማውጣት&lt;br&gt;ስልክ - በሚደግፉት መተግበሪያዎች ከሐረጉ ጋር ተኳኋኝ የ Taproot ክፍያዎች</translation>
     </message>
     <message>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
@@ -1454,8 +1489,8 @@ Select private/transparent on the Send tab.</source>
         <translation>ውሎች በገንዘብዎ ላይ የሚወሰኑ የአወጣጥ ደንቦች ናቸው። ካዝናዎች ገንዘቡን በተወሰነ አብነት ይቆልፋሉ። የጊዜ መቆለፊያዎች ከቆይታ በኋላ ይለቃሉ። እዚህ ይፋዊ ቃል ኪዳኖችን ይፍጠሩ፣ ገንዘብ ያስገቡ፣ ይከታተሉና ያውጡ። ይፋዊ ቃል ኪዳኖች ተዛማጅ የመልሶ ማግኛ ገላጭ ይፈልጋሉ። የግል ቃል ኪዳኖች ከተመሰጠሩ የገቢ ሰነዶች ይመለሳሉ፣ በመረቡም ለብቻ መንቃት አለባቸው።</translation>
     </message>
     <message>
-        <source>📤 Send / Convert</source>
-        <translation>📤 ላክ / ቀይር</translation>
+        <source>Send / Convert</source>
+        <translation>ላክ / ቀይር</translation>
     </message>
     <message>
         <source>Public payments use transparent funds. Private payments and conversions open the Shielded composer, subject to network activation. Covenants currently use public or private funds through their respective covenant controls.</source>
@@ -1698,9 +1733,9 @@ Amounts and recipients are public. Choose Private covenants for payments to one 
         <translation>ማዕድን ማውጣት</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ ማዕድን ማውጣት&lt;/h2&gt;&lt;p&gt;&lt;b&gt;የትዕዛዝ መስመር ማዕድን አውጪ ይጠቀሙ፦&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. በቦርሳ ትር አድራሻ ይፍጠሩ&lt;/p&gt;&lt;p&gt;2. በተርሚናል ያሂዱ፦&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;ማዕድን ማውጣት&lt;/h2&gt;&lt;p&gt;&lt;b&gt;የትዕዛዝ መስመር ማዕድን አውጪ ይጠቀሙ፦&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. በቦርሳ ትር አድራሻ ይፍጠሩ&lt;/p&gt;&lt;p&gt;2. በተርሚናል ያሂዱ፦&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -1946,12 +1981,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>ተግባራት፦</translation>
     </message>
     <message>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 የተገናኙ አቻዎች</translation>
-    </message>
-    <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 አድስ</translation>
+        <source>Connected Peers</source>
+        <translation>የተገናኙ አቻዎች</translation>
     </message>
     <message>
         <source>Refresh peer list from daemon</source>
@@ -1986,40 +2017,40 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>ተደራሽነት፦ በመፈተሽ ላይ</translation>
     </message>
     <message>
-        <source>❌ Disconnect</source>
-        <translation>❌ አቋርጥ</translation>
+        <source>Disconnect</source>
+        <translation>አቋርጥ</translation>
     </message>
     <message>
         <source>Disconnect from selected peer</source>
         <translation>ከተመረጠው አቻ ተለይ</translation>
     </message>
     <message>
-        <source>🚫 Ban</source>
-        <translation>🚫 እገድ</translation>
+        <source>Ban</source>
+        <translation>እገድ</translation>
     </message>
     <message>
         <source>Ban selected peer (blocks reconnection)</source>
         <translation>የተመረጠውን አቻ እገድ (ዳግም እንዳይገናኝ)</translation>
     </message>
     <message>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 ሁሉንም ዳግም አገናኝ</translation>
+        <source>Reconnect All</source>
+        <translation>ሁሉንም ዳግም አገናኝ</translation>
     </message>
     <message>
         <source>Disconnect and reconnect all peers (refreshes peer heights)</source>
         <translation>ሁሉንም አቻዎች አቋርጥና ዳግም አገናኝ (ቁመቶቻቸውን ያድሳል)</translation>
     </message>
     <message>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 የምርመራ ውጤት ቅዳ</translation>
+        <source>Copy Diagnostics</source>
+        <translation>የምርመራ ውጤት ቅዳ</translation>
     </message>
     <message>
         <source>Copy P2P status, port mapping, advertised addresses, and peers</source>
         <translation>የP2P ሁኔታ፣ የወደብ ማዛመድ፣ የታወጁ አድራሻዎችና አቻዎችን ቅዳ</translation>
     </message>
     <message>
-        <source>📋 Block Template</source>
-        <translation>📋 የብሎክ አብነት</translation>
+        <source>Block Template</source>
+        <translation>የብሎክ አብነት</translation>
     </message>
     <message>
         <source>Fetch latest block template from daemon</source>
@@ -2090,12 +2121,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>በኋላ</translation>
     </message>
     <message>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ ቅንብሮችና መጠባበቂያ ቅጂ</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>ቅንብሮችና መጠባበቂያ ቅጂ</translation>
     </message>
     <message>
-        <source>📁 Node Runtime</source>
-        <translation>📁 የኖድ አሰራር</translation>
+        <source>Node Runtime</source>
+        <translation>የኖድ አሰራር</translation>
     </message>
     <message>
         <source>Start Daemon</source>
@@ -2142,12 +2173,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>የውሂብ ጎታ፦ -</translation>
     </message>
     <message>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 የውሂብ ማውጫ ክፈት</translation>
+        <source>Open Data Directory</source>
+        <translation>የውሂብ ማውጫ ክፈት</translation>
     </message>
     <message>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ የሰንሰለት ውሂብ ጎታ ክፈት</translation>
+        <source>Open Chain Database</source>
+        <translation>የሰንሰለት ውሂብ ጎታ ክፈት</translation>
     </message>
     <message>
         <source>Reset Daemon Path</source>
@@ -2170,8 +2201,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>መረብና ግላዊነት</translation>
     </message>
     <message>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 የገንቢ ምናሌ</translation>
+        <source>Developer Menu</source>
+        <translation>የገንቢ ምናሌ</translation>
     </message>
     <message>
         <source>Advanced local daemon controls, reconnect tools, and runtime diagnostics. Hidden by default so the main wallet stays calm.</source>
@@ -2194,12 +2225,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>የዴመኑን ጅምር፣ የግንኙነት መመለስ ወይም የዚህን መሣሪያ አሰራር ሲፈትሹ እነዚህን መቆጣጠሪያዎች ይጠቀሙ።</translation>
     </message>
     <message>
-        <source>💾 Backup</source>
-        <translation>💾 መጠባበቂያ ቅጂ</translation>
+        <source>Backup</source>
+        <translation>መጠባበቂያ ቅጂ</translation>
     </message>
     <message>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 የቦርሳ ውሂብ ቅጂ አስቀምጥ</translation>
+        <source>Backup Wallet Data</source>
+        <translation>የቦርሳ ውሂብ ቅጂ አስቀምጥ</translation>
     </message>
     <message>
         <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
@@ -2248,10 +2279,6 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     <message>
         <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>ዴመኑ ከቆመ በኋላ wallets/፣ hd_wallet/፣ የቦርሳ መዝገብና የዚህ መሣሪያ SV2 ገንዳ ቁልፍ ይቀዳሉ።</translation>
-    </message>
-    <message>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ የሰንሰለት ውሂብ ቅጂ አስቀምጥ</translation>
     </message>
     <message>
         <source>Backup blockchain/, blocks/, and headers/ from the daemon data directory.</source>
@@ -2442,32 +2469,24 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>ዝግጁ። ውል ፍጠር ምንም ከመላኩ በፊት የመጨረሻ ማረጋገጫ ያሳያል።</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>የተመለሰ ግልጽ ቀሪ ሂሳብ · በይፋ መላክ ይደገፋል · Orchard/የግል ተግባራት አይገኙም</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>ይህ የተመለሰ ቦርሳ የ Orchard ምዝገባ እስኪያልቅ ነባር አድራሻዎቹን ይጠቀማል።</translation>
     </message>
     <message>
         <source>Generating...</source>
         <translation>በማመንጨት ላይ...</translation>
     </message>
     <message>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ አዲስ አድራሻ ተፈጥሯል!</translation>
+        <source>New address generated successfully!</source>
+        <translation>አዲስ አድራሻ ተፈጥሯል!</translation>
     </message>
     <message>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ አድራሻ ሲፈጠር ባዶ ውጤት ተመልሷል</translation>
+        <source>Address generation returned empty result</source>
+        <translation>አድራሻ ሲፈጠር ባዶ ውጤት ተመልሷል</translation>
     </message>
     <message>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ የግል መቀበያ አድራሻዎች በቦርሳው የሚፈጠሩ የግል አድራሻዎች ናቸው። አድራሻውን ቀጥታ ይቅዱ ወይም የተመሰረተበትን Taproot ዝርዝር ከላይ ይመልከቱ።</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>የግል መቀበያ አድራሻዎች በቦርሳው የሚፈጠሩ የግል አድራሻዎች ናቸው። አድራሻውን ቀጥታ ይቅዱ ወይም የተመሰረተበትን Taproot ዝርዝር ከላይ ይመልከቱ።</translation>
     </message>
     <message>
         <source>Address copied to clipboard!</source>
@@ -2502,20 +2521,20 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>ቦርሳ ተመርጧል። ቀሪ ሂሳብ ወቅታዊ ነው</translation>
     </message>
     <message>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ የቦርሳ ቅኝት አልቋል</translation>
+        <source>Wallet scan complete</source>
+        <translation>የቦርሳ ቅኝት አልቋል</translation>
     </message>
     <message>
         <source>Wallet Scan Failed</source>
         <translation>የቦርሳ ቅኝት አልተሳካም</translation>
     </message>
     <message>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ ግብይቱ በተሳካ ሁኔታ ተልኳል!</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>ግብይቱ በተሳካ ሁኔታ ተልኳል!</translation>
     </message>
     <message>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ ግብይቱ ተፈጥሮ ተፈርሟል! በማሰራጨት ላይ...</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>ግብይቱ ተፈጥሮ ተፈርሟል! በማሰራጨት ላይ...</translation>
     </message>
     <message>
         <source>Average fee rate, una per virtual byte</source>
@@ -2532,18 +2551,6 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
     <message>
         <source>Local node returned an invalid response</source>
         <translation>የዚህ መሣሪያ ኖድ ልክ ያልሆነ ምላሽ መልሷል</translation>
-    </message>
-    <message>
-        <source>Poor connectivity</source>
-        <translation>ደካማ ግንኙነት</translation>
-    </message>
-    <message>
-        <source>Good connectivity</source>
-        <translation>ጥሩ ግንኙነት</translation>
-    </message>
-    <message>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>Dinero Core በአሁኑ ጊዜ የአቻዎችን እንቅስቃሴ ጊዜ ይዘግባል፣ የየአቻውን ፒንግ መዘግየት አይዘግብም።</translation>
     </message>
     <message>
         <source>No wallet loaded</source>
@@ -2610,10 +2617,6 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>መለያ ለመጨመር ሁለቴ ይጫኑ</translation>
     </message>
     <message>
-        <source>📋 Copy</source>
-        <translation>📋 ቅዳ</translation>
-    </message>
-    <message>
         <source>Addresses are unavailable. Reload to try again.</source>
         <translation>አድራሻዎች አይገኙም። ለመድገም እንደገና ይጫኑ።</translation>
     </message>
@@ -2654,8 +2657,8 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>እንኳን ወደ Dinero በደህና መጡ</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 እንኳን ወደ Dinero በደህና መጡ!&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;እንኳን ወደ Dinero በደህና መጡ!&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Daemon start failed</source>
@@ -2928,8 +2931,8 @@ Mining rewards will be sent to your wallet's Taproot address.</source>
         <translation>0 ሃሾች</translation>
     </message>
     <message>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ GPU በማስነሳት ላይ...</translation>
+        <source>GPU Initializing...</source>
+        <translation>GPU በማስነሳት ላይ...</translation>
     </message>
     <message>
         <source>Pool Endpoint Required</source>
@@ -2966,8 +2969,8 @@ Set the Pool Endpoint in the Mining tab, for example:
         <translation>ማዕድን አውጪ አልተገኘም</translation>
     </message>
     <message>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ በማስነሳት ላይ...</translation>
+        <source>Initializing...</source>
+        <translation>በማስነሳት ላይ...</translation>
     </message>
     <message>
         <source>Pool mode requires a Stratum endpoint.
@@ -3074,8 +3077,8 @@ This can take time and lock some wallet actions until complete.</source>
 ጊዜ ሊወስድና እስኪያልቅ አንዳንድ የቦርሳ ተግባራትን ሊቆልፍ ይችላል።</translation>
     </message>
     <message>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ ቦርሳው ከሰንሰለቱ ጋር አልተመሳሰለም። የተመረጡት ግብዓቶች በንቁው UTXO ስብስብ የሉም። ቦርሳውን ዳግም ይቃኙና ይድገሙ።</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>ቦርሳው ከሰንሰለቱ ጋር አልተመሳሰለም። የተመረጡት ግብዓቶች በንቁው UTXO ስብስብ የሉም። ቦርሳውን ዳግም ይቃኙና ይድገሙ።</translation>
     </message>
     <message>
         <source>Wallet Out Of Sync</source>
@@ -3268,11 +3271,11 @@ Continue?</source>
         <translation>ዴመኑ ቆሟል</translation>
     </message>
     <message>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click 'Start Daemon' when ready to restart.</source>
-        <translation>✅ ሁሉም የዴመን ሂደቶች ቆመዋል
+        <translation>ሁሉም የዴመን ሂደቶች ቆመዋል
 
 የውሂብ ጎታ ፋይሎች ተከፍተዋል።
 ዳግም ለማስነሳት ሲዘጋጁ 'ዴመን አስነሳ' ይጫኑ።</translation>
@@ -3298,11 +3301,11 @@ Click 'Start Daemon' when ready to restart.</source>
         <translation>ቦርሳው አልተመሰጠረም</translation>
     </message>
     <message>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ ቦርሳው አልተመሰጠረም።
+        <translation>ቦርሳው አልተመሰጠረም።
 
 ቁልፍ መክፈት አያስፈልግም።
 የግል ቁልፎችን ለመጠበቅ ቦርሳ አመስጥርን ይጠቀሙ።</translation>
@@ -3332,12 +3335,12 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>ተቆልፏል</translation>
     </message>
     <message>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 ቦርሳው በተሳካ ሁኔታ ተቆልፏል!
+        <translation>ቦርሳው በተሳካ ሁኔታ ተቆልፏል!
 
 • የ Taproot ፊርማ አሁን ተሰናክሏል
 • የግል ቁልፎች ተጠብቀዋል
@@ -3364,8 +3367,8 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>ቦርሳ ቀይር</translation>
     </message>
     <message>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ ግብይት ለመላክ ቦርሳ ይምረጡ ወይም ይክፈቱ</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>ግብይት ለመላክ ቦርሳ ይምረጡ ወይም ይክፈቱ</translation>
     </message>
     <message>
         <source>Wallet Switch Blocked</source>
@@ -3444,20 +3447,20 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>አዲስ Taproot መቀበያ አድራሻ ፍጠር (din1p...)</translation>
     </message>
     <message>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ ግብይት ለመላክ ቦርሳ ይፍጠሩ ወይም ይመልሱ</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>ግብይት ለመላክ ቦርሳ ይፍጠሩ ወይም ይመልሱ</translation>
     </message>
     <message>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 የብሎክቼይን ዳግም ቅኝት በሂደት ላይ... ይጠብቁ።</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>የብሎክቼይን ዳግም ቅኝት በሂደት ላይ... ይጠብቁ።</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 ቦርሳው ተቆልፏል። ግብይት ለመላክ ይክፈቱት።</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>ቦርሳው ተቆልፏል። ግብይት ለመላክ ይክፈቱት።</translation>
     </message>
     <message>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ ቦርሳው ተከፍቷል። ግብይት ለመላክ ዝግጁ ነው።</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>ቦርሳው ተከፍቷል። ግብይት ለመላክ ዝግጁ ነው።</translation>
     </message>
     <message>
         <source>Unlock wallet to use your Taproot address</source>
@@ -3468,7 +3471,7 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>የቦርሳዎን የመጀመሪያ Taproot መቀበያ አድራሻ ይጠቀሙ</translation>
     </message>
     <message>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -3477,7 +3480,7 @@ Use Encrypt Wallet to protect private keys.</source>
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  ቦርሳዎን ሊያመሰጥሩ ነው።
+        <translation>ቦርሳዎን ሊያመሰጥሩ ነው።
 
 • ቦርሳውን ለመክፈትና ሳንቲሞችን ለማውጣት የይለፍ ቃል ያስፈልግዎታል
 • ቦርሳዎ ከተመሰጠረ በኋላ ይቆለፋል
@@ -3510,20 +3513,20 @@ Consider using a longer, stronger password.</source>
         <translation>ቦርሳው ተመስጥሮ ተቆልፏል። ለ Taproot ፊርማ ለመክፈት ይጫኑ።</translation>
     </message>
     <message>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ ቦርሳው በተሳካ ሁኔታ ተመስጥሯል!
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>ቦርሳው በተሳካ ሁኔታ ተመስጥሯል!
 
 • ቦርሳዎ አሁን ተቆልፎ ተጠብቋል
 • በ Taproot ለመፈረም በይለፍ ቃል መክፈት ያስፈልጋል
 • ገንዘብ ለማውጣት የይለፍ ቃልዎ ያስፈልግዎታል
 
-🚨 አስፈላጊ፦ ባለ 12 ቃላት የመልሶ ማግኛ ሐረግዎን ማስቀመጥዎን ያረጋግጡ!</translation>
+አስፈላጊ፦ ባለ 12 ቃላት የመልሶ ማግኛ ሐረግዎን ማስቀመጥዎን ያረጋግጡ!</translation>
     </message>
     <message>
         <source>Address Derivation Unavailable</source>
@@ -3538,10 +3541,10 @@ Consider using a longer, stronger password.</source>
         <translation>አድራሻ መፍጠር አልተሳካም</translation>
     </message>
     <message>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ አድራሻ ሲፈጠር ባዶ አድራሻ ተመልሷል።
+        <translation>አድራሻ ሲፈጠር ባዶ አድራሻ ተመልሷል።
 
 የቦርሳውን ሁኔታ ያረጋግጡና ይድገሙ።</translation>
     </message>
@@ -3550,46 +3553,46 @@ Please verify wallet state and try again.</source>
         <translation>አዲስ ከኳንተም ጥቃት የተጠበቀ አድራሻ</translation>
     </message>
     <message>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ ስህተት፦ የተቀባይ አድራሻ ያስፈልጋል</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>ስህተት፦ የተቀባይ አድራሻ ያስፈልጋል</translation>
     </message>
     <message>
         <source>A public withdrawal destination is required for this covenant.</source>
         <translation>ለዚህ ቃል ኪዳን ይፋዊ የገንዘብ ማውጫ መድረሻ ያስፈልጋል።</translation>
     </message>
     <message>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ ስህተት፦ መጠኑ ከ0 መብለጥ አለበት</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>ስህተት፦ መጠኑ ከ0 መብለጥ አለበት</translation>
     </message>
     <message>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ ስህተት፦ የመከለያ መድረሻ የተከለለ dins1 አድራሻ መሆን አለበት።
+        <translation>ስህተት፦ የመከለያ መድረሻ የተከለለ dins1 አድራሻ መሆን አለበት።
 ወደ ራስዎ የግል መንገድ ለመከለል ተቀባዩን ባዶ ይተዉ።</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ ስህተት፦ ቦርሳው ተቆልፏል። መጀመሪያ ይክፈቱት።</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>ስህተት፦ ቦርሳው ተቆልፏል። መጀመሪያ ይክፈቱት።</translation>
     </message>
     <message>
         <source>Please unlock your wallet before sending transactions.</source>
         <translation>ግብይት ከመላክዎ በፊት ቦርሳዎን ይክፈቱ።</translation>
     </message>
     <message>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 ለሃርድዌር ቦርሳ PSBT በመፍጠር ላይ...</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>ለሃርድዌር ቦርሳ PSBT በመፍጠር ላይ...</translation>
     </message>
     <message>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ ስህተት፦ የሃርድዌር ቦርሳ ፊርማ ሂደት ማዘጋጀት አልተሳካም</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>ስህተት፦ የሃርድዌር ቦርሳ ፊርማ ሂደት ማዘጋጀት አልተሳካም</translation>
     </message>
     <message>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ የሃርድዌር ቦርሳ PSBT ገና P2MR ግብዓቶችን ለወጪ መጠቀም አይችልም።</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>የሃርድዌር ቦርሳ PSBT ገና P2MR ግብዓቶችን ለወጪ መጠቀም አይችልም።</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ የሃርድዌር ቦርሳ ግብይት በተሳካ ሁኔታ ተልኳል!</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>የሃርድዌር ቦርሳ ግብይት በተሳካ ሁኔታ ተልኳል!</translation>
     </message>
     <message>
         <source>This recovered wallet can send public transfers only.</source>
@@ -3614,8 +3617,8 @@ Estimated total  %3 DIN</source>
         <translation>ቦርሳው፣ ክፍያው ወይም የአገልግሎት ዋጋው ተቀይሯል። ክፍያውን ዳግም ይገምግሙ።</translation>
     </message>
     <message>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 ግብይት በማስኬድ ላይ...</translation>
+        <source>Processing transaction...</source>
+        <translation>ግብይት በማስኬድ ላይ...</translation>
     </message>
     <message>
         <source>Processing...</source>
@@ -3626,20 +3629,20 @@ Estimated total  %3 DIN</source>
         <translation>ግብይት በመላክ ላይ...</translation>
     </message>
     <message>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ ቋሚ የማውጫ ክፍያው ሲቀነስ የውሉ መጠን በጣም ያንሳል።</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>ቋሚ የማውጫ ክፍያው ሲቀነስ የውሉ መጠን በጣም ያንሳል።</translation>
     </message>
     <message>
         <source>Timelock funding requires an upgraded node with contextual lock enforcement active.</source>
         <translation>ለጊዜ መቆለፊያ ገንዘብ ማስገባት እንደ ሁኔታው ቁልፍን የሚያስከብር የተሻሻለ ኖድ ይፈልጋል።</translation>
     </message>
     <message>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ አንጻራዊ የጊዜ መቆለፊያ ከ1 እስከ 65,535 ብሎኮች መሆን አለበት።</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>አንጻራዊ የጊዜ መቆለፊያ ከ1 እስከ 65,535 ብሎኮች መሆን አለበት።</translation>
     </message>
     <message>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ ያልታወቀ የውል አብነት። አማራጭ ስክሪፕት አይፈጠርም።</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>ያልታወቀ የውል አብነት። አማራጭ ስክሪፕት አይፈጠርም።</translation>
     </message>
     <message>
         <source>Review Public Contract</source>
@@ -3808,8 +3811,8 @@ Label,Address</translation>
         <translation>የመለያ ስህተት</translation>
     </message>
     <message>
-        <source>✅ Synced</source>
-        <translation>✅ ተመሳስሏል</translation>
+        <source>Synced</source>
+        <translation>ተመሳስሏል</translation>
     </message>
     <message>
         <source>P2P disabled</source>
@@ -3988,10 +3991,6 @@ Enter destination address:</source>
     <message>
         <source>Location</source>
         <translation>ቦታ</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>መጨረሻ የታየው</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -4414,8 +4413,8 @@ Enter destination address:</source>
         <translation>ሰዓታት (ግምት)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ በሃርድዌር ቦርሳ ለመላክ ተዘጋጅቷል። በሃርድዌር ትር ይቀጥሉ።</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>በሃርድዌር ቦርሳ ለመላክ ተዘጋጅቷል። በሃርድዌር ትር ይቀጥሉ።</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -4565,6 +4564,110 @@ Enter destination address:</source>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>አንድ ክፍያ ከሳንቲሞችዎ የተወሰኑትን ብቻ መውሰድ ይችላል። ቀሪውን በሌላ ክፍያ ይላኩ።</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 ከ%2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1 ከ%2 ማረጋገጫዎች</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>ሁሉም ክፍያዎች</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>ተረጋግጧል</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>ይህ ኖድ የእያንዳንዱን ብሎክ ሳንቲሞች እንዴት እንደሚያረጋግጥ እና ለዚህ የሚያስፈልገው።</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>እስካሁን የተላከ ወይም የተቀበለ ነገር የለም።</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>በቅርቡ የማዕድን ሽልማቶች ብቻ አሉ። የቆዩ ክፍያዎች በ«ሁሉም ክፍያዎች» ስር ናቸው።</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>የቅርብ ጊዜ ክፍያዎች</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>ከዚህ ዋሌት ሳንቲሞች ውስጥ ኳንተምን በሚቋቋሙ (P2MR) አድራሻዎች ላይ ያለው ድርሻ።</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>ዋሌትዎን በመጠበቅ ላይ</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>በቅርቡ የላኩትና የተቀበሉት።</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>ሳንቲሞች እና ግማሽ ቅናሽ</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>እያንዳንዳቸው በማዕድን የወጡ ናቸው። አስቀድሞ የተሠራ የለም።</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>አንድ ብሎክ በዓመታት ውስጥ የሚከፍለው። የተሞላው ክፍል እስካሁን የወጣው ሳንቲም ሁሉ ነው።</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>ማዕድን ማውጣትን ክፈት</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>%1% ተጉዟል። አንድ ብሎክ አሁን %2 DIN፣ ከዚያ በኋላ %3 DIN ይከፍላል።</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>ይህ ኮምፒውተር ማዕድን እያወጣ አይደለም።</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>የኔትወርኩ ፍጥነት %1%።</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>በአማካይ በየ%1 አንድ ብሎክ።</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>መጨረሻ የታየው</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>Dinero Core በአሁኑ ጊዜ የአቻዎችን እንቅስቃሴ ጊዜ ይዘግባል፣ የየአቻውን ፒንግ መዘግየት አይዘግብም።</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>እንቅስቃሴ</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>የአቻ ዝርዝሮች</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>የግል አድራሻ ያለው አዲስ ቦርሳ ፍጠር…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>ይህ የቆየ ቦርሳ ይፋዊ ሳንቲሞችን ብቻ መያዝና መላክ ይችላል።</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>ይህ የቆየ ቦርሳ ያሉትን አድራሻዎች ይዞ ይቆያል። ለአዲስ አድራሻ ከቀሪ ሒሳቡ በታች ባለው አዝራር ከእሱ አዲስ ቦርሳ ይፍጠሩ።</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4693,12 +4796,12 @@ Enter destination address:</source>
         <translation>የተከለሉ ሰነዶች</translation>
     </message>
     <message>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ ዴመኑ የግል ክፍያዎችን አንቅቷል</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>ዴመኑ የግል ክፍያዎችን አንቅቷል</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 ቦርሳው ተቆልፏል — በግል ክፍያዎች ለመቀጠል ይክፈቱት።</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>ቦርሳው ተቆልፏል — በግል ክፍያዎች ለመቀጠል ይክፈቱት።</translation>
     </message>
     <message>
         <source>Wallet is locked — unlock wallet to continue.</source>
@@ -4831,8 +4934,8 @@ Enter destination address:</source>
         <translation>የDinero ቦርሳዎ ለአገልግሎት ዝግጁ ነው</translation>
     </message>
     <message>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ ቦርሳዎ ተዋቅሯል።</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>ቦርሳዎ ተዋቅሯል።</translation>
     </message>
     <message>
         <source>Wallet Name:</source>
@@ -4863,24 +4966,24 @@ Enter destination address:</source>
         <translation>ቦርሳ በመፍጠር ላይ...</translation>
     </message>
     <message>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ ስህተት፦ የማዋቀሪያ አጋዡ አልተገኘም</translation>
+        <source>Error: Wizard not found</source>
+        <translation>ስህተት፦ የማዋቀሪያ አጋዡ አልተገኘም</translation>
     </message>
     <message>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ ስህተት፦ ገጾቹ አልተገኙም</translation>
+        <source>Error: Pages not found</source>
+        <translation>ስህተት፦ ገጾቹ አልተገኙም</translation>
     </message>
     <message>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ ቦርሳውን መመለስ አልተሳካም</translation>
+        <source>Wallet restore failed</source>
+        <translation>ቦርሳውን መመለስ አልተሳካም</translation>
     </message>
     <message>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ ቦርሳ መፍጠር አልተሳካም</translation>
+        <source>Wallet creation failed</source>
+        <translation>ቦርሳ መፍጠር አልተሳካም</translation>
     </message>
     <message>
-        <source>❌ No password provided</source>
-        <translation>❌ የይለፍ ቃል አልተሰጠም</translation>
+        <source>No password provided</source>
+        <translation>የይለፍ ቃል አልተሰጠም</translation>
     </message>
     <message>
         <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
@@ -4961,24 +5064,24 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>ቦርሳውን ከመፍጠር በፊት የ Orchard ታሪክ በመፈተሽ ላይ...</translation>
     </message>
     <message>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ ሐረጉን አሳይ</translation>
+        <source>Reveal Seed</source>
+        <translation>ሐረጉን አሳይ</translation>
     </message>
     <message>
         <source>Retry wallet creation</source>
         <translation>ቦርሳ መፍጠርን ድገም</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 የሐረግና የአድራሻ ተኳኋኝነት</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>የሐረግና የአድራሻ ተኳኋኝነት</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;የ BIP39 መልሶ ማግኛ ሐረግዎ በሚደግፉት የDinero ቦርሳዎች ላይ የ Taproot አድራሻዎችን ይመልሳል።&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;የ Taproot መንገድ፦&lt;/b&gt; በስልክ ለመክፈል የሚመቹ BIP86 &lt;code&gt;din1p...&lt;/code&gt; አድራሻዎች&lt;br&gt;✅ &lt;b&gt;ከኳንተም ጥቃት የተጠበቀ መንገድ፦&lt;/b&gt; በQt ውስጥ ML-DSA-65 የሚጠቀሙ purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; አድራሻዎች&lt;br&gt;&lt;br&gt;የ P2MR ቁልፎች የሚመነጩት ከዚሁ ሐረግ በመሆኑ ሐረጉን ሲመልሱ ቁልፎቹና ገንዘባቸው ይመለሳሉ። የቦርሳ መጠባበቂያ ቅጂ የሚያስፈልገው ከሌላ ሐረግ ለገቡ የ P2MR ቁልፎች ብቻ ነው።</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;የ BIP39 መልሶ ማግኛ ሐረግዎ በሚደግፉት የDinero ቦርሳዎች ላይ የ Taproot አድራሻዎችን ይመልሳል።&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;የ Taproot መንገድ፦&lt;/b&gt; በስልክ ለመክፈል የሚመቹ BIP86 &lt;code&gt;din1p...&lt;/code&gt; አድራሻዎች&lt;br&gt;&lt;b&gt;ከኳንተም ጥቃት የተጠበቀ መንገድ፦&lt;/b&gt; በQt ውስጥ ML-DSA-65 የሚጠቀሙ purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; አድራሻዎች&lt;br&gt;&lt;br&gt;የ P2MR ቁልፎች የሚመነጩት ከዚሁ ሐረግ በመሆኑ ሐረጉን ሲመልሱ ቁልፎቹና ገንዘባቸው ይመለሳሉ። የቦርሳ መጠባበቂያ ቅጂ የሚያስፈልገው ከሌላ ሐረግ ለገቡ የ P2MR ቁልፎች ብቻ ነው።</translation>
     </message>
     <message>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ የመልሶ ማግኛ ሐረጌን በወረቀት ላይ ጽፌያለሁ</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>የመልሶ ማግኛ ሐረጌን በወረቀት ላይ ጽፌያለሁ</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet '%1'. Keep them safe and NEVER share them.</source>
@@ -5009,12 +5112,12 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>ኖዱ ዝግጁ ሲሆን ድገም ይጫኑ።</translation>
     </message>
     <message>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ ስህተት፦ የግንኙነት አስተዳዳሪ አይገኝም</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>ስህተት፦ የግንኙነት አስተዳዳሪ አይገኝም</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ ስህተት፦ የቦርሳ ስም ይጎድላል። ተመልሰው መጀመሪያ የቦርሳ ስም ይምረጡ።</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>ስህተት፦ የቦርሳ ስም ይጎድላል። ተመልሰው መጀመሪያ የቦርሳ ስም ይምረጡ።</translation>
     </message>
     <message>
         <source>Preparing wallet '%1'. Orchard history may continue loading after your wallet is ready...</source>
@@ -5025,8 +5128,8 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>[የመልሶ ማግኛ ሐረግ አይገኝም]</translation>
     </message>
     <message>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 ሐረጉን ደብቅ</translation>
+        <source>Hide Seed</source>
+        <translation>ሐረጉን ደብቅ</translation>
     </message>
     <message>
         <source>[Seed hidden. Click Reveal Seed]</source>
@@ -5057,8 +5160,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 ይህ ቅጂ ከሌለ ኮምፒውተርዎ ቢጠፋ ወይም ቢበላሽ ቦርሳዎን መመለስ አይችሉም።</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ ስህተት፦ ቦርሳው ተፈጥሯል፣ ግን የመልሶ ማግኛ ሐረግ አልተመለሰም።</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>ስህተት፦ ቦርሳው ተፈጥሯል፣ ግን የመልሶ ማግኛ ሐረግ አልተመለሰም።</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -5098,8 +5201,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <translation>አገናኝ</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 ገንዳ&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;ገንዳ&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Hosting a pool</source>
@@ -5400,6 +5503,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
     <message>
         <source>&lt;span style='color:#ff6b6b;'&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style='color:#ff6b6b;'&gt;ኖዱ ትክክለኛ፣ የተረጋገጠና ያልወጣ ቀሪ ሂሳብ አልመለሰም።&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>ከገንዳው ጋር ማዕድን ያውጡ</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>በገንዳ ውስጥ ያሉ ማዕድን አውጪዎች ብሎኮችን አብረው ይፈልጋሉ፣ እያንዳንዱን ሽልማትም እያንዳንዱ በሠራው ሥራ መጠን ይካፈላሉ። አነስተኛ መጠን በተደጋጋሚ፣ በቀጥታ ከብሎኩ ወደ ራስዎ አድራሻ ይከፈልዎታል። የDinero ገንዳ 10% ክፍያ ይወስዳል።</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>የገንዳ ማዕድን ማውጣትን አዘጋጅ</translation>
     </message>
 </context>
 <context>
@@ -6226,8 +6341,8 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
         <translation>የ Taproot የግል ቁልፍ በገላጭ ቅርጽ ያስገቡ</translation>
     </message>
     <message>
-        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;የላቀ ባህሪ፦&lt;/b&gt; የ Taproot ገላጭ (ለምሳሌ ከማዕድን ማውጫ ቅንብር ወይም ከሌላ ቦርሳ) ካለዎት ብቻ ይጠቀሙ። ለአብዛኞቹ ተጠቃሚዎች በመልሶ ማግኛ ሐረግ መመለስ ይመከራል።&lt;/p&gt;</translation>
+        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;የላቀ ባህሪ፦&lt;/b&gt; የ Taproot ገላጭ (ለምሳሌ ከማዕድን ማውጫ ቅንብር ወይም ከሌላ ቦርሳ) ካለዎት ብቻ ይጠቀሙ። ለአብዛኞቹ ተጠቃሚዎች በመልሶ ማግኛ ሐረግ መመለስ ይመከራል።&lt;/p&gt;</translation>
     </message>
     <message>
         <source>&lt;b&gt;Taproot Descriptor:&lt;/b&gt;</source>
@@ -6679,8 +6794,8 @@ Code: %1</source>
 <context>
     <name>VaultPanel</name>
     <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 አድስ</translation>
+        <source>Refresh</source>
+        <translation>አድስ</translation>
     </message>
     <message>
         <source>–</source>
@@ -6699,8 +6814,8 @@ Code: %1</source>
         <translation>&lt;span style='color:#d8a37b;'&gt;ከንቁው ቦርሳ ጋር ዳግም በማያያዝ ላይ…&lt;/span&gt;</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 የፈሳሽ ገንዘብ ካዝና&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;የፈሳሽ ገንዘብ ካዝና&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Custodial deposit / withdrawal ledger backed by the daemon's Track-C vault service. Distinct from on-chain script vaults (see Contracts tab). When the daemon starts with an active wallet and no vault address configured, it auto-binds to your wallet's primary address and tracks deposits there; credits open at K=10 confirmations, settle at K=20. This is a separate vault ledger—not your normal wallet balance. Only new payments received at the Vault Deposit Address after binding are credited; existing wallet funds are never imported automatically.</source>
@@ -6864,16 +6979,16 @@ You'll need this password to unlock your wallet and send coins.</source>
         <translation>የይለፍ ቃል ደግመው ያስገቡ</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;አስፈላጊ፦&lt;/b&gt; የመልሶ ማግኛ ሐረግዎን በጥንቃቄ ይያዙ። የ Taproot እና P2MR አድራሻዎችዎን ይመልሳል። የቦርሳ ቅጂም የሚያስፈልገው ከሌላ ሐረግ ለገቡ P2MR ቁልፎች ብቻ ነው።</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;አስፈላጊ፦&lt;/b&gt; የመልሶ ማግኛ ሐረግዎን በጥንቃቄ ይያዙ። የ Taproot እና P2MR አድራሻዎችዎን ይመልሳል። የቦርሳ ቅጂም የሚያስፈልገው ከሌላ ሐረግ ለገቡ P2MR ቁልፎች ብቻ ነው።</translation>
     </message>
     <message>
-        <source>✅ Passwords match</source>
-        <translation>✅ የይለፍ ቃሎቹ ይዛመዳሉ</translation>
+        <source>Passwords match</source>
+        <translation>የይለፍ ቃሎቹ ይዛመዳሉ</translation>
     </message>
     <message>
-        <source>❌ Passwords don't match</source>
-        <translation>❌ የይለፍ ቃሎቹ አይዛመዱም</translation>
+        <source>Passwords don't match</source>
+        <translation>የይለፍ ቃሎቹ አይዛመዱም</translation>
     </message>
     <message>
         <source>Password must be at least 8 characters long.
@@ -7664,8 +7779,8 @@ Only continue after checking its outcome. This clears the local hold; it does no
         <translation>ከነባር የBIP-39 መልሶ ማግኛ ሐረግ ስም ያለው ቦርሳ ይፍጠሩ</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;ለመመለስ ብቻ፦&lt;/b&gt; መመለስ ከሐረግዎ ስም ያለው አዲስ ቦርሳ ይፈጥራል።&lt;br&gt;&lt;br&gt;ከነባር ቦርሳዎችዎ ጎን አዲስ ቦርሳ ይፈጠራል። ምንም አይተካም።&lt;br&gt;&lt;br&gt;📱 ከiOS ቦርሳ ለማስገባት፦ ባለ 12 ቃላት ሐረግዎን ከታች ያስገቡት ሲያዛውሩ ወይም ሲመልሱ ብቻ ነው።</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;ለመመለስ ብቻ፦&lt;/b&gt; መመለስ ከሐረግዎ ስም ያለው አዲስ ቦርሳ ይፈጥራል።&lt;br&gt;&lt;br&gt;ከነባር ቦርሳዎችዎ ጎን አዲስ ቦርሳ ይፈጠራል። ምንም አይተካም።&lt;br&gt;&lt;br&gt;ከiOS ቦርሳ ለማስገባት፦ ባለ 12 ቃላት ሐረግዎን ከታች ያስገቡት ሲያዛውሩ ወይም ሲመልሱ ብቻ ነው።</translation>
     </message>
     <message>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
@@ -7710,12 +7825,12 @@ able
         <translation>ሐረግዎ የቼክሰም ስህተት ሊኖረው በሚችል የቆየ የDinero ስሪት ከተፈጠረ ይህን ያንቁ።</translation>
     </message>
     <message>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ ቅርጹ ትክክል ይመስላል - ሙሉ ማረጋገጫ በቀጣይ &gt;</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>ቅርጹ ትክክል ይመስላል - ሙሉ ማረጋገጫ በቀጣይ &gt;</translation>
     </message>
     <message>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ ልክ ያልሆነ የመልሶ ማግኛ ሐረግ (12/15/18/21/24 ትክክለኛ የBIP-39 ቃላት ያስፈልጋሉ)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>ልክ ያልሆነ የመልሶ ማግኛ ሐረግ (12/15/18/21/24 ትክክለኛ የBIP-39 ቃላት ያስፈልጋሉ)</translation>
     </message>
     <message>
         <source>Wallet Name</source>
@@ -7746,8 +7861,8 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
         <translation>መመለስ አልተጠናቀቀም</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ ኖዱ ገና እየመለሰ ነው። የቦርሳ ገጽ ሂደቱን ያሳያል። ከመድገምዎ በፊት ትንሽ ቆይተው የቦርሳ ዝርዝሩን ይፈትሹ።</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>ኖዱ ገና እየመለሰ ነው። የቦርሳ ገጽ ሂደቱን ያሳያል። ከመድገምዎ በፊት ትንሽ ቆይተው የቦርሳ ዝርዝሩን ይፈትሹ።</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -7817,16 +7932,16 @@ Code: %1</source>
         <translation>አማራጭ ይምረጡ፦</translation>
     </message>
     <message>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 አዲስ ቦርሳ ፍጠር</translation>
+        <source>Create a new wallet</source>
+        <translation>አዲስ ቦርሳ ፍጠር</translation>
     </message>
     <message>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ በአደጋ ጊዜ ከሐረግ መልስ</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>በአደጋ ጊዜ ከሐረግ መልስ</translation>
     </message>
     <message>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 የ Taproot ገላጭ አስገባ (የላቀ)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>የ Taproot ገላጭ አስገባ (የላቀ)</translation>
     </message>
     <message>
         <source>Wallet name</source>
@@ -7943,28 +8058,28 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
         <translation>ቦርሳ '%1' ተመልሷል፣ ግን ሰንሰለቱን ዳግም መቃኘት አልተሳካም%2። ቀሪ ሂሳቡና ታሪኩ ላይሟሉ ይችላሉ። ቦርሳን ይክፈቱና ቦርሳ ዳግም ቃኝን ይጫኑ።</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ መመለስ ተጠናቋል። የቦርሳው ታሪክና የ P2MR አድራሻዎቹ ተፈትሸዋል፣ በተከታታይ ጥቅም ላይ እስካልዋሉ 20 ድረስ።</translation>
+        <source>Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>መመለስ ተጠናቋል። የቦርሳው ታሪክና የ P2MR አድራሻዎቹ ተፈትሸዋል፣ በተከታታይ ጥቅም ላይ እስካልዋሉ 20 ድረስ።</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 መመለስ አላለቀም። የቦርሳውን ታሪክና P2MR ገንዘብ ለማግኘት ይክፈቱት። እስከዚያ ቀሪ ሂሳቦች ላይሟሉ ይችላሉ።</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>መመለስ አላለቀም። የቦርሳውን ታሪክና P2MR ገንዘብ ለማግኘት ይክፈቱት። እስከዚያ ቀሪ ሂሳቦች ላይሟሉ ይችላሉ።</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ መመለስ በሂደት ላይ፦ የቦርሳው ታሪክና P2MR ገንዘብ እየተፈለጉ ነው። እስኪያልቅ ቀሪ ሂሳቦች ላይሟሉ ይችላሉ።</translation>
+        <source>Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>መመለስ በሂደት ላይ፦ የቦርሳው ታሪክና P2MR ገንዘብ እየተፈለጉ ነው። እስኪያልቅ ቀሪ ሂሳቦች ላይሟሉ ይችላሉ።</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ መመለሱ የቦርሳውን ገንዘብ መፈለግ ሳያጠናቅቅ ቆሟል። ቦርሳው ከተቆለፈ ይክፈቱት፣ ከዚያ ለማጠናቀቅ ቦርሳ ዳግም ቃኝን ይጫኑ።</translation>
+        <source>The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>መመለሱ የቦርሳውን ገንዘብ መፈለግ ሳያጠናቅቅ ቆሟል። ቦርሳው ከተቆለፈ ይክፈቱት፣ ከዚያ ለማጠናቀቅ ቦርሳ ዳግም ቃኝን ይጫኑ።</translation>
     </message>
     <message>
-        <source>⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ የዚህን ቦርሳ P2MR ገንዘብ ከሐረጉ መመለስ አይቻልም። ዋና P2MR ቁልፍ የለውም። ከቦርሳ ቅጂዎ ይመልሱት።</translation>
+        <source>This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>የዚህን ቦርሳ P2MR ገንዘብ ከሐረጉ መመለስ አይቻልም። ዋና P2MR ቁልፍ የለውም። ከቦርሳ ቅጂዎ ይመልሱት።</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ መመለሱ ሁሉንም አልመለሰም%1። ቦርሳው ከተቆለፈ ይክፈቱትና ቦርሳ ዳግም ቃኝን ይጫኑ።</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>መመለሱ ሁሉንም አልመለሰም%1። ቦርሳው ከተቆለፈ ይክፈቱትና ቦርሳ ዳግም ቃኝን ይጫኑ።</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -8934,6 +9049,26 @@ Last skip — one node had no usable address.</source>
         <source>Ban 24 hours</source>
         <translation>ለ24 ሰዓት እገድ</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>ጥራት</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>አቅጣጫ</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>አቻ</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>ብሎኮች</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>RecoveryWordsPolicy</name>
@@ -8993,8 +9128,8 @@ Last skip — one node had no usable address.</source>
         <translation>ዴመኑ መነሳቱን እስኪጨርስ በመጠበቅ ላይ…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ ከዴመኑ ጋር ተገናኝቷል</translation>
+        <source>Connected to daemon</source>
+        <translation>ከዴመኑ ጋር ተገናኝቷል</translation>
     </message>
 </context>
 <context>
@@ -9044,7 +9179,105 @@ Last skip — one node had no usable address.</source>
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>የቅርብ ጊዜ ብሎኮች</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>ብሎክ %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>ግብይቶች፦ %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>ይህ ብሎክ %1 ከፍሎዎታል</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>ቀጣይ ብሎክ</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>በፍለጋ ላይ</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>በማመሳሰል ላይ</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>አቻዎች</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>ቀጥታ ኔትወርክ</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>የኔትወርክ ፍጥነት</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>በመጠባበቅ ላይ ያሉ ክፍያዎች</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>የብሎክ ሽልማት</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>ቀጣይ ግማሽ ቅናሽ</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>ኖድዎን በመጠበቅ ላይ</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>በማመሳሰል ላይ %1%፣ %2 ብሎኮች ይቀራሉ</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>አዳዲስ ብሎኮችን በመፈለግ ላይ</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>ወቅታዊ ነው</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>የብሎክ ቁመት</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 ገቢ</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 ወጪ</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>ሁሉንም አቻዎች አሳይ</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>ኖድዎ</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>አውታረ መረብ</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>አቻዎች</translation>

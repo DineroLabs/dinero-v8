@@ -1,5 +1,9 @@
+#include <QHeaderView>
 #include <QtTest/QtTest>
+#include <QCheckBox>
 #include <QGroupBox>
+#include <QRadioButton>
+#include <QVBoxLayout>
 #include <QTabWidget>
 #include <QImage>
 #include <QPixmap>
@@ -9,15 +13,23 @@
 #include <QNetworkReply>
 #include <QNetworkAccessManager>
 #include <QTcpServer>
+#include "chromestyle.h"
+#include "desktopstyle.h"
+#include "networkpulse.h"
+#include "rewardsteps.h"
 #include "mainwindow.h"
 #include "rpcclient.h"
 #include "connection_manager.h"
 #include "inforow.h"
 #include <QMap>
 #include <QLabel>
+#include <QProgressBar>
+#include <QSignalSpy>
 #include <QLineEdit>
 #include <QTextEdit>
 #include <QTableWidget>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QComboBox>
 #include <QToolTip>
 #include <QPushButton>
@@ -31,6 +43,27 @@
 
 // The Overview tab must never start or clean up daemon processes.
 void killStaleDinerodByPort() { qFatal("Unexpected daemon cleanup in overview layout test"); }
+
+namespace {
+// Twelve peers as a node lists them: four inbound, eight outbound.
+QJsonArray somePeers(qint64 now) {
+    QJsonArray list;
+    const auto add = [&](const QString& addr, bool inbound, const QString& agent, int best, int checked) {
+        const int n = int(list.size());
+        list.append(QJsonObject{{"addr", addr}, {"inbound", inbound}, {"subver", agent}, {"startingheight", best > 0 ? 218000 : 0},
+                                {"best_known_height", best}, {"synced_headers", best}, {"synced_blocks", best}, {"validated_height", checked},
+                                {"conntime", double(now - 4000 * (n + 1))}, {"lastrecv", double(now - 3 * n)}});
+    };
+    for (int i = 1; i <= 7; ++i)
+        add(QString("203.0.113.%1:20999").arg(i), false, i == 5 ? "/dinerod:a1b2c3d4/" : "/dinerod:05dc10ba2/", i == 5 ? 220040 : 220049, i == 5 ? 219900 : 220048);
+    add("198.51.100.20:20999", false, "/dinerod:unknown/", 220049, 220049);
+    add("2001:db8::7:51123", true, "/dinerod:8.3.1/", 220049, 220049);
+    add("203.0.113.8:49152", true, "/DineroDPI:1.4.0/", 0, -1);
+    add("198.51.100.77:50001", true, "/dinerod:05dc10ba2/", 220049, 220049);
+    add("relay:ab12:7:0", true, "/dinerod:05dc10ba2/", 220049, 220047);
+    return list;
+}
+}
 
 class OverviewColumnsTest : public QObject {
     Q_OBJECT
@@ -81,18 +114,26 @@ private Q_SLOTS:
 
         auto box = [&](const QString& title) -> QGroupBox* {
             for (auto* g : window.findChildren<QGroupBox*>())
-                if (g->title().compare(title, Qt::CaseInsensitive) == 0) return g;
+                if (g->title().replace("&&", "&").compare(title, Qt::CaseInsensitive) == 0) return g;
             return nullptr;
         };
-        QGroupBox* consensus = box("v7 Consensus Health");
-        QGroupBox* mempool = window.findChild<QGroupBox*>("overviewMempoolCard");
-        QGroupBox* resources = box("Resources & mining");
-        QGroupBox* info = box("Network Info");
-        QGroupBox* blocks = box("Latest Blocks");
-        QGroupBox* node = box("Node operation");
+        QGroupBox* payments = box("Recent payments");
         QGroupBox* rewards = box("My mining rewards");
-        QVERIFY(consensus && mempool && resources && info && blocks && node);
-        QVERIFY2(rewards, "My mining rewards panel missing");
+        QGroupBox* peers = window.findChild<QGroupBox*>("overviewPeersCard");
+        QGroupBox* resources = box("Resources & mining");
+        QGroupBox* info = window.findChild<QGroupBox*>("overviewCoinsCard");
+        QGroupBox* mempool = window.findChild<QGroupBox*>("overviewMempoolCard");
+        QGroupBox* node = box("Node operation");
+        QVERIFY(payments && rewards && peers && resources && info && mempool && node);
+        auto* live = window.findChild<NetworkPulse*>("desktopLive");
+        auto* hero = window.findChild<QWidget*>("desktopHero");
+        QVERIFY(live && hero);
+        // The live row shows the newest blocks; the list of them is in the Explorer.
+        QGroupBox* blocks = box("Latest Blocks");
+        QVERIFY(blocks && blocks->window() == window.explorerWindow_);
+        QVERIFY(blocks->isAncestorOf(window.tblRecentBlocks_));
+        // What only a technician reads is in My node.
+        QVERIFY(!box("v7 Consensus Health"));
 
         for (const QSize size : {QSize(1440, 1000), QSize(1100, 900), QSize(1920, 1200)}) {
             window.resize(size);
@@ -101,37 +142,512 @@ private Q_SLOTS:
             QCoreApplication::processEvents();
 
             auto left = [&](QWidget* w) { return w->mapTo(&window, QPoint(0, 0)).x(); };
-            const QString at = QString(" at %1x%2").arg(size.width()).arg(size.height());
-            // Right column: Mempool and Resources line up under v7 Consensus.
-            QVERIFY2(qAbs(left(mempool) - left(consensus)) <= 1, qPrintable("mempool left edge" + at));
-            QVERIFY2(qAbs(left(resources) - left(consensus)) <= 1, qPrintable("resources left edge" + at));
-            QVERIFY2(qAbs(mempool->width() - consensus->width()) <= 1, qPrintable("mempool width" + at));
-            QVERIFY2(qAbs(resources->width() - consensus->width()) <= 1, qPrintable("resources width" + at));
-            // My mining rewards sits under Mempool in the same column and
-            // ends level with Node operation.
             auto top = [&](QWidget* w) { return w->mapTo(&window, QPoint(0, 0)).y(); };
-            QVERIFY2(qAbs(left(rewards) - left(consensus)) <= 1, qPrintable("rewards left edge" + at));
-            QVERIFY2(qAbs(rewards->width() - consensus->width()) <= 1, qPrintable("rewards width" + at));
-            QVERIFY2(top(rewards) > top(mempool) + mempool->height(), qPrintable("rewards below mempool" + at));
-            // Row order: Node operation sits above Latest Blocks.
-            QVERIFY2(top(node) < top(blocks), qPrintable("node operation above latest blocks" + at));
-            QVERIFY2(qAbs((top(rewards) + rewards->height()) - (top(node) + node->height())) <= 2,
-                     qPrintable(QString("rewards bottom %1 vs node bottom %2").arg(top(rewards) + rewards->height())
-                                    .arg(top(node) + node->height()) + at));
+            const QString at = QString(" at %1x%2").arg(size.width()).arg(size.height());
+            // The user's own money comes first: payments and rewards side by
+            // side, then peers and mining, then the coins.
+            QVERIFY2(top(live) >= top(hero) + hero->height(), qPrintable("live row below the balance" + at));
+            QVERIFY2(top(payments) >= top(live) + live->height(), qPrintable("payments below the live row" + at));
+            for (auto* w : {peers, info}) {
+                QVERIFY2(qAbs(left(w) - left(payments)) <= 1, qPrintable(w->title() + " left edge" + at));
+                QVERIFY2(qAbs(w->width() - payments->width()) <= 1, qPrintable(w->title() + " width" + at));
+            }
+            for (auto* w : {resources, mempool}) {
+                QVERIFY2(qAbs(left(w) - left(rewards)) <= 1, qPrintable(w->title() + " left edge" + at));
+                QVERIFY2(qAbs(w->width() - rewards->width()) <= 1, qPrintable(w->title() + " width" + at));
+            }
+            QVERIFY2(left(rewards) > left(payments) + payments->width(), qPrintable("rewards beside payments" + at));
+            for (const auto& [one, other] : {std::pair{payments, rewards}, std::pair{peers, resources}, std::pair{info, mempool}}) {
+                QCOMPARE(top(one), top(other));
+                QCOMPARE(one->height(), other->height());
+            }
+            QVERIFY2(top(peers) >= top(payments) + payments->height(), qPrintable("peers below payments" + at));
+            QVERIFY2(top(resources) >= top(rewards) + rewards->height(), qPrintable("mining below rewards" + at));
+            QVERIFY2(top(info) >= top(peers) + peers->height(), qPrintable("coins below peers" + at));
+            QVERIFY2(top(mempool) >= top(resources) + resources->height(), qPrintable("mempool below mining" + at));
+            QVERIFY2(top(node) >= top(info) + info->height(), qPrintable("node operation last" + at));
             // The peers summary ("3 peers · 3 outbound…") keeps its natural
             // height; extra row height goes to the peers table, not the labels.
             auto* peersCount = window.findChild<QLabel*>("overviewPeersCount");
             QVERIFY(peersCount);
             QVERIFY2(peersCount->height() <= peersCount->sizeHint().height() + 4,
                      qPrintable(QString("peers summary is %1 px tall").arg(peersCount->height()) + at));
-            // Left column stays aligned too.
-            QVERIFY2(qAbs(blocks->width() - info->width()) <= 1, qPrintable("blocks width" + at));
-            QVERIFY2(qAbs(node->width() - info->width()) <= 1, qPrintable("node width" + at));
             // Optional visual check: OVERVIEW_SNAPSHOT_DIR=/path saves one PNG per size.
             const QString snapshotDir = qEnvironmentVariable("OVERVIEW_SNAPSHOT_DIR");
             if (!snapshotDir.isEmpty())
                 window.grab().save(QString("%1/overview-%2.png").arg(snapshotDir).arg(size.width()));
         }
+    }
+    void theLiveRowShowsTheNetwork() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QTcpServer endpoint;
+        QVERIFY(endpoint.listen(QHostAddress::LocalHost));
+        qputenv("DINERO_RPC_URL", QString("http://127.0.0.1:%1/").arg(endpoint.serverPort()).toUtf8());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        auto* rpc = window.findChild<RpcClient*>();
+        auto* live = window.findChild<NetworkPulse*>("desktopLive");
+        QVERIFY(rpc && live);
+        auto* ribbon = live->ribbon();
+        const auto said = [&](const char* name) { return live->findChild<QLabel*>(name)->text(); };
+        window.resize(1440, 1000);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(live->isVisible());
+        QCOMPARE(said("overviewLiveHeight"), QString("—"));
+        QCOMPARE(said("overviewLiveStatus"), QString("Waiting for your node"));
+
+        const auto chain = [&](int blocks, int headers) {
+            Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{{"blocks", blocks}, {"headers", headers}, {"chain", "main"}});
+        };
+        const auto now = QDateTime::currentSecsSinceEpoch();
+        const auto fill = [&](int tip, qint64 newest) {
+            for (int i = 0; i < 12; ++i)
+                ribbon->setBlock({tip - i, newest - i * 55 - i % 3 * 20, 1 + i * 7 % 5, QString("hash%1").arg(tip - i)});
+        };
+        auto* bar = live->findChild<QProgressBar*>("overviewLiveProgress");
+        QVERIFY(bar);
+        const QString pictures = qEnvironmentVariable("OVERVIEW_SNAPSHOT_DIR");
+        const auto picture = [&](const char* name) {
+            QCoreApplication::processEvents();
+            if (!pictures.isEmpty()) window.grab().save(QString("%1/live-%2.png").arg(pictures, name));
+        };
+
+        // Behind: how far, and no search for a next block.
+        chain(151234, 220050);
+        fill(151234, now - 9000000);
+        QCOMPARE(said("overviewLiveHeight"), QString("151,234"));
+        QCOMPARE(said("overviewLiveNetwork"), QString("220,050"));
+        QCOMPARE(said("overviewLiveStatus"), QString("Syncing 68.7%, 68,816 blocks to go"));
+        QVERIFY(!bar->isHidden());
+        QCOMPARE(bar->value(), 687);
+        picture("syncing");
+
+        Q_EMIT rpc->rpcResult("getnetworkinfo", QJsonObject{{"connections", 12}, {"connections_in", 4}, {"connections_out", 8}, {"networkactive", true}});
+        window.setOverviewNetworkHashrate(1.24e9, {});
+        window.updateEconomics(QJsonObject{{"current_halving_epoch", 0}, {"halving_interval", 1314000}, {"next_block_reward_din", "100.00000000"}, {"block_time_seconds", 60},
+                                           {"initial_reward_din", "100.00000000"}, {"tail_emission_una", 50000000}});
+        live->setFact(NetworkPulse::Waiting, "3");
+        Q_EMIT rpc->rpcResult("economics.getsupply", QJsonObject{{"total_issued_din", "22005000.00000000"}});
+        chain(220049, 220049);
+        QVERIFY(!ribbon->sliding());  // caught up in one step: nothing was just found
+        fill(220049, now - 42);
+        Q_EMIT rpc->rpcResult("getpeerinfo", somePeers(now));
+        QCOMPARE(said("overviewLivePeerCount"), QString("12"));
+        QCOMPARE(said("overviewLiveInbound"), QString("4 inbound"));
+        QCOMPARE(said("overviewLiveOutbound"), QString("8 outbound"));
+        QCOMPARE(said("overviewLiveFact2"), QString("100 DIN"));
+        QVERIFY(said("overviewLiveFact0").contains("1.24"));
+        QVERIFY(!said("overviewLiveFact3").contains("—"));
+        chain(220049, 220049);
+        QCOMPARE(said("overviewLiveStatus"), QString("Up to date"));
+        QVERIFY(bar->isHidden());
+        QVERIFY(ribbon->visibleBlocks() >= 4);
+        picture("ready");
+
+        // Its own height beside the one of the network. A node that stopped
+        // knows no newer headers; its peers do.
+        QCOMPARE(said("overviewLiveHeight"), QString("220,049"));
+        QCOMPARE(said("overviewLiveNetwork"), QString("220,049"));
+        chain(219975, 219975);
+        Q_EMIT rpc->rpcResult("getpeerinfo", somePeers(now));
+        QCOMPARE(said("overviewLiveHeight"), QString("219,975"));
+        QCOMPARE(said("overviewLiveNetwork"), QString("220,048"));  // what most of them have checked
+        QCOMPARE(said("overviewLiveStatus"), QString("Syncing 99.9%, 73 blocks to go"));
+        picture("behind");
+        chain(220049, 220049);
+        fill(220049, now - 42);
+        QCOMPARE(said("overviewLiveStatus"), QString("Up to date"));
+        // One peer that names a height nobody else has changes nothing.
+        auto boasting = somePeers(now);
+        auto boast = boasting.at(0).toObject();
+        boast["validated_height"] = 999999;
+        boasting[0] = boast;
+        Q_EMIT rpc->rpcResult("getpeerinfo", boasting);
+        QCOMPARE(said("overviewLiveNetwork"), QString("220,049"));
+        QCOMPARE(said("overviewLiveStatus"), QString("Up to date"));
+        Q_EMIT rpc->rpcResult("getpeerinfo", somePeers(now));
+
+        // The next block slides in from the open slot, once.
+        const auto slot = ribbon->tile(220049);
+        chain(220050, 220050);
+        QVERIFY(ribbon->sliding());
+        QVERIFY(ribbon->tile(220050).left() > slot.left());
+        ribbon->setBlock({220050, now, 3, "hash220050"});
+        QTRY_VERIFY(!ribbon->sliding());
+        QCOMPARE(ribbon->tile(220050), slot);
+        chain(220050, 220050);
+        QVERIFY(!ribbon->sliding());
+
+        // A reward of this wallet is on its block; another wallet does not show it.
+        Q_EMIT rpc->rpcResult(window.miningRewardsReplyAlias(), QJsonArray{
+            QJsonObject{{"type", "mined"}, {"category", "immature"}, {"amount", 100.0}, {"confirmations", 3}, {"time", double(now)}, {"height", 220048}}});
+        QVERIFY(ribbon->describe(220048).contains("This block paid you 100 DIN"));
+        QVERIFY(!ribbon->describe(220049).contains("paid you"));
+        picture("reward");
+        if (!pictures.isEmpty()) {
+            // The whole page, longer than any window.
+            window.setOverviewLocalHashrate(2.6e7, {});
+            const auto paid = [&](const char* type, double amount, int confirmations) {
+                return QJsonObject{{"type", type}, {"amount", amount}, {"confirmations", confirmations}, {"time", double(now - 7200)}};
+            };
+            Q_EMIT rpc->rpcResult(window.recentPaymentsReplyAlias(), QJsonArray{paid("received", 25, 1), paid("sent", -12.5, 40), paid("received", 300, 900)});
+            QTest::qWait(300);
+            live->parentWidget()->grab().save(pictures + "/live-page.png");
+        }
+        DesktopStyle::refresh();
+        QSettings().setValue("desktop/theme", "light");
+        DesktopStyle::refresh();
+        picture("day");
+        if (!pictures.isEmpty()) live->parentWidget()->grab().save(pictures + "/live-page-day.png");
+        QSettings().remove("desktop/theme");
+        DesktopStyle::refresh();
+        window.resize(1100, 800);
+        picture("narrow");
+        if (!pictures.isEmpty()) live->parentWidget()->grab().save(pictures + "/live-page-narrow.png");
+        QVERIFY(ribbon->visibleBlocks() >= 2);
+
+        // One click opens the block.
+        QSignalSpy opened(ribbon, &BlockRibbon::opened);
+        ribbon->disconnect(&window);
+        QTest::mouseClick(ribbon, Qt::LeftButton, {}, ribbon->tile(220050).center().toPoint());
+        QCOMPARE(opened.size(), 1);
+        QCOMPARE(opened.first().first().toString(), QString("hash220050"));
+
+        // The list of recent blocks feeds the row.
+        window.explorerRecentBlockRows_.insert("abcd", 0);
+        window.tblRecentBlocks_->setRowCount(1);
+        window.displayExplorerBlock(QJsonObject{{"hash", "abcd"}, {"height", 220050}, {"time", double(now - 5)}, {"tx", QJsonArray{"a", "b"}}}, false);
+        QVERIFY(ribbon->describe(220050).contains("Transactions: 2"));
+
+        // A shorter chain takes its blocks away; a tip that is hours old is not "up to date".
+        chain(220048, 220048);
+        QCOMPARE(ribbon->describe(220050), QString("Block 220,050"));
+        ribbon->setBlock({220048, now - 3 * 3600, 1, "old"});
+        chain(220048, 220048);
+        QCOMPARE(said("overviewLiveStatus"), QString("Looking for newer blocks"));
+
+        window.clearWalletScopedUiState();
+        QVERIFY(!ribbon->describe(220048).contains("paid you"));
+        // Nothing looks current once the node is gone.
+        live->setOffline();
+        QCOMPARE(said("overviewLiveHeight"), QString("—"));
+        QCOMPARE(said("overviewLiveNetwork"), QString("—"));
+        QCOMPARE(said("overviewLivePeerCount"), QString("—"));
+        QCOMPARE(said("overviewLiveFact0"), QString("—"));
+        QCOMPARE(ribbon->visibleBlocks(), 0);
+        // Back at the same block: its details are asked for again.
+        chain(220048, 220048);
+        window.explorerRecentBlockRows_.clear();
+        chain(220048, 220048);
+        QVERIFY(window.explorerRecentBlockRows_.isEmpty());  // known, not asked twice
+        window.onDaemonDisconnected();
+        chain(220048, 220048);
+        QVERIFY(window.explorerRecentBlockRows_.contains("220048"));
+    }
+    void everyPeerIsInTheList() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QTcpServer endpoint;
+        QVERIFY(endpoint.listen(QHostAddress::LocalHost));
+        qputenv("DINERO_RPC_URL", QString("http://127.0.0.1:%1/").arg(endpoint.serverPort()).toUtf8());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        QSettings().setValue("dashboard/advanced_visible", false);
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        auto* rpc = window.findChild<RpcClient*>();
+        auto* card = window.findChild<QGroupBox*>("overviewPeersCard");
+        auto* live = window.findChild<NetworkPulse*>("desktopLive");
+        QVERIFY(rpc && card && live);
+        auto* list = card->findChild<QTableWidget*>("overviewPeersTable");
+        auto* count = card->findChild<QLabel*>("overviewPeersCount");
+        QVERIFY(list && count);
+        window.resize(1440, 1400);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{{"blocks", 220049}, {"headers", 220049}, {"chain", "main"}});
+
+        const auto now = QDateTime::currentSecsSinceEpoch();
+        const QString pictures = qEnvironmentVariable("OVERVIEW_SNAPSHOT_DIR");
+        const auto show = [&](int wanted) {
+            QJsonArray peers = somePeers(now);
+            while (peers.size() < wanted) {
+                auto more = peers.at(peers.size() % 12).toObject();
+                more["addr"] = QString("192.0.2.%1:20999").arg(peers.size());
+                peers.append(more);
+            }
+            int in = 0;
+            for (const auto& peer : peers) in += peer.toObject().value("inbound").toBool();
+            Q_EMIT rpc->rpcResult("getnetworkinfo", QJsonObject{{"connections", peers.size()}, {"connections_in", in}, {"connections_out", peers.size() - in},
+                                                               {"networkactive", true}, {"inbound_observed", true}});
+            Q_EMIT rpc->rpcResult("getpeerinfo", peers);
+            QCoreApplication::processEvents();
+            if (!pictures.isEmpty()) card->grab().save(pictures + QString("/peers-%1.png").arg(wanted));
+        };
+        const auto cell = [&](const QString& endpoint, int column) {
+            for (int r = 0; r < list->rowCount(); ++r)
+                if (list->item(r, 0)->data(Qt::UserRole).toString() == endpoint) return list->item(r, column)->text();
+            return QString();
+        };
+        // All of them, not the first five.
+        for (const int wanted : {12, 20, 125}) {
+            show(wanted);
+            QCOMPARE(list->rowCount(), wanted);
+            QCOMPARE(count->text(), QString("%1 peers").arg(wanted));
+            for (int r = 0; r < wanted; ++r)
+                for (int column = 0; column < 7; ++column) QVERIFY(list->item(r, column) && !list->item(r, column)->text().isEmpty());
+        }
+        QCOMPARE(cell("203.0.113.1:20999", 6), QString("Dinero Core 8.3.0"));
+        QCOMPARE(cell("2001:db8::7:51123", 6), QString("Dinero Core 8.3.1"));
+        QCOMPARE(cell("203.0.113.5:20999", 6), QString("Dinero Core a1b2c3d4"));
+        QCOMPARE(cell("203.0.113.5:20999", 5), QString("219900"));  // checked, not announced
+        QCOMPARE(cell("203.0.113.8:49152", 5), QString("—"));       // a phone names no height
+        // Peer 1 is on top, and peer 10 comes after peer 9.
+        for (int r = 0; r < 12; ++r) QCOMPARE(list->item(r, 0)->text(), QString("Network Peer %1").arg(r + 1));
+        // The list does not jump while it is read.
+        list->verticalScrollBar()->setValue(40);
+        show(125);
+        QCOMPARE(list->verticalScrollBar()->value(), 40);
+        show(12);
+        // Every column has room for its words and wastes none. Where they do
+        // not fit side by side the table scrolls, and no column is squeezed.
+        const auto readable = [&](int columns) {
+            QFont bold = list->horizontalHeader()->font();
+            bold.setBold(true);
+            for (int column = 0; column < columns; ++column) {
+                int words = QFontMetrics(bold).horizontalAdvance(list->horizontalHeaderItem(column)->text()) + 8;
+                for (int r = 0; r < list->rowCount(); ++r)
+                    words = std::max(words, list->fontMetrics().horizontalAdvance(list->item(r, column)->text()));
+                if (list->columnWidth(column) < words || list->columnWidth(column) > words + 40) return false;
+            }
+            return true;
+        };
+        window.resize(1920, 1400);
+        QTRY_COMPARE(list->horizontalScrollBar()->maximum(), 0);
+        QVERIFY(readable(6));
+        QCOMPARE(list->horizontalHeader()->length(), list->viewport()->width());
+        list->setMaximumWidth(360);
+        QTRY_VERIFY(list->horizontalScrollBar()->maximum() > 0);
+        QVERIFY(readable(7));
+        list->horizontalScrollBar()->setValue(list->horizontalScrollBar()->maximum());
+        QCoreApplication::processEvents();
+        QVERIFY(list->visualItemRect(list->item(0, 6)).right() <= list->viewport()->width());
+        list->setMaximumWidth(QWIDGETSIZE_MAX);
+        window.resize(1440, 1400);
+        QTRY_VERIFY(list->horizontalHeader()->length() >= list->viewport()->width());
+
+        // A peer that is behind stands out, and can be read on a light table too.
+        const auto behind = [&] {
+            for (int r = 0; r < list->rowCount(); ++r)
+                if (list->item(r, 5)->text() == "219900") return list->item(r, 5)->foreground().color();
+            return QColor();
+        };
+        QCOMPARE(behind().name(), QString("#d9b36a"));
+        QSettings().setValue("desktop/theme", "light");
+        DesktopStyle::refresh();
+        show(12);
+        QVERIFY2(behind().isValid() && behind().lightness() < 100, qPrintable(behind().name()));
+        QSettings().remove("desktop/theme");
+        DesktopStyle::refresh();
+        show(12);
+
+        // The counts have room for their words.
+        for (const char* name : {"overviewLiveInbound", "overviewLiveOutbound"}) {
+            auto* words = live->findChild<QLabel*>(name);
+            QTRY_VERIFY2(words->width() >= words->sizeHint().width(), qPrintable(words->text()));
+        }
+        // The number of peers and the button open the full list in My node,
+        // also when its details were folded.
+        auto* number = live->findChild<QPushButton*>("overviewLivePeers");
+        auto* details = card->findChild<QPushButton*>("overviewPeerDetails");
+        QVERIFY(details && number && number->accessibleName().contains("Show all peers"));
+        for (auto* button : {number, details}) {
+            QTest::mouseClick(button, Qt::LeftButton, {}, button->rect().center());
+            auto* node = window.findChild<QWidget*>("desktopNode");
+            QVERIFY(node && node->isVisible());
+            auto* pages = node->findChild<QTabWidget*>("nodeDiagnostics");
+            QVERIFY(pages->isVisible());
+            QCOMPARE(pages->tabText(pages->currentIndex()), QString("Peers"));
+            auto* scroll = node->findChild<QScrollArea*>("nodeScroll");
+            QTest::qWait(50);
+            if (!pictures.isEmpty()) node->grab().save(pictures + "/peers-node.png");
+            // It is scrolled to, not somewhere below the edge of the window.
+            const int from = pages->mapTo(scroll, QPoint()).y();
+            QVERIFY2(from >= 0 && from + pages->height() <= scroll->height(), qPrintable(QString("%1 + %2 of %3").arg(from).arg(pages->height()).arg(scroll->height())));
+            node->close();
+            QTRY_VERIFY(!window.findChild<QWidget*>("desktopNode"));
+        }
+
+        window.onDaemonDisconnected();
+        QCOMPARE(count->text(), QString("0 peers"));
+        QCOMPARE(list->rowCount(), 0);
+    }
+    void theMiningCardSaysWhatTheSpeedMeans() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        const auto said = [&](const char* name) { return window.findChild<QLabel*>(name)->text(); };
+        QCOMPARE(said("overviewMiningNote"), QString("This computer is not mining."));
+        window.updateEconomics(QJsonObject{{"block_time_seconds", 60}});
+        window.setOverviewNetworkHashrate(2e9, {});
+        window.setOverviewLocalHashrate(2e7, {});
+        QCOMPARE(said("overviewMiningSpeed"), QString("20.00"));
+        QCOMPARE(said("overviewMiningUnit"), QString("MH/s"));
+        // One block in a hundred, one block a minute.
+        QCOMPARE(said("overviewMiningNote"), QString("1% of the network speed. On average one block in %1.").arg(window.chainTiming_.approxDuration(100)));
+        window.activeMinerType_ = "sv2_pool";
+        window.refreshMiningHeadline();
+        QCOMPARE(said("overviewMiningNote"), QString("1% of the network speed."));  // a pool pays by share, not by block
+        window.setOverviewLocalHashrate(0, {});
+        QCOMPARE(said("overviewMiningNote"), QString("This computer is not mining."));
+        QCOMPARE(said("overviewMiningSpeed"), QString("0"));
+    }
+    void recentPaymentsAreTheWalletsOwnPayments() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QTcpServer endpoint;
+        QVERIFY(endpoint.listen(QHostAddress::LocalHost));
+        qputenv("DINERO_RPC_URL", QString("http://127.0.0.1:%1/").arg(endpoint.serverPort()).toUtf8());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        auto* rpc = window.findChild<RpcClient*>();
+        auto* note = window.findChild<QLabel*>("overviewPaymentsNote");
+        QVERIFY(rpc && note);
+        const auto row = [&](int n) {
+            QStringList words;
+            for (int c = 0; c < 4; ++c) {
+                const auto* cell = window.recentPaymentCells_.at(n * 4 + c);
+                if (!cell->isHidden()) words << cell->text();
+            }
+            return words;
+        };
+        const auto pay = [](const QString& type, double amount, int confirmations) {
+            return QJsonObject{{"type", type}, {"amount", amount}, {"confirmations", confirmations}, {"time", 1767225600}};
+        };
+        QVERIFY(row(0).isEmpty());
+
+        const QString alias = window.recentPaymentsReplyAlias();
+        QJsonArray list{pay("received", 5, 0), pay("sent", -60, 2), pay("mined", 100, 3), pay("received", 5, 1)};
+        for (int i = 0; i < 4; ++i) list.append(pay("sent", -1, 500));
+        Q_EMIT rpc->rpcResult(alias, list);
+        QCOMPARE(row(0).mid(1), QStringList({"Received", "+5.00000000 DIN", "Pending"}));
+        QCOMPARE(row(1).mid(1), QStringList({"Sent", "-60.00000000 DIN", "2 of 3 confirmations"}));
+        QCOMPARE(row(2).mid(1), QStringList({"Received", "+5.00000000 DIN", "Confirmed"}));  // the reward is not a payment
+        QCOMPARE(row(4).size(), 4);
+        QCOMPARE(window.recentPaymentCells_.size(), 20);
+        QVERIFY(row(0).first().startsWith("20"));
+        const QString pictures = qEnvironmentVariable("OVERVIEW_SNAPSHOT_DIR");
+        if (!pictures.isEmpty()) {
+            window.resize(1440, 1000);
+            window.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&window));
+            QCoreApplication::processEvents();
+            window.grab().save(pictures + "/overview-payments.png");
+        }
+        // The table of all payments is not touched by this reply.
+        QCOMPARE(window.tblTransactions_->rowCount(), 0);
+
+        // An error keeps what is shown; an empty wallet says so.
+        Q_EMIT rpc->rpcError(alias, -32603, "Legacy transparent wallet is catching up to the selected chain");
+        QCOMPARE(row(0).size(), 4);
+        QVERIFY(!window.recentPaymentsFromAll_);
+        Q_EMIT rpc->rpcResult(alias, QJsonArray{});
+        QVERIFY(row(0).isEmpty());
+        QCOMPARE(note->text(), QString("Nothing sent or received yet."));
+        Q_EMIT rpc->rpcResult(alias, QJsonArray{pay("mined", 100, 3)});
+        QVERIFY(row(0).isEmpty());
+        QVERIFY(note->text().startsWith("Only mining rewards lately."));
+
+        // A node of an older version does not know the filter: all rows are asked for.
+        Q_EMIT rpc->rpcError(alias, -8, "Invalid type. Expected one of: all, mined, sent, received, shield, unshield");
+        QVERIFY(window.recentPaymentsFromAll_);
+
+        // Nothing of one wallet stays when another one is opened.
+        Q_EMIT rpc->rpcResult(alias, list);
+        QCOMPARE(row(0).size(), 4);
+        window.clearWalletScopedUiState();
+        QVERIFY(row(0).isEmpty());
+        QVERIFY(window.recentPaymentsReplyAlias() != alias);
+        Q_EMIT rpc->rpcResult(alias, list);
+        QVERIFY(row(0).isEmpty());
+    }
+    void textAndBoxesCanBeSeenOnACard() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        QWidget page;
+        page.setStyleSheet(appPageStyle());
+        QGroupBox card("Card", &page);
+        QVBoxLayout column(&card);
+        QLabel text(" ");
+        QWidget holder;
+        QVBoxLayout inside(&holder);
+        QLabel nested(" ");
+        QCheckBox box(" ");
+        QRadioButton dot(" ");
+        inside.addWidget(&nested);
+        for (QWidget* w : std::initializer_list<QWidget*>{&text, &holder, &box, &dot}) column.addWidget(w);
+        page.resize(300, 260);
+        card.setGeometry(10, 10, 280, 240);
+        page.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&page));
+        const auto at = [&](const QWidget& w, QPoint p) { return page.grab().toImage().pixelColor(w.mapTo(&page, p) * page.devicePixelRatioF()); };
+        const QColor shade = at(card, {5, 120});
+        QCOMPARE(shade, QColor("#20242a"));
+        QCOMPARE(at(text, {60, 3}), shade);
+        QCOMPARE(at(holder, {2, 2}), shade);
+        QCOMPARE(at(nested, {60, 3}), shade);
+        QCOMPARE(at(box, {100, 3}), shade);
+        // The outline of an empty box, and the fill of a ticked one.
+        const auto brightest = [&](const QWidget& w) {
+            int most = 0;
+            for (int x = 0; x < 16; ++x) most = qMax(most, at(w, {x, w.height() / 2}).lightness());
+            return most;
+        };
+        QVERIFY2(brightest(box) > shade.lightness() + 60, "an empty tick box cannot be seen");
+        QVERIFY2(brightest(dot) > shade.lightness() + 60, "an empty round button cannot be seen");
+        QVERIFY(!QPixmap(":/ui-icons/tick.png").isNull());
+        box.setChecked(true);
+        const QColor ticked = at(box, {2, box.height() / 2}), wanted("#c9701f");  // edges are smoothed on sharp screens
+        QVERIFY2(qAbs(ticked.red() - wanted.red()) + qAbs(ticked.green() - wanted.green()) + qAbs(ticked.blue() - wanted.blue()) < 20, qPrintable(ticked.name()));
+    }
+    void joiningThePoolOnlyOpensTheMiningPage() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QTcpServer endpoint;
+        QVERIFY(endpoint.listen(QHostAddress::LocalHost));
+        qputenv("DINERO_RPC_URL", QString("http://127.0.0.1:%1/").arg(endpoint.serverPort()).toUtf8());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        auto* tabs = window.findChild<QTabWidget*>("mainNavigationTabs");
+        auto* join = window.findChild<QPushButton*>("poolJoinButton");
+        QVERIFY(tabs && join && window.cmbMiningMode_ && window.miningSource_);
+        const auto page = [&](const QString& name) {
+            for (int i = 0; i < tabs->count(); ++i)
+                if (tabs->widget(i)->property("dineroMainTabKey").toString() == name) return i;
+            return -1;
+        };
+        const int pool = page("Pool"), mining = page("Mining");
+        QVERIFY(pool >= 0 && mining >= 0);
+
+        // A miner that is running keeps its settings.
+        window.cmbMiningMode_->setCurrentIndex(window.cmbMiningMode_->findData("pool"));
+        window.miningSource_->setCurrentIndex(0);
+        window.isMining_ = true;
+        tabs->setCurrentIndex(pool);
+        join->click();
+        QCOMPARE(tabs->currentIndex(), mining);
+        QCOMPARE(window.miningSource_->currentIndex(), 0);
+        QCOMPARE(window.cmbMiningMode_->currentData().toString(), QString("pool"));
+        window.isMining_ = false;
+
+        tabs->setCurrentIndex(pool);
+        join->click();
+        QCOMPARE(tabs->currentIndex(), mining);
+        QCOMPARE(window.miningSource_->currentIndex(), 1);
+        QCOMPARE(window.cmbMiningMode_->currentData().toString(), QString("sv2_pool"));
+        QVERIFY(!window.isMining_);
     }
     void rewardsPanelShowsTheWalletsRewards() {
         QTemporaryDir dir;
@@ -705,7 +1221,7 @@ private Q_SLOTS:
         QVERIFY2(box->height() <= 80, qPrintable(QString("empty alerts box is %1 px tall").arg(box->height())));
         QVERIFY(alerts->isHidden());
 
-        for (int i = 0; i < 3; ++i) alerts->append(QString("⚠️ Test alert %1").arg(i));
+        for (int i = 0; i < 3; ++i) alerts->append(QString("Test alert %1").arg(i));
         QCoreApplication::processEvents();
         QVERIFY(!alerts->isHidden());
         QVERIFY2(alerts->height() >= 3 * alerts->fontMetrics().lineSpacing(),
@@ -723,11 +1239,12 @@ private Q_SLOTS:
         auto* rpc = window.findChild<RpcClient*>();
         QVERIFY(rpc);
         QGroupBox* info = nullptr;
-        for (auto* g : window.findChildren<QGroupBox*>()) if (g->title().compare("Network Info", Qt::CaseInsensitive) == 0) info = g;
+        info = window.findChild<QGroupBox*>("overviewCoinsCard");
         QVERIFY(info);
         Q_EMIT rpc->rpcResult("blockchain.getinfo", QJsonObject{{"blocks", 121208}, {"headers", 121208}, {"chain", "main"}});
         Q_EMIT rpc->rpcResult("economics.getinfo", QJsonObject{{"current_halving_epoch", 0}, {"halving_interval", 1314000},
                                                                 {"block_time_seconds", 120}, {"next_block_reward_din", "100.00000000"},
+                                                                {"initial_reward_din", "100.00000000"}, {"tail_emission_una", 50000000},
                                                                 {"current_supply_din", "12120900"}});
         QMap<QString, InfoRow*> rows;
         for (auto* r : info->findChildren<InfoRow*>()) if (!r->isHidden() || true) rows[r->nameText()] = r;
@@ -738,6 +1255,15 @@ private Q_SLOTS:
         // The Mempool card already shows mempool size; no duplicate row here.
         for (auto* r : info->findChildren<InfoRow*>())
             QVERIFY2(r->nameText() != "Mempool" || r->isHidden(), "duplicate Mempool row is visible");
+        // The live row above shows these.
+        for (const auto* name : {"Height", "Headers", "Connections", "Next Reward"})
+            QVERIFY2(rows.contains(name) && rows[name]->isHidden(), name);
+        QVERIFY(!rows["Supply"]->isHidden() && !rows["Next halving"]->isHidden());
+        // One step per halving down to the reward that stays; 9.2% of the first.
+        QCOMPARE(window.rewardSteps_->steps(), QVector<double>({100, 50, 25, 12.5, 6.25, 3.125, 1.5625, 0.78125, 0.5}));
+        QCOMPARE(qRound(1000 * window.rewardSteps_->filled(0)), 92);
+        QCOMPARE(window.rewardSteps_->filled(1), 0.0);
+        QCOMPARE(info->findChild<QLabel*>("overviewHalvingNote")->text(), QString("9.2% of the way. A block pays 100 DIN now and 50 DIN after it."));
     }
     void errorBarClearsWhenTheFailedCallSucceeds() {
         QTemporaryDir dir;
@@ -1018,14 +1544,14 @@ private Q_SLOTS:
         window.show();
         QVERIFY(QTest::qWaitForWindowExposed(&window));
         QPushButton* open = nullptr;
-        for (auto* b : window.findChildren<QPushButton*>()) if (b->text() == "Open Explorer") open = b;
+        for (auto* b : window.findChildren<QPushButton*>()) if (b->property("rail").toBool() && b->toolTip() == "Explorer") open = b;
         QVERIFY(open);
         QWidget* explorer = nullptr;
         for (auto* w : window.findChildren<QWidget*>()) if (w->windowTitle() == "Dinero Chain Explorer") explorer = w;
         QVERIFY(explorer);
         QTest::mouseClick(open, Qt::LeftButton);
         QTRY_VERIFY_WITH_TIMEOUT(explorer->isVisible(), 2000);
-        // The user minimizes the explorer to the Dock; Open Explorer must bring it back.
+        // The user minimizes the explorer to the Dock; Explorer must bring it back.
         explorer->setWindowState(explorer->windowState() | Qt::WindowMinimized);
         QTRY_VERIFY_WITH_TIMEOUT(explorer->isMinimized(), 2000);
         QTest::mouseClick(open, Qt::LeftButton);

@@ -712,6 +712,37 @@ TEST_F(WalletReservationBalance, MarkedWalletCannotIssueUntrackedAddressesDirect
         EXPECT_EQ(sqlite3_total_changes(db),before);
     }
 }
+TEST_F(WalletReservationBalance, PaymentsAreListedWithoutThousandsOfBlockRewards) {
+    auto* db=service->get().getCurrentDatabase();
+    sql(db,"DELETE FROM transactions");
+    // A miner's wallet: 2,000 rewards, all newer than its few payments.
+    sql(db,"WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<2000) "
+        "INSERT INTO transactions(wallet_id,txid,address,amount,confirmations,category,time,is_coinbase,height) "
+        "SELECT 1,printf('%064x',i),'din1miner',50,1,CASE i%4 WHEN 0 THEN 'generate' WHEN 1 THEN 'Immature' WHEN 2 THEN 'coinbase' ELSE 'receive' END,"
+        "1000000+i,i%4=3,i FROM n");
+    const auto payment=[&](int id,const char* category,double amount) {
+        sql(db,("INSERT INTO transactions(wallet_id,txid,address,amount,confirmations,category,time,is_coinbase,height) VALUES(1,printf('%064x',"+
+            std::to_string(900000+id)+"),'din1other',"+std::to_string(amount)+",9,'"+category+"',"+std::to_string(1000+id)+",0,7)").c_str());
+    };
+    payment(1,"receive",7);payment(2,"send",-3);payment(3,"shield",-2);payment(4,"unshield",2);
+    const auto list=[&](const char* type,int count,int offset=0) {
+        din::Json request;request["type"]=type;request["count"]=count;request["offset"]=offset;
+        return rpc_context_wallet_listtransactions(ctx,request);
+    };
+    const auto kinds=[](const din::Json& rows) {
+        std::string text;for(const auto& row:rows)text+=row["type"].asString()+" ";return text;
+    };
+    // The database leaves the rewards out; they are not read and thrown away.
+    EXPECT_EQ(service->get().getTransactionHistory(100,0,true).size(),4u);
+    EXPECT_EQ(service->get().getTransactionHistory(100,0).size(),100u);
+    EXPECT_EQ(kinds(list("payments",5)),"unshield shield sent received ");
+    EXPECT_EQ(kinds(list("payments",2)),"unshield shield ");
+    EXPECT_EQ(kinds(list("payments",2,2)),"sent received ");
+    EXPECT_EQ(kinds(list("all",3)),"mined mined mined ");
+    EXPECT_EQ(list("all",5000).size(),2004u);
+    EXPECT_EQ(list("mined",5000).size(),2000u);
+    EXPECT_TRUE(list("something",5).isMember("error"));
+}
 TEST_F(WalletReservationBalance, HistoryQueryFailureCannotLookLikeEmptyHistory) {
     auto* db=service->get().getCurrentDatabase();
     const auto ordinary=rpc_context_wallet_listtransactions(ctx,din::Json());

@@ -206,26 +206,26 @@ RestoreRecoveryNotice restoreRecoveryNotice(const QJsonObject& walletInfo) {
   RestoreRecoveryNotice notice;
   if (state == QStringLiteral("complete")) {
     notice.complete = true;
-    notice.text = QCoreApplication::translate("WalletRecovery", "✅ Restore complete: this wallet's history and its P2MR addresses were "
+    notice.text = QCoreApplication::translate("WalletRecovery", "Restore complete: this wallet's history and its P2MR addresses were "
                                  "checked, up to 20 unused in a row.");
   } else if (state == QStringLiteral("waiting_for_unlock")) {
     notice.warning = true;
-    notice.text = QCoreApplication::translate("WalletRecovery", "🔒 Restore not finished: unlock this wallet so it can find its history and "
+    notice.text = QCoreApplication::translate("WalletRecovery", "Restore not finished: unlock this wallet so it can find its history and "
                                  "P2MR funds. Balances may be incomplete until then.");
   } else if (state == QStringLiteral("in_progress")) {
-    notice.text = QCoreApplication::translate("WalletRecovery", "⏳ Restore in progress: finding this wallet's history and P2MR funds. "
+    notice.text = QCoreApplication::translate("WalletRecovery", "Restore in progress: finding this wallet's history and P2MR funds. "
                                  "Balances may be incomplete until it finishes.");
   } else if (state == QStringLiteral("interrupted")) {
     notice.warning = true;
-    notice.text = QCoreApplication::translate("WalletRecovery", "⚠️ The restore stopped before it finished finding this wallet's funds. "
+    notice.text = QCoreApplication::translate("WalletRecovery", "The restore stopped before it finished finding this wallet's funds. "
                                  "Unlock the wallet if it is locked, then click Rescan Wallet to finish it.");
   } else if (state == QStringLiteral("incomplete")) {
     notice.warning = true;
     if (p2mrUnavailable) {
-      notice.text = QCoreApplication::translate("WalletRecovery", "⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has "
+      notice.text = QCoreApplication::translate("WalletRecovery", "This wallet's P2MR funds cannot be recovered from its phrase: it has "
                                    "no P2MR master. Restore them from your wallet backup.");
     } else {
-      notice.text = QCoreApplication::translate("WalletRecovery", "⚠️ The restore did not recover everything%1. Unlock the wallet if it is "
+      notice.text = QCoreApplication::translate("WalletRecovery", "The restore did not recover everything%1. Unlock the wallet if it is "
                                    "locked, then click Rescan Wallet.")
                         .arg(detail.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(detail));
     }

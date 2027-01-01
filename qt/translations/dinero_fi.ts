@@ -291,10 +291,6 @@
         <translation>Näet saldon avaamalla lompakon</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>Lataa tapahtumat avaamalla Toiminta</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>Jouten</translation>
     </message>
@@ -575,26 +571,6 @@
         <translation>Mukauta</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>Toiminta</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>Viimeaikainen toiminta</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>Verkko ja konsensus</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>Solmu ja palkkiot</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>Lohkot ja resurssit</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>Viime hälytykset</translation>
     </message>
@@ -787,10 +763,6 @@
         <translation>Ei verkossa · Tarkistettu viimeksi %1  ·  Voi sisältää lukittuja varoja</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>Ladattu viimeksi   ·   %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>Supista siirtymisvalikko</translation>
     </message>
@@ -801,6 +773,105 @@
     <message>
         <source>Close</source>
         <translation>Sulje</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Peruuta</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>Maksut ja palkkiot</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>Tarkistus</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>Verkko nyt</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>Vertaiset ja louhinta</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>Kolikot ja mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>Solmun toiminta</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Uusi lompakko, jossa on yksityinen osoite</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>”%1” on vanhempi lompakko, ja siinä voi olla vain julkisia kolikoita. Dinero voi luoda samasta avaimesta uuden lompakon. Se näyttää samat julkiset kolikot, ja siinä on myös yksityinen osoite.
+
+Mitään ei lähetetä, ja vanha lompakkosi pysyy ennallaan.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Uuden lompakon nimi</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Vanhan lompakon salasana</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Jätä tyhjäksi, jos sillä ei ole salasanaa</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Uusi lompakko saa saman salasanan.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Luo uusi lompakko</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Tämänniminen lompakko on jo olemassa. Valitse toinen nimi.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Luodaan uutta lompakkoa…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Salasana on väärä. Mitään ei muutettu.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Uutta lompakkoa ei luotu: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>”%1” on valmis ja avattu. Solmusi lukee nyt ketjun sitä varten, mikä voi kestää hetken. Sen jälkeen se näyttää samat julkiset kolikot kuin ”%2”, ja voit vastaanottaa siihen yksityisiä kolikoita.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Käytä tästä lähtien vain uutta lompakkoa: maksu toisesta käyttää myös toisen kolikot. Säilytä vanha lompakko, älä poista sitä.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Vanhan lompakon palautussanat kelpaavat myös uuteen.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Vanhalla lompakolla ei ole palautussanoja, joten uudellakaan ei ole niitä. Varmuuskopioi sen tiedosto (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN jää vain vanhaan lompakkoon: ne kuuluvat siihen lisättyihin avaimiin tai sopimuksiin.</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -988,8 +1059,8 @@
         <translation>Yhdistetään...</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Palautuslauseen ja osoitteiden yhteensopivuus</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Palautuslauseen ja osoitteiden yhteensopivuus</translation>
     </message>
     <message>
         <source>Connected</source>
@@ -1010,10 +1081,6 @@
     <message>
         <source>Receive</source>
         <translation>Vastaanota</translation>
-    </message>
-    <message>
-        <source>Activity</source>
-        <translation>Toiminta</translation>
     </message>
     <message>
         <source>Close</source>
@@ -1056,8 +1123,8 @@
         <translation>Yhteysongelma</translation>
     </message>
     <message>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 Yritetään skannata lohkoketju uudelleen...</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>Yritetään skannata lohkoketju uudelleen...</translation>
     </message>
     <message>
         <source>Daemon stopped</source>
@@ -1132,14 +1199,6 @@
         <translation>Salaa lompakko</translation>
     </message>
     <message>
-        <source>Network Info</source>
-        <translation>Verkon tiedot</translation>
-    </message>
-    <message>
-        <source>v7 Consensus Health</source>
-        <translation>v7-konsensuksen kunto</translation>
-    </message>
-    <message>
         <source>Utreexo Validation</source>
         <translation>Utreexo-tarkistus</translation>
     </message>
@@ -1178,18 +1237,6 @@
     <message>
         <source>Latest Blocks</source>
         <translation>Uusimmat lohkot</translation>
-    </message>
-    <message>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>Solmusi uusimmat lohkot. Avaa lohko selaimessa kaksoisnapsauttamalla sitä.</translation>
-    </message>
-    <message>
-        <source>Open Explorer</source>
-        <translation>Avaa selain</translation>
-    </message>
-    <message>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>Hae lohkoja, tapahtumia ja osoitteita erillisessä ikkunassa.</translation>
     </message>
     <message>
         <source>Node operation</source>
@@ -1252,12 +1299,8 @@
         <translation>Tässä paikallisessa solmussa ei ole odottavia tapahtumia</translation>
     </message>
     <message>
-        <source>🌐 Peers</source>
-        <translation>🌐 Vertaiset</translation>
-    </message>
-    <message>
-        <source>0 peers</source>
-        <translation>0 vertaista</translation>
+        <source>Peers</source>
+        <translation>Vertaiset</translation>
     </message>
     <message>
         <source>Observed through this local node's P2P connection.
@@ -1278,24 +1321,20 @@ Näyttää merkin — vanhemmille versioille, jotka eivät ilmoita korkeutta.</t
         <translation>Louhintapalkkioni</translation>
     </message>
     <message>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ Viime hälytykset</translation>
+        <source>Recent Alerts</source>
+        <translation>Viime hälytykset</translation>
     </message>
     <message>
         <source>No recent alerts</source>
         <translation>Ei viimeaikaisia hälytyksiä</translation>
     </message>
     <message>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 Vie mittaustiedot (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>Vie mittaustiedot (JSON/CSV)</translation>
     </message>
     <message>
         <source>Overview</source>
         <translation>Yleiskatsaus</translation>
-    </message>
-    <message>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 Skannaa lompakko uudelleen</translation>
     </message>
     <message>
         <source>If balance/history looks wrong, rescan blockchain for this wallet.</source>
@@ -1314,12 +1353,8 @@ Näyttää merkin — vanhemmille versioille, jotka eivät ilmoita korkeutta.</t
         <translation>Tietoja palautuslauseen yhteensopivuudesta</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;Säilytä varmuuskopio lompakosta ja palautuslauseesta.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39-palautuslause&lt;/b&gt; palauttaa BIP86 Taproot -osoitteet (&lt;code&gt;din1p...&lt;/code&gt;) tuetuissa työpöytä- ja mobiililompakoissa. &lt;b&gt;P2MR&lt;/b&gt;-osoitteet (&lt;code&gt;din1r...&lt;/code&gt;) käyttävät samasta palautuslauseesta johdettuja kvanttiturvallisia avaimia, joten lauseen palauttaminen palauttaa myös osoitteet ja niiden varat. Palautus tarkistaa P2MR-osoitteita, kunnes se löytää 20 peräkkäistä käyttämätöntä osoitetta. Vain erillisestä lauseesta tuodut P2MR-avaimet puuttuvat lauseesta. Säilytä niille lompakon varmuuskopio.&lt;br&gt;&lt;br&gt;✅ Työpöytä (Qt-lompakko) - täysi solmu, louhinta, Taproot, kvanttiturvallinen P2MR-vastaanotto ja -käyttö&lt;br&gt;✅ Mobiili - palautuslauseen kanssa yhteensopivat Taproot-maksut tuetuissa sovelluksissa</translation>
-    </message>
-    <message>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 Palautuslauseen varmuuskopio / Palautus mobiililaitteella</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Säilytä varmuuskopio lompakosta ja palautuslauseesta.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39-palautuslause&lt;/b&gt; palauttaa BIP86 Taproot -osoitteet (&lt;code&gt;din1p...&lt;/code&gt;) tuetuissa työpöytä- ja mobiililompakoissa. &lt;b&gt;P2MR&lt;/b&gt;-osoitteet (&lt;code&gt;din1r...&lt;/code&gt;) käyttävät samasta palautuslauseesta johdettuja kvanttiturvallisia avaimia, joten lauseen palauttaminen palauttaa myös osoitteet ja niiden varat. Palautus tarkistaa P2MR-osoitteita, kunnes se löytää 20 peräkkäistä käyttämätöntä osoitetta. Vain erillisestä lauseesta tuodut P2MR-avaimet puuttuvat lauseesta. Säilytä niille lompakon varmuuskopio.&lt;br&gt;&lt;br&gt;Työpöytä (Qt-lompakko) - täysi solmu, louhinta, Taproot, kvanttiturvallinen P2MR-vastaanotto ja -käyttö&lt;br&gt;Mobiili - palautuslauseen kanssa yhteensopivat Taproot-maksut tuetuissa sovelluksissa</translation>
     </message>
     <message>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
@@ -1454,8 +1489,8 @@ Valitse Lähetä-välilehdellä yksityinen tai läpinäkyvä tila.</translation>
         <translation>Sopimukset ovat varoihisi liitettyjä ohjelmoitavia käyttösääntöjä. Holvit sitovat varat tiettyyn malliin. Aikalukot avautuvat määräajan kuluttua. Voit luoda, rahoittaa ja seurata julkisia sopimuksia sekä käyttää niiden varoja täällä. Julkiset sopimukset vaativat vastaavan palautuskuvaajan. Yksityiset sopimukset palautetaan salatuista rahoitusseteleistä ja vaativat erillisen aktivoinnin verkossa.</translation>
     </message>
     <message>
-        <source>📤 Send / Convert</source>
-        <translation>📤 Lähetä / Muunna</translation>
+        <source>Send / Convert</source>
+        <translation>Lähetä / Muunna</translation>
     </message>
     <message>
         <source>Public payments use transparent funds. Private payments and conversions open the Shielded composer, subject to network activation. Covenants currently use public or private funds through their respective covenant controls.</source>
@@ -1698,9 +1733,9 @@ Summat ja saajat ovat julkisia. Valitse yksityiset sopimukset maksaaksesi yhdell
         <translation>Louhinta</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ Louhinta&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Komentorivilouhijan käyttö:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Luo osoite Lompakko-välilehdellä&lt;/p&gt;&lt;p&gt;2. Suorita päätteessä:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;Louhinta&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Komentorivilouhijan käyttö:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Luo osoite Lompakko-välilehdellä&lt;/p&gt;&lt;p&gt;2. Suorita päätteessä:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -1946,12 +1981,8 @@ Yksin poolissa = louhija omistaa lohkon coinbase-palkkion, mutta ei saa mitään
         <translation>Tehtävät:</translation>
     </message>
     <message>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 Yhdistetyt vertaiset</translation>
-    </message>
-    <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Päivitä</translation>
+        <source>Connected Peers</source>
+        <translation>Yhdistetyt vertaiset</translation>
     </message>
     <message>
         <source>Refresh peer list from daemon</source>
@@ -1986,40 +2017,40 @@ Yksin poolissa = louhija omistaa lohkon coinbase-palkkion, mutta ei saa mitään
         <translation>Tavoitettavuus: tarkistetaan</translation>
     </message>
     <message>
-        <source>❌ Disconnect</source>
-        <translation>❌ Katkaise yhteys</translation>
+        <source>Disconnect</source>
+        <translation>Katkaise yhteys</translation>
     </message>
     <message>
         <source>Disconnect from selected peer</source>
         <translation>Katkaise yhteys valittuun vertaiseen</translation>
     </message>
     <message>
-        <source>🚫 Ban</source>
-        <translation>🚫 Estä</translation>
+        <source>Ban</source>
+        <translation>Estä</translation>
     </message>
     <message>
         <source>Ban selected peer (blocks reconnection)</source>
         <translation>Estä valittu vertainen (estää uudelleenyhdistämisen)</translation>
     </message>
     <message>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 Yhdistä kaikki uudelleen</translation>
+        <source>Reconnect All</source>
+        <translation>Yhdistä kaikki uudelleen</translation>
     </message>
     <message>
         <source>Disconnect and reconnect all peers (refreshes peer heights)</source>
         <translation>Katkaise kaikkien vertaisten yhteys ja yhdistä uudelleen (päivittää vertaisten lohkokorkeudet)</translation>
     </message>
     <message>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 Kopioi vianmääritystiedot</translation>
+        <source>Copy Diagnostics</source>
+        <translation>Kopioi vianmääritystiedot</translation>
     </message>
     <message>
         <source>Copy P2P status, port mapping, advertised addresses, and peers</source>
         <translation>Kopioi P2P-tila, porttiohjaus, ilmoitetut osoitteet ja vertaiset</translation>
     </message>
     <message>
-        <source>📋 Block Template</source>
-        <translation>📋 Lohkomalli</translation>
+        <source>Block Template</source>
+        <translation>Lohkomalli</translation>
     </message>
     <message>
         <source>Fetch latest block template from daemon</source>
@@ -2090,12 +2121,12 @@ Yksin poolissa = louhija omistaa lohkon coinbase-palkkion, mutta ei saa mitään
         <translation>Myöhemmin</translation>
     </message>
     <message>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ Asetukset ja varmuuskopiointi</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>Asetukset ja varmuuskopiointi</translation>
     </message>
     <message>
-        <source>📁 Node Runtime</source>
-        <translation>📁 Solmun suoritus</translation>
+        <source>Node Runtime</source>
+        <translation>Solmun suoritus</translation>
     </message>
     <message>
         <source>Start Daemon</source>
@@ -2142,12 +2173,12 @@ Yksin poolissa = louhija omistaa lohkon coinbase-palkkion, mutta ei saa mitään
         <translation>Tietokanta: -</translation>
     </message>
     <message>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 Avaa tietohakemisto</translation>
+        <source>Open Data Directory</source>
+        <translation>Avaa tietohakemisto</translation>
     </message>
     <message>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ Avaa ketjun tietokanta</translation>
+        <source>Open Chain Database</source>
+        <translation>Avaa ketjun tietokanta</translation>
     </message>
     <message>
         <source>Reset Daemon Path</source>
@@ -2170,8 +2201,8 @@ Yksin poolissa = louhija omistaa lohkon coinbase-palkkion, mutta ei saa mitään
         <translation>Verkko ja yksityisyys</translation>
     </message>
     <message>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 Kehittäjävalikko</translation>
+        <source>Developer Menu</source>
+        <translation>Kehittäjävalikko</translation>
     </message>
     <message>
         <source>Advanced local daemon controls, reconnect tools, and runtime diagnostics. Hidden by default so the main wallet stays calm.</source>
@@ -2194,12 +2225,12 @@ Yksin poolissa = louhija omistaa lohkon coinbase-palkkion, mutta ei saa mitään
         <translation>Testaa näillä toiminnoilla taustaprosessin käynnistystä, yhteyden palautusta tai paikallisen suorituksen kuntoa.</translation>
     </message>
     <message>
-        <source>💾 Backup</source>
-        <translation>💾 Varmuuskopiointi</translation>
+        <source>Backup</source>
+        <translation>Varmuuskopiointi</translation>
     </message>
     <message>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 Varmuuskopioi lompakon tiedot</translation>
+        <source>Backup Wallet Data</source>
+        <translation>Varmuuskopioi lompakon tiedot</translation>
     </message>
     <message>
         <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
@@ -2248,10 +2279,6 @@ Yksin poolissa = louhija omistaa lohkon coinbase-palkkion, mutta ei saa mitään
     <message>
         <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>Kopioi taustaprosessin pysäytyksen jälkeen hakemistot wallets/ ja hd_wallet/, lompakkorekisterin sekä paikallisen SV2-poolin avaimen.</translation>
-    </message>
-    <message>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ Varmuuskopioi ketjun tiedot</translation>
     </message>
     <message>
         <source>Backup blockchain/, blocks/, and headers/ from the daemon data directory.</source>
@@ -2442,32 +2469,24 @@ Mobiilikäyttöön sopivat vastaanotto-osoitteet johdetaan samasta BIP39-palautu
         <translation>Valmis. Luo sopimus pyytää lopullisen vahvistuksen ennen kuin mitään lähetetään.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Palautettu läpinäkyvä saldo · Julkiset lähetykset tuettu · Orchard ja yksityistoiminnot eivät ole käytettävissä</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Tämä palautettu lompakko käyttää nykyisiä osoitteitaan, kunnes Orchard-rekisteröinti on valmis.</translation>
     </message>
     <message>
         <source>Generating...</source>
         <translation>Luodaan...</translation>
     </message>
     <message>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ Uusi osoite luotu onnistuneesti!</translation>
+        <source>New address generated successfully!</source>
+        <translation>Uusi osoite luotu onnistuneesti!</translation>
     </message>
     <message>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ Osoitteen luonti palautti tyhjän tuloksen</translation>
+        <source>Address generation returned empty result</source>
+        <translation>Osoitteen luonti palautti tyhjän tuloksen</translation>
     </message>
     <message>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ Yksityiset vastaanotto-osoitteet ovat lompakon luomia yksityisiä osoitteita. Kopioi osoite suoraan tai katso sen taustalla olevat Taproot-tiedot yllä.</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>Yksityiset vastaanotto-osoitteet ovat lompakon luomia yksityisiä osoitteita. Kopioi osoite suoraan tai katso sen taustalla olevat Taproot-tiedot yllä.</translation>
     </message>
     <message>
         <source>Address copied to clipboard!</source>
@@ -2502,20 +2521,20 @@ Mobiilikäyttöön sopivat vastaanotto-osoitteet johdetaan samasta BIP39-palautu
         <translation>Lompakko valittu, saldo ajan tasalla</translation>
     </message>
     <message>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ Lompakon skannaus valmis</translation>
+        <source>Wallet scan complete</source>
+        <translation>Lompakon skannaus valmis</translation>
     </message>
     <message>
         <source>Wallet Scan Failed</source>
         <translation>Lompakon skannaus epäonnistui</translation>
     </message>
     <message>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ Tapahtuma lähetetty onnistuneesti!</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>Tapahtuma lähetetty onnistuneesti!</translation>
     </message>
     <message>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ Tapahtuma luotu ja allekirjoitettu! Lähetetään verkkoon...</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>Tapahtuma luotu ja allekirjoitettu! Lähetetään verkkoon...</translation>
     </message>
     <message>
         <source>Average fee rate, una per virtual byte</source>
@@ -2532,18 +2551,6 @@ Mobiilikäyttöön sopivat vastaanotto-osoitteet johdetaan samasta BIP39-palautu
     <message>
         <source>Local node returned an invalid response</source>
         <translation>Paikallinen solmu palautti virheellisen vastauksen</translation>
-    </message>
-    <message>
-        <source>Poor connectivity</source>
-        <translation>Heikko yhteys</translation>
-    </message>
-    <message>
-        <source>Good connectivity</source>
-        <translation>Hyvä yhteys</translation>
-    </message>
-    <message>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>Dinero Core ilmoittaa tällä hetkellä vertaisten toiminnan aikaleimat, ei vertaiskohtaisia ping-viiveitä.</translation>
     </message>
     <message>
         <source>No wallet loaded</source>
@@ -2610,10 +2617,6 @@ Mobiilikäyttöön sopivat vastaanotto-osoitteet johdetaan samasta BIP39-palautu
         <translation>Lisää tunniste kaksoisnapsauttamalla</translation>
     </message>
     <message>
-        <source>📋 Copy</source>
-        <translation>📋 Kopioi</translation>
-    </message>
-    <message>
         <source>Addresses are unavailable. Reload to try again.</source>
         <translation>Osoitteet eivät ole saatavilla. Yritä uudelleen lataamalla ne uudelleen.</translation>
     </message>
@@ -2654,8 +2657,8 @@ Mobiilikäyttöön sopivat vastaanotto-osoitteet johdetaan samasta BIP39-palautu
         <translation>Tervetuloa Dineroon</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 Tervetuloa Dineroon!&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Tervetuloa Dineroon!&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Daemon start failed</source>
@@ -2928,8 +2931,8 @@ Louhintapalkkiot lähetetään lompakkosi Taproot-osoitteeseen.</translation>
         <translation>0 tiivistettä</translation>
     </message>
     <message>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ Alustetaan GPU:ta...</translation>
+        <source>GPU Initializing...</source>
+        <translation>Alustetaan GPU:ta...</translation>
     </message>
     <message>
         <source>Pool Endpoint Required</source>
@@ -2966,8 +2969,8 @@ Aseta poolin päätepiste Louhinta-välilehdellä, esimerkiksi:
         <translation>Louhijaa ei löytynyt</translation>
     </message>
     <message>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ Alustetaan...</translation>
+        <source>Initializing...</source>
+        <translation>Alustetaan...</translation>
     </message>
     <message>
         <source>Pool mode requires a Stratum endpoint.
@@ -3074,8 +3077,8 @@ Käytä tätä, jos saldo tai historia näyttää puuttuvan.
 Toiminto voi viedä aikaa ja lukita joitain lompakon toimintoja valmistumiseensa asti.</translation>
     </message>
     <message>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ Lompakko ei ole ketjun tasalla: valitut syötteet puuttuvat aktiivisesta UTXO-joukosta. Skannaa lompakko uudelleen ja yritä uudestaan.</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>Lompakko ei ole ketjun tasalla: valitut syötteet puuttuvat aktiivisesta UTXO-joukosta. Skannaa lompakko uudelleen ja yritä uudestaan.</translation>
     </message>
     <message>
         <source>Wallet Out Of Sync</source>
@@ -3268,11 +3271,11 @@ Jatketaanko?</translation>
         <translation>Taustaprosessi pysäytetty</translation>
     </message>
     <message>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click 'Start Daemon' when ready to restart.</source>
-        <translation>✅ Kaikki taustaprosessit pysäytetty
+        <translation>Kaikki taustaprosessit pysäytetty
 
 Tietokantatiedostojen lukitukset avattu.
 Kun haluat käynnistää uudelleen, napsauta ”Käynnistä taustaprosessi”.</translation>
@@ -3298,11 +3301,11 @@ Kun haluat käynnistää uudelleen, napsauta ”Käynnistä taustaprosessi”.</
         <translation>Lompakkoa ei ole salattu</translation>
     </message>
     <message>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ Lompakkoa ei ole salattu.
+        <translation>Lompakkoa ei ole salattu.
 
 Lukitusta ei tarvitse avata.
 Suojaa yksityiset avaimet valitsemalla Salaa lompakko.</translation>
@@ -3332,12 +3335,12 @@ Suojaa yksityiset avaimet valitsemalla Salaa lompakko.</translation>
         <translation>Lukittu</translation>
     </message>
     <message>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 Lompakko lukittu onnistuneesti!
+        <translation>Lompakko lukittu onnistuneesti!
 
 • Taproot-allekirjoitus on nyt poissa käytöstä
 • Yksityiset avaimet on suojattu
@@ -3364,8 +3367,8 @@ Suojaa yksityiset avaimet valitsemalla Salaa lompakko.</translation>
         <translation>Vaihda lompakkoa</translation>
     </message>
     <message>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ Valitse lompakko tai avaa sen lukitus tapahtumien lähettämiseksi</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>Valitse lompakko tai avaa sen lukitus tapahtumien lähettämiseksi</translation>
     </message>
     <message>
         <source>Wallet Switch Blocked</source>
@@ -3444,20 +3447,20 @@ Suojaa yksityiset avaimet valitsemalla Salaa lompakko.</translation>
         <translation>Luo uusi Taproot-vastaanotto-osoite (din1p...)</translation>
     </message>
     <message>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ Luo tai palauta lompakko tapahtumien lähettämiseksi</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>Luo tai palauta lompakko tapahtumien lähettämiseksi</translation>
     </message>
     <message>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 Lohkoketjun uudelleenskannaus käynnissä... Odota.</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>Lohkoketjun uudelleenskannaus käynnissä... Odota.</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 Lompakko on lukittu. Avaa lukitus tapahtumien lähettämiseksi.</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>Lompakko on lukittu. Avaa lukitus tapahtumien lähettämiseksi.</translation>
     </message>
     <message>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ Lompakon lukitus avattu. Valmis lähettämään tapahtumia.</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>Lompakon lukitus avattu. Valmis lähettämään tapahtumia.</translation>
     </message>
     <message>
         <source>Unlock wallet to use your Taproot address</source>
@@ -3468,7 +3471,7 @@ Suojaa yksityiset avaimet valitsemalla Salaa lompakko.</translation>
         <translation>Käytä lompakkosi ensimmäistä Taproot-vastaanotto-osoitetta</translation>
     </message>
     <message>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -3477,7 +3480,7 @@ Suojaa yksityiset avaimet valitsemalla Salaa lompakko.</translation>
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  Olet salaamassa lompakkoasi.
+        <translation>Olet salaamassa lompakkoasi.
 
 • Tarvitset salasanan lukituksen avaamiseen ja varojen käyttöön
 • Lompakko lukitaan salauksen jälkeen
@@ -3510,20 +3513,20 @@ Harkitse pidemmän ja vahvemman salasanan käyttöä.</translation>
         <translation>Lompakko salattu ja lukittu. Avaa lukitus Taproot-allekirjoitusta varten napsauttamalla.</translation>
     </message>
     <message>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ Lompakko salattu onnistuneesti!
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>Lompakko salattu onnistuneesti!
 
 • Lompakkosi on nyt lukittu ja suojattu
 • Taproot-allekirjoitus vaatii lukituksen avaamisen salasanalla
 • Tarvitset salasanan varojen käyttämiseen
 
-🚨 TÄRKEÄÄ: Varmista, että olet tallentanut 12 sanan palautuslauseesi!</translation>
+TÄRKEÄÄ: Varmista, että olet tallentanut 12 sanan palautuslauseesi!</translation>
     </message>
     <message>
         <source>Address Derivation Unavailable</source>
@@ -3538,10 +3541,10 @@ Harkitse pidemmän ja vahvemman salasanan käyttöä.</translation>
         <translation>Osoitteen luonti epäonnistui</translation>
     </message>
     <message>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ Osoitteen luonti palautti tyhjän osoitteen.
+        <translation>Osoitteen luonti palautti tyhjän osoitteen.
 
 Tarkista lompakon tila ja yritä uudelleen.</translation>
     </message>
@@ -3550,46 +3553,46 @@ Tarkista lompakon tila ja yritä uudelleen.</translation>
         <translation>Uusi kvanttiturvallinen osoite</translation>
     </message>
     <message>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ Virhe: Vastaanottajan osoite vaaditaan</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>Virhe: Vastaanottajan osoite vaaditaan</translation>
     </message>
     <message>
         <source>A public withdrawal destination is required for this covenant.</source>
         <translation>Tälle sopimukselle tarvitaan julkinen nosto-osoite.</translation>
     </message>
     <message>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ Virhe: Summan on oltava suurempi kuin 0</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>Virhe: Summan on oltava suurempi kuin 0</translation>
     </message>
     <message>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ Virhe: Suojauksen kohteen on oltava suojattu dins1-osoite.
+        <translation>Virhe: Suojauksen kohteen on oltava suojattu dins1-osoite.
 Jätä vastaanottaja tyhjäksi suojataksesi varat omaan yksityiseen haaraasi.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ Virhe: Lompakko on lukittu. Avaa lukitus ensin.</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>Virhe: Lompakko on lukittu. Avaa lukitus ensin.</translation>
     </message>
     <message>
         <source>Please unlock your wallet before sending transactions.</source>
         <translation>Avaa lompakon lukitus ennen tapahtumien lähettämistä.</translation>
     </message>
     <message>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 Luodaan PSBT laitelompakolle...</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>Luodaan PSBT laitelompakolle...</translation>
     </message>
     <message>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ Virhe: Laitelompakon allekirjoituksen valmistelu epäonnistui</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>Virhe: Laitelompakon allekirjoituksen valmistelu epäonnistui</translation>
     </message>
     <message>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ Laitelompakon PSBT ei vielä voi käyttää P2MR-syötteitä.</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>Laitelompakon PSBT ei vielä voi käyttää P2MR-syötteitä.</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ Laitelompakon tapahtuma lähetetty onnistuneesti!</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>Laitelompakon tapahtuma lähetetty onnistuneesti!</translation>
     </message>
     <message>
         <source>This recovered wallet can send public transfers only.</source>
@@ -3614,8 +3617,8 @@ Arvioitu yhteensä  %3 DIN</translation>
         <translation>Lompakko, maksu tai kulu muuttui. Tarkista maksu uudelleen.</translation>
     </message>
     <message>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 Käsitellään tapahtumaa...</translation>
+        <source>Processing transaction...</source>
+        <translation>Käsitellään tapahtumaa...</translation>
     </message>
     <message>
         <source>Processing...</source>
@@ -3626,20 +3629,20 @@ Arvioitu yhteensä  %3 DIN</translation>
         <translation>Lähetetään tapahtumaa...</translation>
     </message>
     <message>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ Sopimuksen summa on liian pieni kiinteän käyttökulun jälkeen.</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>Sopimuksen summa on liian pieni kiinteän käyttökulun jälkeen.</translation>
     </message>
     <message>
         <source>Timelock funding requires an upgraded node with contextual lock enforcement active.</source>
         <translation>Aikalukon rahoitus vaatii päivitetyn solmun, jossa tilannekohtainen lukituksen valvonta on käytössä.</translation>
     </message>
     <message>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ Suhteellisen aikalukon on oltava 1–65 535 lohkoa.</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>Suhteellisen aikalukon on oltava 1–65 535 lohkoa.</translation>
     </message>
     <message>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ Tuntematon sopimusmalli. Varaskriptiä ei luoda.</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>Tuntematon sopimusmalli. Varaskriptiä ei luoda.</translation>
     </message>
     <message>
         <source>Review Public Contract</source>
@@ -3808,8 +3811,8 @@ Label,Address</translation>
         <translation>Tunnistevirhe</translation>
     </message>
     <message>
-        <source>✅ Synced</source>
-        <translation>✅ Synkronoitu</translation>
+        <source>Synced</source>
+        <translation>Synkronoitu</translation>
     </message>
     <message>
         <source>P2P disabled</source>
@@ -3988,10 +3991,6 @@ Anna kohdeosoite:</translation>
     <message>
         <source>Location</source>
         <translation>Sijainti</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>Nähty viimeksi</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -4414,8 +4413,8 @@ Anna kohdeosoite:</translation>
         <translation>tuntia (arvio)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ Laitelompakkolähetys valmisteltu. Jatka Laitteisto-välilehdellä.</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>Laitelompakkolähetys valmisteltu. Jatka Laitteisto-välilehdellä.</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -4565,6 +4564,110 @@ Anna kohdeosoite:</translation>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>Yhteen maksuun mahtuu vain osa kolikoistasi. Lähetä loput toisella maksulla.</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1/%2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1/%2 vahvistusta</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>Kaikki maksut</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>Vahvistettu</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>Miten tämä solmu tarkistaa jokaisen lohkon kolikot ja mitä se siihen tarvitsee.</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>Mitään ei ole vielä lähetetty tai vastaanotettu.</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>Viime aikoina vain louhintapalkkioita. Vanhemmat maksut ovat kohdassa Kaikki maksut.</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>Viimeisimmät maksut</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>Tämän lompakon kolikoiden osuus kvanttiturvallisissa (P2MR) osoitteissa.</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>Odotetaan lompakkoasi</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>Mitä viimeksi lähetit ja vastaanotit.</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>Kolikot ja puolittuminen</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>Jokainen niistä on louhittu. Yhtäkään ei tehty etukäteen.</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>Mitä lohko maksaa vuosien mittaan. Täytetty osa on kaikki tähän mennessä louhitut kolikot.</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>Avaa louhinta</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>%1% matkasta. Lohko maksaa nyt %2 DIN ja sen jälkeen %3 DIN.</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>Tämä tietokone ei louhi.</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>%1% verkon nopeudesta.</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>Keskimäärin yksi lohko ajassa %1.</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Nähty viimeksi</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>Dinero Core ilmoittaa tällä hetkellä vertaisten toiminnan aikaleimat, ei vertaiskohtaisia ping-viiveitä.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Toiminta</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>Vertaisten tiedot</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Luo uusi lompakko, jossa on yksityinen osoite…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Tässä vanhemmassa lompakossa voi olla vain julkisia kolikoita, ja siitä voi lähettää vain niitä.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Tämä vanhempi lompakko pitää nykyiset osoitteensa. Jos haluat uusia, luo siitä uusi lompakko saldon alla olevalla painikkeella.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4693,12 +4796,12 @@ Anna kohdeosoite:</translation>
         <translation>Suojatut setelit</translation>
     </message>
     <message>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ Taustaprosessi on sallinut yksityismaksut</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>Taustaprosessi on sallinut yksityismaksut</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 Lompakko on lukittu — avaa lukitus jatkaaksesi yksityismaksuja.</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>Lompakko on lukittu — avaa lukitus jatkaaksesi yksityismaksuja.</translation>
     </message>
     <message>
         <source>Wallet is locked — unlock wallet to continue.</source>
@@ -4831,8 +4934,8 @@ Anna kohdeosoite:</translation>
         <translation>Dinero-lompakkosi on käyttövalmis</translation>
     </message>
     <message>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ Lompakkosi käyttöönotto on valmis.</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>Lompakkosi käyttöönotto on valmis.</translation>
     </message>
     <message>
         <source>Wallet Name:</source>
@@ -4863,24 +4966,24 @@ Anna kohdeosoite:</translation>
         <translation>Luodaan lompakkoa...</translation>
     </message>
     <message>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ Virhe: Ohjattua toimintoa ei löydy</translation>
+        <source>Error: Wizard not found</source>
+        <translation>Virhe: Ohjattua toimintoa ei löydy</translation>
     </message>
     <message>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ Virhe: Sivuja ei löydy</translation>
+        <source>Error: Pages not found</source>
+        <translation>Virhe: Sivuja ei löydy</translation>
     </message>
     <message>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ Lompakon palautus epäonnistui</translation>
+        <source>Wallet restore failed</source>
+        <translation>Lompakon palautus epäonnistui</translation>
     </message>
     <message>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ Lompakon luonti epäonnistui</translation>
+        <source>Wallet creation failed</source>
+        <translation>Lompakon luonti epäonnistui</translation>
     </message>
     <message>
-        <source>❌ No password provided</source>
-        <translation>❌ Salasanaa ei annettu</translation>
+        <source>No password provided</source>
+        <translation>Salasanaa ei annettu</translation>
     </message>
     <message>
         <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
@@ -4961,24 +5064,24 @@ Palaa takaisin ja kirjoita palautuslauseesi huolellisesti muistiin.</translation
         <translation>Tarkistetaan Orchard-historia ennen lompakon luontia...</translation>
     </message>
     <message>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ Näytä palautuslause</translation>
+        <source>Reveal Seed</source>
+        <translation>Näytä palautuslause</translation>
     </message>
     <message>
         <source>Retry wallet creation</source>
         <translation>Yritä luoda lompakko uudelleen</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Palautuslauseen ja osoitteiden yhteensopivuus</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Palautuslauseen ja osoitteiden yhteensopivuus</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;BIP39-palautuslause palauttaa Taproot-osoitteet tuetuissa Dinero-lompakoissa.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86-mukaiset &lt;code&gt;din1p...&lt;/code&gt;-osoitteet mobiilimaksuihin&lt;br&gt;✅ &lt;b&gt;Kvanttiturvallinen:&lt;/b&gt; käyttötarkoituksen 88 P2MR-osoitteet &lt;code&gt;din1r...&lt;/code&gt;, jotka käyttävät Qt:ssa ML-DSA-65-menetelmää&lt;br&gt;&lt;br&gt;P2MR-avaimet johdetaan samasta palautuslauseesta, joten lauseen palauttaminen palauttaa myös avaimet ja niihin liittyvät varat. Vain erillisestä lauseesta tuodut P2MR-avaimet vaativat lompakon varmuuskopion.</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;BIP39-palautuslause palauttaa Taproot-osoitteet tuetuissa Dinero-lompakoissa.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot:&lt;/b&gt; BIP86-mukaiset &lt;code&gt;din1p...&lt;/code&gt;-osoitteet mobiilimaksuihin&lt;br&gt;&lt;b&gt;Kvanttiturvallinen:&lt;/b&gt; käyttötarkoituksen 88 P2MR-osoitteet &lt;code&gt;din1r...&lt;/code&gt;, jotka käyttävät Qt:ssa ML-DSA-65-menetelmää&lt;br&gt;&lt;br&gt;P2MR-avaimet johdetaan samasta palautuslauseesta, joten lauseen palauttaminen palauttaa myös avaimet ja niihin liittyvät varat. Vain erillisestä lauseesta tuodut P2MR-avaimet vaativat lompakon varmuuskopion.</translation>
     </message>
     <message>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ Olen kirjoittanut palautuslauseeni paperille</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>Olen kirjoittanut palautuslauseeni paperille</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet '%1'. Keep them safe and NEVER share them.</source>
@@ -5009,12 +5112,12 @@ Palaa takaisin ja kirjoita palautuslauseesi huolellisesti muistiin.</translation
         <translation>Kun solmu on valmis, paina Yritä uudelleen.</translation>
     </message>
     <message>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ Virhe: Yhteydenhallinta ei ole käytettävissä</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>Virhe: Yhteydenhallinta ei ole käytettävissä</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ Virhe: Lompakon nimi puuttuu. Palaa takaisin ja valitse ensin lompakolle nimi.</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>Virhe: Lompakon nimi puuttuu. Palaa takaisin ja valitse ensin lompakolle nimi.</translation>
     </message>
     <message>
         <source>Preparing wallet '%1'. Orchard history may continue loading after your wallet is ready...</source>
@@ -5025,8 +5128,8 @@ Palaa takaisin ja kirjoita palautuslauseesi huolellisesti muistiin.</translation
         <translation>[Palautuslause ei ole saatavilla]</translation>
     </message>
     <message>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 Piilota palautuslause</translation>
+        <source>Hide Seed</source>
+        <translation>Piilota palautuslause</translation>
     </message>
     <message>
         <source>[Seed hidden. Click Reveal Seed]</source>
@@ -5057,8 +5160,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 Ilman tätä varmuuskopiota et voi palauttaa lompakkoasi, jos tietokoneesi katoaa tai vaurioituu.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ Virhe: Lompakko luotiin, mutta palautuslausetta ei saatu.</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>Virhe: Lompakko luotiin, mutta palautuslausetta ei saatu.</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -5098,8 +5201,8 @@ Ilman tätä varmuuskopiota et voi palauttaa lompakkoasi, jos tietokoneesi katoa
         <translation>Yhdistä</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 Louhintapooli&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Louhintapooli&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Hosting a pool</source>
@@ -5400,6 +5503,18 @@ Ilman tätä varmuuskopiota et voi palauttaa lompakkoasi, jos tietokoneesi katoa
     <message>
         <source>&lt;span style='color:#ff6b6b;'&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style='color:#ff6b6b;'&gt;Solmu ei palauttanut kelvollista vahvistettua käyttämätöntä saldoa.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>Louhi poolin kanssa</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>Poolin louhijat etsivät lohkoja yhdessä ja jakavat jokaisen palkkion kunkin tekemän työn mukaan. Saat pieniä summia usein, suoraan lohkosta omaan osoitteeseesi. Dinero-pooli pidättää 10% maksun.</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>Ota poolilouhinta käyttöön</translation>
     </message>
 </context>
 <context>
@@ -6226,8 +6341,8 @@ Tämä on yksi määrittämistäsi käynnistysvertaisista. Estä se vain vianjä
         <translation>Tuo yksityinen Taproot-avain kuvaajamuodossa</translation>
     </message>
     <message>
-        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Lisätoiminto:&lt;/b&gt; Käytä tätä vain, jos sinulla on Taproot-kuvaaja (esim. louhinta-asetuksista tai toisesta lompakosta). Useimmille käyttäjille suositellaan palautuslauseen käyttöä.&lt;/p&gt;</translation>
+        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Lisätoiminto:&lt;/b&gt; Käytä tätä vain, jos sinulla on Taproot-kuvaaja (esim. louhinta-asetuksista tai toisesta lompakosta). Useimmille käyttäjille suositellaan palautuslauseen käyttöä.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>&lt;b&gt;Taproot Descriptor:&lt;/b&gt;</source>
@@ -6679,8 +6794,8 @@ Koodi: %1</translation>
 <context>
     <name>VaultPanel</name>
     <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Päivitä</translation>
+        <source>Refresh</source>
+        <translation>Päivitä</translation>
     </message>
     <message>
         <source>–</source>
@@ -6699,8 +6814,8 @@ Koodi: %1</translation>
         <translation>&lt;span style='color:#d8a37b;'&gt;sidotaan uudelleen aktiiviseen lompakkoon…&lt;/span&gt;</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 Likviditeettiholvi&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Likviditeettiholvi&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Custodial deposit / withdrawal ledger backed by the daemon's Track-C vault service. Distinct from on-chain script vaults (see Contracts tab). When the daemon starts with an active wallet and no vault address configured, it auto-binds to your wallet's primary address and tracks deposits there; credits open at K=10 confirmations, settle at K=20. This is a separate vault ledger—not your normal wallet balance. Only new payments received at the Vault Deposit Address after binding are credited; existing wallet funds are never imported automatically.</source>
@@ -6864,16 +6979,16 @@ Tarvitset salasanaa lompakon lukituksen avaamiseen ja kolikoiden lähettämiseen
         <translation>Anna salasana uudelleen</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;Tärkeää:&lt;/b&gt; Säilytä palautuslauseesi turvassa. Se palauttaa Taproot- ja P2MR-osoitteesi. Vain erillisestä lauseesta tuodut P2MR-avaimet vaativat lisäksi lompakon varmuuskopion.</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;Tärkeää:&lt;/b&gt; Säilytä palautuslauseesi turvassa. Se palauttaa Taproot- ja P2MR-osoitteesi. Vain erillisestä lauseesta tuodut P2MR-avaimet vaativat lisäksi lompakon varmuuskopion.</translation>
     </message>
     <message>
-        <source>✅ Passwords match</source>
-        <translation>✅ Salasanat täsmäävät</translation>
+        <source>Passwords match</source>
+        <translation>Salasanat täsmäävät</translation>
     </message>
     <message>
-        <source>❌ Passwords don't match</source>
-        <translation>❌ Salasanat eivät täsmää</translation>
+        <source>Passwords don't match</source>
+        <translation>Salasanat eivät täsmää</translation>
     </message>
     <message>
         <source>Password must be at least 8 characters long.
@@ -7664,8 +7779,8 @@ Jatka vasta tarkistettuasi tuloksen. Tämä poistaa paikallisen eston lähettäm
         <translation>Luo nimetty lompakko olemassa olevasta BIP-39-palautuslauseesta</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;Vain palautukseen:&lt;/b&gt; Palautus luo palautuslauseestasi uuden nimetyn lompakon.&lt;br&gt;&lt;br&gt;Uusi lompakko luodaan aiempien rinnalle. Mitään ei korvata.&lt;br&gt;&lt;br&gt;📱 Tuonti iOS-lompakosta: anna 12 sanan palautuslauseesi alle vain siirron tai palautuksen yhteydessä.</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;Vain palautukseen:&lt;/b&gt; Palautus luo palautuslauseestasi uuden nimetyn lompakon.&lt;br&gt;&lt;br&gt;Uusi lompakko luodaan aiempien rinnalle. Mitään ei korvata.&lt;br&gt;&lt;br&gt;Tuonti iOS-lompakosta: anna 12 sanan palautuslauseesi alle vain siirron tai palautuksen yhteydessä.</translation>
     </message>
     <message>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
@@ -7710,12 +7825,12 @@ able
         <translation>Ota käyttöön, jos palautuslause luotiin vanhemmalla Dinero-versiolla, jossa saattoi olla tarkistussummavirhe.</translation>
     </message>
     <message>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ Muoto näyttää oikealta – täydellinen tarkistus valitsemalla Seuraava &gt;</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>Muoto näyttää oikealta – täydellinen tarkistus valitsemalla Seuraava &gt;</translation>
     </message>
     <message>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ Virheellinen palautuslause (vaaditaan 12/15/18/21/24 kelvollista BIP-39-sanaa)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>Virheellinen palautuslause (vaaditaan 12/15/18/21/24 kelvollista BIP-39-sanaa)</translation>
     </message>
     <message>
         <source>Wallet Name</source>
@@ -7746,8 +7861,8 @@ Tarkista, että annoit kelvollisen 12/15/18/21/24 sanan BIP-39-palautuslauseen.<
         <translation>Palautus ei ole valmis</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ Solmu jatkaa palautusta. Näet edistymisen Lompakko-sivulta. Tarkista lompakkoluettelo hetken kuluttua ennen uutta yritystä.</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>Solmu jatkaa palautusta. Näet edistymisen Lompakko-sivulta. Tarkista lompakkoluettelo hetken kuluttua ennen uutta yritystä.</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -7817,16 +7932,16 @@ Koodi: %1</translation>
         <translation>Valitse vaihtoehto:</translation>
     </message>
     <message>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 Luo uusi lompakko</translation>
+        <source>Create a new wallet</source>
+        <translation>Luo uusi lompakko</translation>
     </message>
     <message>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ Hätäpalautus palautuslauseesta</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>Hätäpalautus palautuslauseesta</translation>
     </message>
     <message>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 Tuo Taproot-kuvaaja (edistynyt)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>Tuo Taproot-kuvaaja (edistynyt)</translation>
     </message>
     <message>
         <source>Wallet name</source>
@@ -7943,28 +8058,28 @@ Taproot-osoitteesi on palautettu. Palauta P2MR-varat avaamalla Lompakko, avaamal
         <translation>Lompakko ”%1” palautettiin, mutta ketjun uudelleenskannaus epäonnistui%2, joten saldo ja historia voivat olla puutteellisia. Avaa Lompakko ja napsauta Skannaa lompakko uudelleen.</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ Palautus valmis: lompakon historia ja P2MR-osoitteet tarkistettiin 20 peräkkäiseen käyttämättömään osoitteeseen asti.</translation>
+        <source>Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>Palautus valmis: lompakon historia ja P2MR-osoitteet tarkistettiin 20 peräkkäiseen käyttämättömään osoitteeseen asti.</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 Palautus kesken: avaa lompakon lukitus, jotta se voi etsiä historiansa ja P2MR-varansa. Saldot voivat olla puutteellisia siihen asti.</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>Palautus kesken: avaa lompakon lukitus, jotta se voi etsiä historiansa ja P2MR-varansa. Saldot voivat olla puutteellisia siihen asti.</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ Palautus käynnissä: etsitään lompakon historiaa ja P2MR-varoja. Saldot voivat olla puutteellisia palautuksen valmistumiseen asti.</translation>
+        <source>Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>Palautus käynnissä: etsitään lompakon historiaa ja P2MR-varoja. Saldot voivat olla puutteellisia palautuksen valmistumiseen asti.</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ Palautus pysähtyi ennen kuin kaikki lompakon varat löytyivät. Avaa tarvittaessa lompakon lukitus ja viimeistele palautus napsauttamalla Skannaa lompakko uudelleen.</translation>
+        <source>The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>Palautus pysähtyi ennen kuin kaikki lompakon varat löytyivät. Avaa tarvittaessa lompakon lukitus ja viimeistele palautus napsauttamalla Skannaa lompakko uudelleen.</translation>
     </message>
     <message>
-        <source>⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ Tämän lompakon P2MR-varoja ei voi palauttaa sen palautuslauseesta, koska lompakossa ei ole P2MR-pääavainta. Palauta ne lompakon varmuuskopiosta.</translation>
+        <source>This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>Tämän lompakon P2MR-varoja ei voi palauttaa sen palautuslauseesta, koska lompakossa ei ole P2MR-pääavainta. Palauta ne lompakon varmuuskopiosta.</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ Kaikkea ei saatu palautettua%1. Avaa tarvittaessa lompakon lukitus ja napsauta Skannaa lompakko uudelleen.</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>Kaikkea ei saatu palautettua%1. Avaa tarvittaessa lompakon lukitus ja napsauta Skannaa lompakko uudelleen.</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -8934,6 +9049,26 @@ Viimeksi ohitettu — toisella solmulla ei ollut käyttökelpoista osoitetta.</t
         <source>Ban 24 hours</source>
         <translation>Estä 24 tunniksi</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>Laatu</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Suunta</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>Vertainen</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Lohkot</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>RecoveryWordsPolicy</name>
@@ -8993,8 +9128,8 @@ Viimeksi ohitettu — toisella solmulla ei ollut käyttökelpoista osoitetta.</t
         <translation>Odotetaan taustaprosessin käynnistymistä…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ Yhdistetty taustaprosessiin</translation>
+        <source>Connected to daemon</source>
+        <translation>Yhdistetty taustaprosessiin</translation>
     </message>
 </context>
 <context>
@@ -9044,7 +9179,105 @@ Viimeksi ohitettu — toisella solmulla ei ollut käyttökelpoista osoitetta.</t
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>Uusimmat lohkot</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Lohko %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>Tapahtumat: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>Tämä lohko maksoi sinulle %1</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>Seuraava lohko</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>Etsitään</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>Synkronoidaan</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>VERTAISET</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>Verkko nyt</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>Verkon nopeus</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>Odottavat maksut</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>Lohkopalkkio</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Seuraava puolittuminen</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>Odotetaan solmuasi</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>Synkronoidaan %1%, %2 lohkoa jäljellä</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>Etsitään uudempia lohkoja</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Ajan tasalla</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>LOHKOKORKEUS</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 saapuvaa</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 lähtevää</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>Näytä kaikki vertaiset</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>Solmusi</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Verkko</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>VERTAISET</translation>

@@ -247,11 +247,6 @@
         <translation>Umwandlung fehlgeschlagen</translation>
     </message>
     <message>
-        <location filename="../src/bridgewidget.cpp" line="357"/>
-        <source>❌ Conversion failed</source>
-        <translation>❌ Umwandlung fehlgeschlagen</translation>
-    </message>
-    <message>
         <location filename="../src/bridgewidget.cpp" line="380"/>
         <source>Rate updated via WebSocket</source>
         <translation>Kurs über WebSocket aktualisiert</translation>
@@ -271,8 +266,8 @@
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1539"/>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ Die Einrichtung Ihrer Wallet ist abgeschlossen.</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>Die Einrichtung Ihrer Wallet ist abgeschlossen.</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1545"/>
@@ -301,28 +296,28 @@
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1590"/>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ Fehler: Assistent nicht gefunden</translation>
+        <source>Error: Wizard not found</source>
+        <translation>Fehler: Assistent nicht gefunden</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1600"/>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ Fehler: Seiten nicht gefunden</translation>
+        <source>Error: Pages not found</source>
+        <translation>Fehler: Seiten nicht gefunden</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1621"/>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ Wallet-Wiederherstellung fehlgeschlagen</translation>
+        <source>Wallet restore failed</source>
+        <translation>Wallet-Wiederherstellung fehlgeschlagen</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1633"/>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ Erstellung der Wallet fehlgeschlagen</translation>
+        <source>Wallet creation failed</source>
+        <translation>Erstellung der Wallet fehlgeschlagen</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1655"/>
-        <source>❌ No password provided</source>
-        <translation>❌ Kein Passwort angegeben</translation>
+        <source>No password provided</source>
+        <translation>Kein Passwort angegeben</translation>
     </message>
     <message>
         <source>Taproot Address:</source>
@@ -395,11 +390,6 @@ Gehen Sie zurück und notieren Sie Ihre Seed-Phrase sorgfältig.</translation>
         <translation>Notieren Sie diese 12 Wörter der Reihe nach. Bewahren Sie sie sicher auf und geben Sie sie NIEMALS weiter.</translation>
     </message>
     <message>
-        <location filename="../src/walletwizard.cpp" line="716"/>
-        <source>⚠️ &lt;b&gt;CRITICAL:&lt;/b&gt; Anyone with these words can access your funds. Write them on paper and store securely. Never take screenshots or save digitally.</source>
-        <translation>⚠️ &lt;b&gt;KRITISCH:&lt;/b&gt; Wer diese Wörter besitzt, hat Zugriff auf Ihr Guthaben. Notieren Sie sie auf Papier und bewahren Sie sie sicher auf. Machen Sie niemals Screenshots und speichern Sie sie nicht digital.</translation>
-    </message>
-    <message>
         <location filename="../src/walletwizard.cpp" line="725"/>
         <source>[Seed phrase will appear here]</source>
         <translation>[Die Seed-Phrase erscheint hier]</translation>
@@ -409,50 +399,28 @@ Gehen Sie zurück und notieren Sie Ihre Seed-Phrase sorgfältig.</translation>
         <location filename="../src/walletwizard.cpp" line="800"/>
         <location filename="../src/walletwizard.cpp" line="1024"/>
         <location filename="../src/walletwizard.cpp" line="1035"/>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ Seed anzeigen</translation>
+        <source>Reveal Seed</source>
+        <translation>Seed anzeigen</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="749"/>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Seed- und Adress-Kompatibilität</translation>
-    </message>
-    <message>
-        <location filename="../src/walletwizard.cpp" line="753"/>
-        <source>&lt;b&gt;Your BIP39 seed phrase works across Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;Mobile restore uses the same seed for Taproot payments. P2MR keys derive from that same seed as mobile support expands.&lt;br&gt;&lt;br&gt;&lt;i&gt;One seed phrase, clear address lanes.&lt;/i&gt;</source>
-        <translation>&lt;b&gt;Ihre BIP39-Seed-Phrase funktioniert in allen Dinero-Wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot-Spur:&lt;/b&gt; BIP86-Adressen &lt;code&gt;din1p…&lt;/code&gt; für mobilfreundliche Zahlungen&lt;br&gt;✅ &lt;b&gt;Quantensichere Spur:&lt;/b&gt; P2MR-Adressen mit Purpose 88 &lt;code&gt;din1r…&lt;/code&gt;, die in Qt ML-DSA-65 verwenden&lt;br&gt;&lt;br&gt;Die mobile Wiederherstellung nutzt denselben Seed für Taproot-Zahlungen. P2MR-Schlüssel leiten sich aus demselben Seed ab, sobald die mobile Unterstützung wächst.&lt;br&gt;&lt;br&gt;&lt;i&gt;Eine Seed-Phrase, klar getrennte Adress-Spuren.&lt;/i&gt;</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Seed- und Adress-Kompatibilität</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="765"/>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ Ich habe meine Seed-Phrase auf Papier notiert</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>Ich habe meine Seed-Phrase auf Papier notiert</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="791"/>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ Fehler: Verbindungsmanager nicht verfügbar</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>Fehler: Verbindungsmanager nicht verfügbar</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="804"/>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ Fehler: Der Wallet-Name fehlt. Gehen Sie zurück und wählen Sie zuerst einen Wallet-Namen.</translation>
-    </message>
-    <message>
-        <location filename="../src/walletwizard.cpp" line="836"/>
-        <source>⏱️ Request timed out after 30 seconds.
-
-Please check that:
-• Daemon is running
-• ConnectionManager is connected
-
-Click &apos;Generate Seed&apos; to try again.</source>
-        <translation>⏱️ Die Anfrage ist nach 30 Sekunden abgelaufen.
-
-Bitte prüfen Sie, ob:
-• der Daemon läuft
-• der ConnectionManager verbunden ist
-
-Klicken Sie auf „Seed erzeugen“, um es erneut zu versuchen.</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>Fehler: Der Wallet-Name fehlt. Gehen Sie zurück und wählen Sie zuerst einen Wallet-Namen.</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1023"/>
@@ -461,8 +429,8 @@ Klicken Sie auf „Seed erzeugen“, um es erneut zu versuchen.</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1032"/>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 Seed verbergen</translation>
+        <source>Hide Seed</source>
+        <translation>Seed verbergen</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1034"/>
@@ -530,8 +498,8 @@ Ohne dieses Backup können Sie Ihre Wallet nicht wiederherstellen, wenn Ihr Comp
         <translation>Wallet-Erstellung erneut versuchen</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;Ihre BIP39-Phrase stellt Taproot-Adressen in unterstützten Dinero-Wallets wieder her.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — Adressen für mobile Zahlungen&lt;br&gt;✅ &lt;b&gt;Quantensicher:&lt;/b&gt; Zweck 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — Adressen mit ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR-Schlüssel werden aus derselben Phrase abgeleitet. Mit der Phrase stellen Sie diese Schlüssel und ihr Guthaben wieder her. Nur für P2MR-Schlüssel, die aus einer anderen Phrase importiert wurden, benötigen Sie zusätzlich eine Wallet-Sicherung.</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Ihre BIP39-Phrase stellt Taproot-Adressen in unterstützten Dinero-Wallets wieder her.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — Adressen für mobile Zahlungen&lt;br&gt;&lt;b&gt;Quantensicher:&lt;/b&gt; Zweck 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — Adressen mit ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR-Schlüssel werden aus derselben Phrase abgeleitet. Mit der Phrase stellen Sie diese Schlüssel und ihr Guthaben wieder her. Nur für P2MR-Schlüssel, die aus einer anderen Phrase importiert wurden, benötigen Sie zusätzlich eine Wallet-Sicherung.</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet &apos;%1&apos;. Keep them safe and NEVER share them.</source>
@@ -566,8 +534,8 @@ Ohne dieses Backup können Sie Ihre Wallet nicht wiederherstellen, wenn Ihr Comp
         <translation>Wallet „%1“ wird vorbereitet. Der Orchard-Verlauf kann danach noch weiter geladen werden…</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ Fehler: Das Wallet wurde erstellt, aber es wurde keine Wiederherstellungsphrase zurückgegeben.</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>Fehler: Das Wallet wurde erstellt, aber es wurde keine Wiederherstellungsphrase zurückgegeben.</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -924,29 +892,9 @@ Teilen Sie die Rechnung über die Handy-App DineroDPI oder eine andere Dinero-Wa
 <context>
     <name>EscrowWidget</name>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="55"/>
-        <source>&lt;h2&gt;⚖️ Smart Contract Escrow&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;⚖️ Smart-Contract-Treuhand&lt;/h2&gt;</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="56"/>
         <source>0 active contracts</source>
         <translation>0 aktive Verträge</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="59"/>
-        <source>➕ Create New Escrow</source>
-        <translation>➕ Neues Treuhandkonto erstellen</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="62"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Aktualisieren</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="63"/>
-        <source>📥 Export CSV</source>
-        <translation>📥 CSV exportieren</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="76"/>
@@ -957,26 +905,6 @@ Teilen Sie die Rechnung über die Handy-App DineroDPI oder eine andere Dinero-Wa
         <location filename="../src/escrowwidget.cpp" line="125"/>
         <source>Selected Contract Details</source>
         <translation>Details des gewählten Vertrags</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="140"/>
-        <source>📋 Copy P2SH</source>
-        <translation>📋 P2SH kopieren</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="142"/>
-        <source>📱 Show QR</source>
-        <translation>📱 QR anzeigen</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="145"/>
-        <source>📜 View Script</source>
-        <translation>📜 Skript anzeigen</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="147"/>
-        <source>💾 Export Sighash</source>
-        <translation>💾 Sighash exportieren</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="155"/>
@@ -1041,26 +969,6 @@ Teilen Sie die Rechnung über die Handy-App DineroDPI oder eine andere Dinero-Wa
         <translation>&lt;b&gt;Timelock-Fortschritt:&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="204"/>
-        <source>✅ Release Funds to Seller</source>
-        <translation>✅ Mittel an den Verkäufer freigeben</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="208"/>
-        <source>↩️ Refund to Buyer</source>
-        <translation>↩️ An den Käufer zurückerstatten</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="212"/>
-        <source>🔍 View Full Details</source>
-        <translation>🔍 Alle Details anzeigen</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="215"/>
-        <source>📥 Import Signatures</source>
-        <translation>📥 Signaturen importieren</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="227"/>
         <source>&lt;b&gt;Event Log:&lt;/b&gt;</source>
         <translation>&lt;b&gt;Ereignisprotokoll:&lt;/b&gt;</translation>
@@ -1096,11 +1004,6 @@ Teilen Sie die Rechnung über die Handy-App DineroDPI oder eine andere Dinero-Wa
         <location filename="../src/escrowwidget.cpp" line="337"/>
         <source>Refund to Buyer</source>
         <translation>An den Käufer zurückerstatten</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="378"/>
-        <source>✅ Copied!</source>
-        <translation>✅ Kopiert.</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="398"/>
@@ -1306,11 +1209,6 @@ Die Umwandlung über die Bridge nutzt einen festgeschriebenen Kurs.</translation
         <translation>&lt;b&gt;Dekodiertes Skript:&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="1225"/>
-        <source>📋 Copy Script</source>
-        <translation>📋 Skript kopieren</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="1252"/>
         <source>No Address</source>
         <translation>Keine Adresse</translation>
@@ -1330,17 +1228,6 @@ Die Umwandlung über die Bridge nutzt einen festgeschriebenen Kurs.</translation
         <location filename="../src/escrowwidget.cpp" line="1296"/>
         <source>Failed to generate QR code.</source>
         <translation>Der QR-Code konnte nicht erzeugt werden.</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1310"/>
-        <source>📋 Copy to Clipboard</source>
-        <translation>📋 In die Zwischenablage kopieren</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1318"/>
-        <location filename="../src/escrowwidget.cpp" line="1447"/>
-        <source>💾 Save QR Image</source>
-        <translation>💾 QR-Bild speichern</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="1329"/>
@@ -1364,11 +1251,6 @@ Die Umwandlung über die Bridge nutzt einen festgeschriebenen Kurs.</translation
         <location filename="../src/escrowwidget.cpp" line="1351"/>
         <source>Sighash QR Code - Offline Signing</source>
         <translation>Sighash-QR-Code – Signieren ohne Netzverbindung</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1357"/>
-        <source>&lt;h3&gt;📱 Sighash QR Code&lt;/h3&gt;</source>
-        <translation>&lt;h3&gt;📱 Sighash-QR-Code&lt;/h3&gt;</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="1362"/>
@@ -1400,39 +1282,14 @@ Please use the JSON file export method instead.</source>
 Bitte verwenden Sie stattdessen den Export als JSON-Datei.</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="1425"/>
-        <source>&lt;b&gt;Instructions for Offline Signing:&lt;/b&gt;&lt;br&gt;1. Scan this QR code with your offline signing device&lt;br&gt;2. Sign the sighash with your private key(s)&lt;br&gt;3. The signed transaction can be returned via QR or JSON file&lt;br&gt;4. Use &apos;📥 Import Signatures&apos; to complete the transaction</source>
-        <translation>&lt;b&gt;Anleitung zum Signieren ohne Netzverbindung:&lt;/b&gt;&lt;br&gt;1. Scannen Sie diesen QR-Code mit Ihrem Offline-Signiergerät&lt;br&gt;2. Signieren Sie den Sighash mit Ihrem privaten Schlüssel oder Ihren Schlüsseln&lt;br&gt;3. Die signierte Transaktion kann per QR oder JSON-Datei zurückgegeben werden&lt;br&gt;4. Verwenden Sie „📥 Signaturen importieren“, um die Transaktion abzuschließen</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1440"/>
-        <source>📋 Copy JSON</source>
-        <translation>📋 JSON kopieren</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="1479"/>
         <source>Import Signed Transaction from QR</source>
         <translation>Signierte Transaktion aus QR importieren</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="1485"/>
-        <source>&lt;h3&gt;📱 Import Signed Transaction&lt;/h3&gt;</source>
-        <translation>&lt;h3&gt;📱 Signierte Transaktion importieren&lt;/h3&gt;</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1490"/>
-        <source>&lt;b&gt;Import Methods:&lt;/b&gt;&lt;br&gt;&lt;br&gt;1. &lt;b&gt;Paste JSON Data:&lt;/b&gt; Copy signed transaction JSON and paste below&lt;br&gt;2. &lt;b&gt;Load from File:&lt;/b&gt; Use the &apos;📥 Import Signatures&apos; button instead&lt;br&gt;3. &lt;b&gt;Scan QR (Future):&lt;/b&gt; Camera-based QR scanning coming soon</source>
-        <translation>&lt;b&gt;Importwege:&lt;/b&gt;&lt;br&gt;&lt;br&gt;1. &lt;b&gt;JSON einfügen:&lt;/b&gt; Kopieren Sie das JSON der signierten Transaktion und fügen Sie es unten ein&lt;br&gt;2. &lt;b&gt;Aus Datei laden:&lt;/b&gt; Verwenden Sie stattdessen „📥 Signaturen importieren“&lt;br&gt;3. &lt;b&gt;QR scannen (später):&lt;/b&gt; Das Scannen per Kamera folgt in Kürze</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="1501"/>
         <source>Paste signed transaction JSON here...</source>
         <translation>JSON der signierten Transaktion hier einfügen …</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1509"/>
-        <source>✅ Import and Broadcast</source>
-        <translation>✅ Importieren und senden</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="1515"/>
@@ -1472,21 +1329,11 @@ Stellen Sie sicher, dass die Transaktion signiert wurde.</translation>
 <context>
     <name>HardwareWalletWidget</name>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="200"/>
-        <source>🔐 Hardware Wallet Integration</source>
-        <translation>🔐 Hardware-Wallet-Integration</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="205"/>
         <source>Sign transactions using hardware wallets (Coldcard, Ledger, Trezor, Keystone, etc.)
 PSBT here means Partially Signed Dinero Transaction. It is a binary signing container shown as Base64 for copy/paste, files, and QR transfer.</source>
         <translation>Signieren Sie Transaktionen mit Hardware-Wallets (Coldcard, Ledger, Trezor, Keystone und andere).
 PSBT bedeutet hier teilweise signierte Dinero-Transaktion. Es ist ein binärer Signaturcontainer, der als Base64 für Kopieren, Dateien und QR-Übertragung dargestellt wird.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="234"/>
-        <source>📋 How it works</source>
-        <translation>📋 So funktioniert es</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="236"/>
@@ -1518,11 +1365,6 @@ PSBT bedeutet hier teilweise signierte Dinero-Transaktion. Es ist ein binärer S
         <translation>Teilweise signierte Dinero-Transaktion hier einfügen oder im Tab Senden erstellen …</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="273"/>
-        <source>📤 Export to Hardware Wallet</source>
-        <translation>📤 An Hardware-Wallet exportieren</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="276"/>
         <source>Export Path:</source>
         <translation>Exportpfad:</translation>
@@ -1544,11 +1386,6 @@ PSBT bedeutet hier teilweise signierte Dinero-Transaktion. Es ist ein binärer S
         <translation>Dinero-PSBT in Datei exportieren</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="307"/>
-        <source>📥 Import from Hardware Wallet</source>
-        <translation>📥 Von Hardware-Wallet importieren</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="310"/>
         <source>Import Path:</source>
         <translation>Importpfad:</translation>
@@ -1564,34 +1401,14 @@ PSBT bedeutet hier teilweise signierte Dinero-Transaktion. Es ist ein binärer S
         <translation>Signierte Dinero-PSBT importieren</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="340"/>
-        <source>🔍 Analyze Dinero PSBT</source>
-        <translation>🔍 Dinero-PSBT analysieren</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="347"/>
-        <source>🔌 Sign via Connected USB</source>
-        <translation>🔌 Über verbundenes USB signieren</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="349"/>
         <source>Connect a USB device with direct PSBT-signing support in the USB tab, then sign the PSBT currently loaded here.</source>
         <translation>Verbinden Sie im USB-Tab ein USB-Gerät mit direkter PSBT-Signierung und signieren Sie die hier geladene PSBT.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="352"/>
-        <source>✅ Finalize Dinero PSBT</source>
-        <translation>✅ Dinero-PSBT finalisieren</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="354"/>
         <source>Attempt to finalize the current Partially Signed Dinero Transaction and extract a broadcastable transaction.</source>
         <translation>Versuchen, die aktuelle teilweise signierte Dinero-Transaktion zu finalisieren und eine sendefähige Transaktion zu extrahieren.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="357"/>
-        <source>📡 Broadcast Transaction</source>
-        <translation>📡 Transaktion senden</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="359"/>
@@ -1603,11 +1420,6 @@ PSBT bedeutet hier teilweise signierte Dinero-Transaktion. Es ist ein binärer S
         <location filename="../src/hardwarewalletwidget.cpp" line="457"/>
         <source>Ready</source>
         <translation>Bereit</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="385"/>
-        <source>📋 QR Code Workflow</source>
-        <translation>📋 QR-Code-Ablauf</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="387"/>
@@ -1636,24 +1448,9 @@ PSBT bedeutet hier teilweise signierte Dinero-Transaktion. Es ist ein binärer S
         <translation>Teilweise signierte Dinero-Transaktion hier einfügen …</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="421"/>
-        <source>📱 QR Code Display</source>
-        <translation>📱 QR-Code-Anzeige</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="429"/>
         <source>QR code will appear here</source>
         <translation>Der QR-Code erscheint hier</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="441"/>
-        <source>📤 Show QR Code</source>
-        <translation>📤 QR-Code anzeigen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="447"/>
-        <source>📥 Scan Signed QR</source>
-        <translation>📥 Signierten QR scannen</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="450"/>
@@ -1697,11 +1494,6 @@ PSBT bedeutet hier teilweise signierte Dinero-Transaktion. Es ist ein binärer S
         <translation>Dinero-PSBT wird vor der QR-Anzeige analysiert …</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="595"/>
-        <source>🔌 USB Hardware Wallets</source>
-        <translation>🔌 USB-Hardware-Wallets</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="597"/>
         <source>Current USB status:
 • Device detection is experimental and depends on backend USB support
@@ -1723,25 +1515,9 @@ Click &apos;Detect Devices&apos; to check whether this daemon build can see conn
 Klicken Sie auf „Geräte erkennen“, um zu prüfen, ob dieser Daemon-Build verbundene USB-Wallets sieht.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="612"/>
-        <source>🔍 Device Detection</source>
-        <translation>🔍 Geräteerkennung</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="615"/>
         <source>Connected Devices:</source>
         <translation>Verbundene Geräte:</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="621"/>
-        <source>🔄 Detect Devices</source>
-        <translation>🔄 Geräte erkennen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="625"/>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1582"/>
-        <source>🔌 Connect</source>
-        <translation>🔌 Verbinden</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="628"/>
@@ -1749,29 +1525,14 @@ Klicken Sie auf „Geräte erkennen“, um zu prüfen, ob dieser Daemon-Build ve
         <translation>Öffnen Sie nach der Erkennung eine Sitzung mit einem unterstützten USB-Gerät. Ob direkt signiert werden kann, hängt von der Gerätefamilie ab.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="651"/>
-        <source>🏷️ Address Verification</source>
-        <translation>🏷️ Adressprüfung</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="654"/>
         <source>Derivation Path:</source>
         <translation>Ableitungspfad:</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="661"/>
-        <source>📥 Get Address</source>
-        <translation>📥 Adresse abrufen</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="663"/>
         <source>Fetch the address for the derivation path from the active USB session.</source>
         <translation>Die Adresse für den Ableitungspfad aus der aktiven USB-Sitzung abrufen.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="666"/>
-        <source>👁️ Verify on Device</source>
-        <translation>👁️ Auf dem Gerät prüfen</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="668"/>
@@ -1785,11 +1546,6 @@ Klicken Sie auf „Geräte erkennen“, um zu prüfen, ob dieser Daemon-Build ve
         <translation>Noch keine Adresse abgerufen.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="682"/>
-        <source>🧾 Watch-Only Descriptor Export</source>
-        <translation>🧾 Watch-Only-Descriptor-Export</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="685"/>
         <source>Account Path:</source>
         <translation>Konto-Pfad:</translation>
@@ -1800,19 +1556,9 @@ Klicken Sie auf „Geräte erkennen“, um zu prüfen, ob dieser Daemon-Build ve
         <translation>Descriptor-Richtlinie:</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="699"/>
-        <source>🧾 Export Account Descriptors</source>
-        <translation>🧾 Konto-Descriptoren exportieren</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="701"/>
         <source>Export receive/change descriptors and the account xpub from the active USB session.</source>
         <translation>Empfangs- und Wechsel-Descriptoren sowie den Konto-xpub aus der aktiven USB-Sitzung exportieren.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="704"/>
-        <source>📥 Import Into Active Wallet</source>
-        <translation>📥 In die aktive Wallet importieren</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="706"/>
@@ -1828,11 +1574,6 @@ Klicken Sie auf „Geräte erkennen“, um zu prüfen, ob dieser Daemon-Build ve
         <location filename="../src/hardwarewalletwidget.cpp" line="724"/>
         <source>USB capability unknown until detection runs</source>
         <translation>USB-Fähigkeit unbekannt, bis die Erkennung läuft</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="729"/>
-        <source>📝 Activity Log</source>
-        <translation>📝 Aktivitätsprotokoll</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="761"/>
@@ -1865,36 +1606,6 @@ Klicken Sie auf „Geräte erkennen“, um zu prüfen, ob dieser Daemon-Build ve
         <translation>Endgültige Transaktion wird gesendet …</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="891"/>
-        <source>🔍 Detecting USB hardware wallets...</source>
-        <translation>🔍 USB-Hardware-Wallets werden erkannt …</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="902"/>
-        <source>🔌 Disconnecting active USB session...</source>
-        <translation>🔌 Aktive USB-Sitzung wird geschlossen …</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="925"/>
-        <source>🔌 Opening USB session...</source>
-        <translation>🔌 USB-Sitzung wird geöffnet …</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="952"/>
-        <source>📥 Fetching address from active USB session...</source>
-        <translation>📥 Adresse wird aus der aktiven USB-Sitzung abgerufen …</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="982"/>
-        <source>👁️ Waiting for device address confirmation...</source>
-        <translation>👁️ Warte auf die Adressbestätigung am Gerät …</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1008"/>
-        <source>🧾 Exporting account descriptors...</source>
-        <translation>🧾 Konto-Descriptoren werden exportiert …</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1025"/>
         <source>Import Watch-Only Descriptors</source>
         <translation>Watch-Only-Descriptoren importieren</translation>
@@ -1905,156 +1616,14 @@ Klicken Sie auf „Geräte erkennen“, um zu prüfen, ob dieser Daemon-Build ve
         <translation>Die exportierten Empfangs- und Wechsel-Descriptoren als Watch-Only-Descriptoren in die geladene Wallet importieren?</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1033"/>
-        <source>📥 Importing watch-only descriptors into the active wallet...</source>
-        <translation>📥 Watch-Only-Descriptoren werden in die aktive Wallet importiert …</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1116"/>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1196"/>
-        <source>❌ PSBT analysis failed; QR was not displayed.</source>
-        <translation>❌ PSBT-Analyse fehlgeschlagen; der QR wurde nicht angezeigt.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1128"/>
-        <source>❌ USB operation failed</source>
-        <translation>❌ USB-Operation fehlgeschlagen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1131"/>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1249"/>
-        <source>❌ USB signing failed</source>
-        <translation>❌ USB-Signierung fehlgeschlagen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1135"/>
-        <source>❌ Operation failed</source>
-        <translation>❌ Operation fehlgeschlagen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1153"/>
-        <source>✅ Export complete</source>
-        <translation>✅ Export abgeschlossen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1157"/>
-        <source>❌ Export failed</source>
-        <translation>❌ Export fehlgeschlagen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1167"/>
-        <source>❌ Import failed</source>
-        <translation>❌ Import fehlgeschlagen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1184"/>
-        <source>✅ Analysis complete; QR ready</source>
-        <translation>✅ Analyse abgeschlossen; QR bereit</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1189"/>
-        <source>✅ Analysis complete</source>
-        <translation>✅ Analyse abgeschlossen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1194"/>
-        <source>❌ Analysis failed</source>
-        <translation>❌ Analyse fehlgeschlagen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1266"/>
-        <source>⚠️ No address returned</source>
-        <translation>⚠️ Keine Adresse zurückgegeben</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1267"/>
         <source>No address returned.</source>
         <translation>Keine Adresse zurückgegeben.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1314"/>
-        <source>✅ Account descriptors exported</source>
-        <translation>✅ Konto-Descriptoren exportiert</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1322"/>
-        <source>⚠️ Descriptor import returned an unexpected response</source>
-        <translation>⚠️ Der Descriptor-Import lieferte eine unerwartete Antwort</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1328"/>
-        <source>⚠️ Descriptor import returned incomplete results</source>
-        <translation>⚠️ Der Descriptor-Import lieferte unvollständige Ergebnisse</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1352"/>
-        <source>❌ Watch-only descriptor import failed</source>
-        <translation>❌ Import der Watch-Only-Descriptoren fehlgeschlagen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1357"/>
-        <source>✅ Watch-only descriptors imported into the active wallet</source>
-        <translation>✅ Watch-Only-Descriptoren in die aktive Wallet importiert</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1373"/>
-        <source>❌ Finalize failed</source>
-        <translation>❌ Finalisierung fehlgeschlagen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1392"/>
-        <source>✅ Finalized. Ready to broadcast</source>
-        <translation>✅ Finalisiert. Bereit zum Senden</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1395"/>
-        <source>⚠️ Finalization incomplete</source>
-        <translation>⚠️ Finalisierung unvollständig</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1406"/>
-        <source>❌ Broadcast failed</source>
-        <translation>❌ Senden fehlgeschlagen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1436"/>
-        <source>⚠️ No USB hardware wallets found</source>
-        <translation>⚠️ Keine USB-Hardware-Wallets gefunden</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1492"/>
-        <source>❌ Device detection failed</source>
-        <translation>❌ Geräteerkennung fehlgeschlagen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1561"/>
-        <source>ℹ️ USB session closed</source>
-        <translation>ℹ️ USB-Sitzung geschlossen</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1575"/>
-        <source>🔌 Disconnect</source>
-        <translation>🔌 Trennen</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1576"/>
         <source>Close the active USB hardware-wallet session.</source>
         <translation>Die aktive USB-Sitzung mit der Hardware-Wallet schließen.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1631"/>
-        <source>✅ Signed Dinero PSBT ready to broadcast</source>
-        <translation>✅ Signierte Dinero-PSBT bereit zum Senden</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1637"/>
-        <source>✅ Signed Dinero PSBT imported</source>
-        <translation>✅ Signierte Dinero-PSBT importiert</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1640"/>
-        <source>⚠️ Dinero PSBT still needs more signatures</source>
-        <translation>⚠️ Die Dinero-PSBT benötigt noch weitere Signaturen</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1656"/>
@@ -2329,8 +1898,8 @@ Klicken Sie auf „Geräte erkennen“, um zu prüfen, ob dieser Daemon-Build ve
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1827"/>
-        <source>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;⚠️ &lt;b&gt;Erweiterte Funktion:&lt;/b&gt; Verwenden Sie dies nur, wenn Sie einen Taproot-Descriptor haben (z. B. aus einer Mining-Einrichtung oder einer anderen Wallet). Den meisten Anwendern wird die Wiederherstellung aus einer Seed-Phrase empfohlen.&lt;/p&gt;</translation>
+        <source>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;&lt;b&gt;Erweiterte Funktion:&lt;/b&gt; Verwenden Sie dies nur, wenn Sie einen Taproot-Descriptor haben (z. B. aus einer Mining-Einrichtung oder einer anderen Wallet). Den meisten Anwendern wird die Wiederherstellung aus einer Seed-Phrase empfohlen.&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1837"/>
@@ -2482,8 +2051,8 @@ Bitte warten und NICHT schließen oder neu starten. Die Wallet öffnet sich auto
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2126"/>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 Blockchain-Scan wird erneut versucht …</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>Blockchain-Scan wird erneut versucht …</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2203"/>
@@ -2591,11 +2160,6 @@ Bitte warten und NICHT schließen oder neu starten. Die Wallet öffnet sich auto
         <translation>Wallet verschlüsseln</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2515"/>
-        <source>Network Info</source>
-        <translation>Netzwerkinfo</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2519"/>
         <source>Height: -</source>
         <translation>Höhe: -</translation>
@@ -2630,11 +2194,6 @@ Bitte warten und NICHT schließen oder neu starten. Die Wallet öffnet sich auto
         <location filename="../src/mainwindow.cpp" line="2525"/>
         <source>Next Reward: -</source>
         <translation>Nächste Belohnung: -</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2544"/>
-        <source>v7 Consensus Health</source>
-        <translation>v7-Konsenszustand</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2553"/>
@@ -2685,21 +2244,6 @@ Bitte warten und NICHT schließen oder neu starten. Die Wallet öffnet sich auto
         <location filename="../src/mainwindow.cpp" line="2606"/>
         <source>Latest Blocks</source>
         <translation>Neueste Blöcke</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2615"/>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>Die neuesten Blöcke Ihres Nodes. Doppelklicken Sie einen, um ihn im Explorer zu öffnen.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2621"/>
-        <source>Open Explorer</source>
-        <translation>Explorer öffnen</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2623"/>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>Blöcke, Transaktionen und Adressen in einem eigenen Fenster durchsuchen.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2644"/>
@@ -2765,11 +2309,6 @@ Bitte warten und NICHT schließen oder neu starten. Die Wallet öffnet sich auto
         <translation>GPU-Temp./Lüfter: --</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2760"/>
-        <source>📦 Mempool</source>
-        <translation>📦 Mempool</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2765"/>
         <source>Loading…</source>
         <translation>Wird geladen …</translation>
@@ -2783,16 +2322,6 @@ Bitte warten und NICHT schließen oder neu starten. Die Wallet öffnet sich auto
         <location filename="../src/mainwindow.cpp" line="2782"/>
         <source>Transactions currently held by this local node</source>
         <translation>Transaktionen, die dieser lokale Node derzeit hält</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2787"/>
-        <source>🌐 Peers</source>
-        <translation>🌐 Peers</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2789"/>
-        <source>0 peers</source>
-        <translation>0 Peers</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2791"/>
@@ -2815,8 +2344,8 @@ Eine Validierung erfordert dessen authentifizierte Blockchain-RPC.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2833"/>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ Aktuelle Warnungen</translation>
+        <source>Recent Alerts</source>
+        <translation>Aktuelle Warnungen</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2841"/>
@@ -2825,18 +2354,13 @@ Eine Validierung erfordert dessen authentifizierte Blockchain-RPC.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2848"/>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 Metriken exportieren (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>Metriken exportieren (JSON/CSV)</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2860"/>
         <source>Overview</source>
         <translation>Übersicht</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2869"/>
-        <source>🔐 HD Wallet</source>
-        <translation>🔐 HD-Wallet</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2877"/>
@@ -2847,21 +2371,6 @@ Eine Validierung erfordert dessen authentifizierte Blockchain-RPC.</translation>
         <location filename="../src/mainwindow.cpp" line="2878"/>
         <source>Create a secure BIP-39 HD wallet with Taproot and quantum-safe address support</source>
         <translation>Erstellen Sie ein sicheres BIP-39-HD-Wallet mit Taproot und quantensicheren Adressen</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2881"/>
-        <source>🆕 Create Wallet / Emergency Restore</source>
-        <translation>🆕 Wallet erstellen / Notfallwiederherstellung</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2882"/>
-        <source>🆕 Create/Restore Wallet</source>
-        <translation>🆕 Wallet erstellen/wiederherstellen</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2885"/>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 Wallet erneut scannen</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2887"/>
@@ -2875,28 +2384,13 @@ Eine Validierung erfordert dessen authentifizierte Blockchain-RPC.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2909"/>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Seed- und Adress-Kompatibilität</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2913"/>
-        <source>&lt;b&gt;One seed, two address lanes.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores the same wallet across Dinero Qt and mobile. &lt;b&gt;BIP86 Taproot&lt;/b&gt; addresses (&lt;code&gt;din1p...&lt;/code&gt;) are the mobile-friendly payment lane. &lt;b&gt;Purpose 88 P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) are the quantum-safe lane using ML-DSA-65 signatures.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile (iOS Wallet) - seed-compatible Taproot payments; P2MR keys derive from the same seed as mobile support expands</source>
-        <translation>&lt;b&gt;Ein Seed, zwei Adress-Spuren.&lt;/b&gt;&lt;br&gt;&lt;br&gt;Die &lt;b&gt;BIP39-Seed-Phrase&lt;/b&gt; stellt dieselbe Wallet in Dinero Qt und mobil wieder her. &lt;b&gt;BIP86-Taproot&lt;/b&gt;-Adressen (&lt;code&gt;din1p…&lt;/code&gt;) sind die mobilfreundliche Zahlungsspur. &lt;b&gt;P2MR-Adressen mit Purpose 88&lt;/b&gt; (&lt;code&gt;din1r…&lt;/code&gt;) sind die quantensichere Spur mit ML-DSA-65-Signaturen.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt-Wallet) – voller Node, Mining, Taproot, quantensicheres P2MR-Empfangen und -Ausgeben&lt;br&gt;✅ Mobil (iOS-Wallet) – seed-kompatible Taproot-Zahlungen; P2MR-Schlüssel leiten sich aus demselben Seed ab, sobald die mobile Unterstützung wächst</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2924"/>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 Seed-Backup / mobile Wiederherstellung</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Seed- und Adress-Kompatibilität</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2926"/>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
         <translation>Hinweise zum Seed-Backup anzeigen. Gehärtete Wallets erlauben nach der Einrichtung unter Umständen keinen erneuten Export der Seed-Phrase.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2933"/>
-        <source>💰 Balance</source>
-        <translation>💰 Guthaben</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2940"/>
@@ -3072,8 +2566,8 @@ Wählen Sie privat oder transparent im Tab Senden.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3201"/>
-        <source>📤 Send / Convert</source>
-        <translation>📤 Senden / umwandeln</translation>
+        <source>Send / Convert</source>
+        <translation>Senden / umwandeln</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3214"/>
@@ -3205,20 +2699,9 @@ Beträge und Empfänger sind öffentlich. Für Zahlungen an einen oder zwei fest
         <translation>Tapscript-Hex eingeben …</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3483"/>
-        <location filename="../src/mainwindow.cpp" line="6434"/>
-        <source>📤 Send Transaction</source>
-        <translation>📤 Transaktion senden</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3485"/>
         <source>Sign and broadcast with software wallet</source>
         <translation>Mit der Software-Wallet signieren und senden</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3490"/>
-        <source>🔐 Hardware Wallet PSBT</source>
-        <translation>🔐 Hardware-Wallet-PSBT</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3507"/>
@@ -3237,19 +2720,9 @@ Beträge und Empfänger sind öffentlich. Für Zahlungen an einen oder zwei fest
         <translation>Senden</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3531"/>
-        <source>📥 Receive</source>
-        <translation>📥 Empfangen</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3549"/>
         <source>Derive a new address of the currently selected type</source>
         <translation>Eine neue Adresse des gewählten Typs ableiten</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3577"/>
-        <source>📋 Reload</source>
-        <translation>📋 Neu laden</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3584"/>
@@ -3257,32 +2730,14 @@ Beträge und Empfänger sind öffentlich. Für Zahlungen an einen oder zwei fest
         <translation>Empfangen</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3593"/>
-        <source>📜 Transaction History</source>
-        <translation>📜 Transaktionsverlauf</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3598"/>
         <source>View:</source>
         <translation>Ansicht:</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3611"/>
-        <location filename="../src/mainwindow.cpp" line="3649"/>
-        <location filename="../src/mainwindow.cpp" line="4843"/>
-        <location filename="../src/mainwindow.cpp" line="4939"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Aktualisieren</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3634"/>
         <source>Transactions</source>
         <translation>Transaktionen</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3644"/>
-        <source>🔗 Unspent Outputs (UTXOs)</source>
-        <translation>🔗 Nicht ausgegebene Outputs (UTXOs)</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3670"/>
@@ -3394,9 +2849,9 @@ Beträge und Empfänger sind öffentlich. Für Zahlungen an einen oder zwei fest
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4077"/>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Kommandozeilen-Miner verwenden:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Adresse im Tab Wallet erzeugen&lt;/p&gt;&lt;p&gt;2. Im Terminal ausführen:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Kommandozeilen-Miner verwenden:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Adresse im Tab Wallet erzeugen&lt;/p&gt;&lt;p&gt;2. Im Terminal ausführen:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -3732,8 +3187,8 @@ Pool solo = der Miner besitzt den Coinbase des Blocks, erhält aber nichts, auß
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4838"/>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 Verbundene Peers</translation>
+        <source>Connected Peers</source>
+        <translation>Verbundene Peers</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4844"/>
@@ -3772,8 +3227,8 @@ Pool solo = der Miner besitzt den Coinbase des Blocks, erhält aber nichts, auß
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4897"/>
-        <source>❌ Disconnect</source>
-        <translation>❌ Trennen</translation>
+        <source>Disconnect</source>
+        <translation>Trennen</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4898"/>
@@ -3782,8 +3237,8 @@ Pool solo = der Miner besitzt den Coinbase des Blocks, erhält aber nichts, auß
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4902"/>
-        <source>🚫 Ban</source>
-        <translation>🚫 Sperren</translation>
+        <source>Ban</source>
+        <translation>Sperren</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4903"/>
@@ -3792,8 +3247,8 @@ Pool solo = der Miner besitzt den Coinbase des Blocks, erhält aber nichts, auß
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4908"/>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 Alle neu verbinden</translation>
+        <source>Reconnect All</source>
+        <translation>Alle neu verbinden</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4909"/>
@@ -3802,8 +3257,8 @@ Pool solo = der Miner besitzt den Coinbase des Blocks, erhält aber nichts, auß
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4914"/>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 Diagnose kopieren</translation>
+        <source>Copy Diagnostics</source>
+        <translation>Diagnose kopieren</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4915"/>
@@ -3817,8 +3272,8 @@ Pool solo = der Miner besitzt den Coinbase des Blocks, erhält aber nichts, auß
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4934"/>
-        <source>📋 Block Template</source>
-        <translation>📋 Block-Vorlage</translation>
+        <source>Block Template</source>
+        <translation>Block-Vorlage</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4940"/>
@@ -3907,13 +3362,13 @@ Pool solo = der Miner besitzt den Coinbase des Blocks, erhält aber nichts, auß
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5142"/>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ Einstellungen &amp; Backup</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>Einstellungen &amp; Backup</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5149"/>
-        <source>📁 Node Runtime</source>
-        <translation>📁 Node-Laufzeit</translation>
+        <source>Node Runtime</source>
+        <translation>Node-Laufzeit</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5174"/>
@@ -3973,13 +3428,13 @@ Pool solo = der Miner besitzt den Coinbase des Blocks, erhält aber nichts, auß
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5249"/>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 Datenverzeichnis öffnen</translation>
+        <source>Open Data Directory</source>
+        <translation>Datenverzeichnis öffnen</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5256"/>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ Chain-Datenbank öffnen</translation>
+        <source>Open Chain Database</source>
+        <translation>Chain-Datenbank öffnen</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5264"/>
@@ -4008,8 +3463,8 @@ Pool solo = der Miner besitzt den Coinbase des Blocks, erhält aber nichts, auß
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5300"/>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 Entwicklermenü</translation>
+        <source>Developer Menu</source>
+        <translation>Entwicklermenü</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5304"/>
@@ -4048,8 +3503,8 @@ Pool solo = der Miner besitzt den Coinbase des Blocks, erhält aber nichts, auß
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5394"/>
-        <source>💾 Backup</source>
-        <translation>💾 Backup</translation>
+        <source>Backup</source>
+        <translation>Backup</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5398"/>
@@ -4058,8 +3513,8 @@ Pool solo = der Miner besitzt den Coinbase des Blocks, erhält aber nichts, auß
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5411"/>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 Wallet-Daten sichern</translation>
+        <source>Backup Wallet Data</source>
+        <translation>Wallet-Daten sichern</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5413"/>
@@ -4084,11 +3539,6 @@ Pool solo = der Miner besitzt den Coinbase des Blocks, erhält aber nichts, auß
         <location filename="../src/mainwindow.cpp" line="5463"/>
         <source>Copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>Kopiert wallets/, hd_wallet/, die Wallet-Registry und den lokalen SV2-Pool-Schlüssel.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="5468"/>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ Chain-Daten sichern</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5470"/>
@@ -4290,18 +3740,18 @@ Mobilfreundliche Empfangsadressen leiten sich aus demselben BIP39-Seed ab.</tran
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5986"/>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ Neue Adresse erfolgreich erzeugt.</translation>
+        <source>New address generated successfully!</source>
+        <translation>Neue Adresse erfolgreich erzeugt.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5999"/>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ Die Adresserzeugung lieferte ein leeres Ergebnis</translation>
+        <source>Address generation returned empty result</source>
+        <translation>Die Adresserzeugung lieferte ein leeres Ergebnis</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6028"/>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ Private Empfangsadressen sind von der Wallet erzeugte private Adressen. Kopieren Sie die Adresse direkt oder sehen Sie oben ihre zugrunde liegenden Taproot-Details.</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>Private Empfangsadressen sind von der Wallet erzeugte private Adressen. Kopieren Sie die Adresse direkt oder sehen Sie oben ihre zugrunde liegenden Taproot-Details.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6040"/>
@@ -4325,8 +3775,8 @@ Mobilfreundliche Empfangsadressen leiten sich aus demselben BIP39-Seed ab.</tran
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6396"/>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ Wallet-Scan abgeschlossen</translation>
+        <source>Wallet scan complete</source>
+        <translation>Wallet-Scan abgeschlossen</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6412"/>
@@ -4336,13 +3786,13 @@ Mobilfreundliche Empfangsadressen leiten sich aus demselben BIP39-Seed ab.</tran
     <message>
         <location filename="../src/mainwindow.cpp" line="6502"/>
         <location filename="../src/mainwindow.cpp" line="6614"/>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ Die Transaktion wurde erfolgreich gesendet.</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>Die Transaktion wurde erfolgreich gesendet.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6526"/>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ Transaktion erstellt und signiert. Wird gesendet …</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>Transaktion erstellt und signiert. Wird gesendet …</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="7182"/>
@@ -4359,28 +3809,6 @@ Mobilfreundliche Empfangsadressen leiten sich aus demselben BIP39-Seed ab.</tran
         <location filename="../src/mainwindow.cpp" line="7188"/>
         <source>Local node returned an invalid response</source>
         <translation>Der lokale Node lieferte eine ungültige Antwort</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7321"/>
-        <source>Poor connectivity</source>
-        <translation>Schlechte Verbindung</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7324"/>
-        <source>Good connectivity</source>
-        <translation>Gute Verbindung</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7364"/>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>Dinero Core meldet derzeit Zeitstempel der Peer-Aktivität, nicht die Ping-Latenz je Peer.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7454"/>
-        <location filename="../src/mainwindow.cpp" line="8480"/>
-        <location filename="../src/mainwindow.cpp" line="16928"/>
-        <source>✅ Fully synced!</source>
-        <translation>✅ Vollständig synchronisiert.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="7469"/>
@@ -4461,12 +3889,6 @@ Mobilfreundliche Empfangsadressen leiten sich aus demselben BIP39-Seed ab.</tran
         <translation>Doppelklicken, um eine Bezeichnung hinzuzufügen</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="7942"/>
-        <location filename="../src/mainwindow.cpp" line="8038"/>
-        <source>📋 Copy</source>
-        <translation>📋 Kopieren</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="8086"/>
         <source>Mempool: unavailable</source>
         <translation>Mempool: nicht verfügbar</translation>
@@ -4498,8 +3920,8 @@ Mobilfreundliche Empfangsadressen leiten sich aus demselben BIP39-Seed ab.</tran
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="8277"/>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 Willkommen bei Dinero&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Willkommen bei Dinero&lt;/h2&gt;</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="8373"/>
@@ -4854,8 +4276,8 @@ Mining-Belohnungen gehen an die Taproot-Adresse Ihrer Wallet.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11743"/>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ GPU wird initialisiert …</translation>
+        <source>GPU Initializing...</source>
+        <translation>GPU wird initialisiert …</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11815"/>
@@ -4902,8 +4324,8 @@ Setzen Sie den Pool-Endpunkt im Tab Mining, zum Beispiel:
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11990"/>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ Wird initialisiert …</translation>
+        <source>Initializing...</source>
+        <translation>Wird initialisiert …</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="12094"/>
@@ -5032,8 +4454,8 @@ Es kann dauern und sperrt einige Wallet-Aktionen bis zum Abschluss.</translation
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="12942"/>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ Wallet nicht mit der Chain synchron: Die gewählten Eingänge sind nicht im aktiven UTXO-Satz. Scannen Sie die Wallet erneut und versuchen Sie es noch einmal.</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>Wallet nicht mit der Chain synchron: Die gewählten Eingänge sind nicht im aktiven UTXO-Satz. Scannen Sie die Wallet erneut und versuchen Sie es noch einmal.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="12957"/>
@@ -5274,11 +4696,11 @@ Fortfahren?</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="13766"/>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click &apos;Start Daemon&apos; when ready to restart.</source>
-        <translation>✅ Alle Daemon-Prozesse gestoppt
+        <translation>Alle Daemon-Prozesse gestoppt
 
 Die Datenbankdateien sind entsperrt.
 Klicken Sie auf „Daemon starten“, wenn Sie neu starten möchten.</translation>
@@ -5316,11 +4738,11 @@ Klicken Sie auf „Daemon starten“, wenn Sie neu starten möchten.</translatio
     <message>
         <location filename="../src/mainwindow.cpp" line="13923"/>
         <location filename="../src/mainwindow.cpp" line="13981"/>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ Die Wallet ist nicht verschlüsselt.
+        <translation>Die Wallet ist nicht verschlüsselt.
 
 Ein Entsperren ist nicht nötig.
 Verwenden Sie Wallet verschlüsseln, um private Schlüssel zu schützen.</translation>
@@ -5345,19 +4767,6 @@ Verwenden Sie Wallet verschlüsseln, um private Schlüssel zu schützen.</transl
         <translation>Erfolg</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="13956"/>
-        <source>✅ Wallet unlocked successfully!
-
-• Taproot signing is now enabled
-• Wallet will auto-lock in 1 hour
-• You can now spend P2TR outputs and sign transactions</source>
-        <translation>✅ Wallet erfolgreich entsperrt.
-
-• Die Taproot-Signierung ist jetzt aktiviert
-• Die Wallet sperrt sich in 1 Stunde automatisch
-• Sie können nun P2TR-Outputs ausgeben und Transaktionen signieren</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="13991"/>
         <location filename="../src/mainwindow.cpp" line="14022"/>
         <location filename="../src/mainwindow.cpp" line="14341"/>
@@ -5372,12 +4781,12 @@ Verwenden Sie Wallet verschlüsseln, um private Schlüssel zu schützen.</transl
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14029"/>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 Wallet erfolgreich gesperrt.
+        <translation>Wallet erfolgreich gesperrt.
 
 • Die Taproot-Signierung ist jetzt deaktiviert
 • Die privaten Schlüssel sind geschützt
@@ -5417,8 +4826,8 @@ Verwenden Sie Wallet verschlüsseln, um private Schlüssel zu schützen.</transl
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14204"/>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ Wählen oder entsperren Sie eine Wallet, um Transaktionen zu senden</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>Wählen oder entsperren Sie eine Wallet, um Transaktionen zu senden</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14245"/>
@@ -5522,23 +4931,23 @@ Verwenden Sie Wallet verschlüsseln, um private Schlüssel zu schützen.</transl
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14508"/>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ Erstellen oder stellen Sie eine Wallet wieder her, um Transaktionen zu senden</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>Erstellen oder stellen Sie eine Wallet wieder her, um Transaktionen zu senden</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14511"/>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 Erneuter Blockchain-Scan läuft … Bitte warten.</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>Erneuter Blockchain-Scan läuft … Bitte warten.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14514"/>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 Die Wallet ist gesperrt. Entsperren Sie sie, um Transaktionen zu senden.</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>Die Wallet ist gesperrt. Entsperren Sie sie, um Transaktionen zu senden.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14525"/>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ Wallet entsperrt. Bereit zum Senden von Transaktionen.</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>Wallet entsperrt. Bereit zum Senden von Transaktionen.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14548"/>
@@ -5552,7 +4961,7 @@ Verwenden Sie Wallet verschlüsseln, um private Schlüssel zu schützen.</transl
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14570"/>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -5561,7 +4970,7 @@ Verwenden Sie Wallet verschlüsseln, um private Schlüssel zu schützen.</transl
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  Sie sind dabei, Ihre Wallet zu verschlüsseln.
+        <translation>Sie sind dabei, Ihre Wallet zu verschlüsseln.
 
 • Sie benötigen ein Passwort, um sie zu entsperren und Coins auszugeben
 • Die Wallet wird nach der Verschlüsselung gesperrt
@@ -5600,20 +5009,20 @@ Erwägen Sie ein längeres, stärkeres Passwort.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14649"/>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ Wallet erfolgreich verschlüsselt.
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>Wallet erfolgreich verschlüsselt.
 
 • Ihre Wallet ist jetzt gesperrt und geschützt
 • Die Taproot-Signierung erfordert ein Entsperren mit Passwort
 • Zum Ausgeben von Mitteln brauchen Sie Ihr Passwort
 
-🚨 WICHTIG: Stellen Sie sicher, dass Sie Ihre 12-Wort-Seed-Phrase gesichert haben.</translation>
+WICHTIG: Stellen Sie sicher, dass Sie Ihre 12-Wort-Seed-Phrase gesichert haben.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14674"/>
@@ -5629,10 +5038,10 @@ Erwägen Sie ein längeres, stärkeres Passwort.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14720"/>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ Die Adresserzeugung lieferte eine leere Adresse.
+        <translation>Die Adresserzeugung lieferte eine leere Adresse.
 
 Prüfen Sie den Wallet-Zustand und versuchen Sie es erneut.</translation>
     </message>
@@ -5643,8 +5052,8 @@ Prüfen Sie den Wallet-Zustand und versuchen Sie es erneut.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14772"/>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ Fehler: Die Empfängeradresse ist erforderlich</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>Fehler: Die Empfängeradresse ist erforderlich</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14781"/>
@@ -5653,20 +5062,20 @@ Prüfen Sie den Wallet-Zustand und versuchen Sie es erneut.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14786"/>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ Fehler: Der Betrag muss größer als 0 sein</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>Fehler: Der Betrag muss größer als 0 sein</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14830"/>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ Fehler: Das Shield-Ziel muss eine Shielded-Adresse dins1 sein.
+        <translation>Fehler: Das Shield-Ziel muss eine Shielded-Adresse dins1 sein.
 Lassen Sie den Empfänger leer, um in Ihre eigene private Spur zu shielden.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14838"/>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ Fehler: Die Wallet ist gesperrt. Entsperren Sie sie zuerst.</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>Fehler: Die Wallet ist gesperrt. Entsperren Sie sie zuerst.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14841"/>
@@ -5675,23 +5084,23 @@ Lassen Sie den Empfänger leer, um in Ihre eigene private Spur zu shielden.</tra
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14877"/>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 PSBT für die Hardware-Wallet wird erstellt …</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>PSBT für die Hardware-Wallet wird erstellt …</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14922"/>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ Fehler: Der Signierablauf für die Hardware-Wallet konnte nicht vorbereitet werden</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>Fehler: Der Signierablauf für die Hardware-Wallet konnte nicht vorbereitet werden</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14943"/>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ Die Hardware-Wallet-PSBT kann P2MR-Eingänge noch nicht ausgeben.</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>Die Hardware-Wallet-PSBT kann P2MR-Eingänge noch nicht ausgeben.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15031"/>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ Die Hardware-Wallet-Transaktion wurde erfolgreich gesendet.</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>Die Hardware-Wallet-Transaktion wurde erfolgreich gesendet.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15064"/>
@@ -5700,8 +5109,8 @@ Lassen Sie den Empfänger leer, um in Ihre eigene private Spur zu shielden.</tra
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15076"/>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 Transaktion wird verarbeitet …</translation>
+        <source>Processing transaction...</source>
+        <translation>Transaktion wird verarbeitet …</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15081"/>
@@ -5716,8 +5125,8 @@ Lassen Sie den Empfänger leer, um in Ihre eigene private Spur zu shielden.</tra
     <message>
         <location filename="../src/mainwindow.cpp" line="15115"/>
         <location filename="../src/mainwindow.cpp" line="15143"/>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ Der Vertragsbetrag ist nach der festen Ausgabegebühr zu klein.</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>Der Vertragsbetrag ist nach der festen Ausgabegebühr zu klein.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15130"/>
@@ -5726,13 +5135,13 @@ Lassen Sie den Empfänger leer, um in Ihre eigene private Spur zu shielden.</tra
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15138"/>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ Der relative Timelock muss zwischen 1 und 65.535 Blöcken liegen.</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>Der relative Timelock muss zwischen 1 und 65.535 Blöcken liegen.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15186"/>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ Unbekannte Vertragsvorlage; es wird kein Ersatzskript erstellt.</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>Unbekannte Vertragsvorlage; es wird kein Ersatzskript erstellt.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15205"/>
@@ -5935,8 +5344,8 @@ Label,Address</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="16078"/>
-        <source>✅ Synced</source>
-        <translation>✅ Synchronisiert</translation>
+        <source>Synced</source>
+        <translation>Synchronisiert</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="16120"/>
@@ -6020,8 +5429,8 @@ Bei älteren Versionen ohne diese Angabe erscheint —.</translation>
         <translation>Kompatibilität der Wiederherstellungsphrase</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;Bewahren Sie die Wallet-Sicherung und die Wiederherstellungsphrase sicher auf.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Die BIP39-Phrase&lt;/b&gt; stellt BIP86-Taproot-Adressen (&lt;code&gt;din1p...&lt;/code&gt;) in unterstützten Desktop- und Mobil-Wallets wieder her. &lt;b&gt;P2MR&lt;/b&gt;-Adressen (&lt;code&gt;din1r...&lt;/code&gt;) verwenden quantensichere Schlüssel. P2MR-Schlüssel werden aus derselben Phrase abgeleitet. Mit der Phrase stellen Sie diese Schlüssel und ihr Guthaben wieder her. Bei der Wiederherstellung werden P2MR-Adressen geprüft, bis 20 ungenutzte in Folge gefunden wurden. Aus einer anderen Phrase importierte P2MR-Schlüssel sind hier nicht enthalten. Stellen Sie diese aus Ihrer Wallet-Sicherung wieder her.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) — vollständiger Knoten, Mining, Taproot, quantensicherer Empfang und Versand mit P2MR&lt;br&gt;✅ Mobil — Taproot-Zahlungen mit derselben Phrase in unterstützten Apps</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Bewahren Sie die Wallet-Sicherung und die Wiederherstellungsphrase sicher auf.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Die BIP39-Phrase&lt;/b&gt; stellt BIP86-Taproot-Adressen (&lt;code&gt;din1p...&lt;/code&gt;) in unterstützten Desktop- und Mobil-Wallets wieder her. &lt;b&gt;P2MR&lt;/b&gt;-Adressen (&lt;code&gt;din1r...&lt;/code&gt;) verwenden quantensichere Schlüssel. P2MR-Schlüssel werden aus derselben Phrase abgeleitet. Mit der Phrase stellen Sie diese Schlüssel und ihr Guthaben wieder her. Bei der Wiederherstellung werden P2MR-Adressen geprüft, bis 20 ungenutzte in Folge gefunden wurden. Aus einer anderen Phrase importierte P2MR-Schlüssel sind hier nicht enthalten. Stellen Sie diese aus Ihrer Wallet-Sicherung wieder her.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) — vollständiger Knoten, Mining, Taproot, quantensicherer Empfang und Versand mit P2MR&lt;br&gt;Mobil — Taproot-Zahlungen mit derselben Phrase in unterstützten Apps</translation>
     </message>
     <message>
         <source>Awaiting wallet</source>
@@ -6248,14 +5657,6 @@ Wiederherstellungsschlüssel, Zeitsperre und eigene Skripte folgen demnächst</t
         <translation>Bereit. „Vertrag erstellen“ zeigt vor dem Senden eine letzte Bestätigung.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Transparentes Guthaben wiederhergestellt · Öffentliches Senden möglich · Orchard und private Vorgänge nicht verfügbar</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Die wiederhergestellte Wallet nutzt bis zum Abschluss der Orchard-Einrichtung bestehende Adressen.</translation>
-    </message>
-    <message>
         <source>Mining Address Unavailable</source>
         <translation>Mining-Adresse nicht verfügbar</translation>
     </message>
@@ -6476,10 +5877,6 @@ Zieladresse eingeben:</translation>
         <translation>&lt;b&gt;Wallet-Sicherung:&lt;/b&gt; Beenden Sie zuerst den Daemon und kopieren Sie dann Wallet-Datenbanken, HD-Wallet-Status und Wallet-Register. Aus einer anderen Phrase importierte P2MR-Schlüssel sind hier nicht enthalten. Stellen Sie diese aus Ihrer Wallet-Sicherung wieder her. &lt;b&gt;Blockchain-Sicherung:&lt;/b&gt; Optional und eventuell sehr groß. Die Blockchain lässt sich durch erneute Synchronisierung wiederherstellen.</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>Aktivität</translation>
-    </message>
-    <message>
         <source>Live node participation status. Manage Tor and relay controls in Settings → Network &amp; Privacy.</source>
         <translation>Aktuelle Beteiligung des Knotens. Tor und Relay unter Einstellungen → Netzwerk und Datenschutz verwalten.</translation>
     </message>
@@ -6522,10 +5919,6 @@ Zieladresse eingeben:</translation>
     <message>
         <source>Location</source>
         <translation>Standort</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>Zuletzt gesehen</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -6948,8 +6341,8 @@ Zieladresse eingeben:</translation>
         <translation>Stunden (geschätzt)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ Der Versand mit der Hardware-Wallet ist vorbereitet. Fahren Sie im Tab „Hardware“ fort.</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>Der Versand mit der Hardware-Wallet ist vorbereitet. Fahren Sie im Tab „Hardware“ fort.</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -7095,38 +6488,117 @@ Zieladresse eingeben:</translation>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>Eine Zahlung kann nur einen Teil Ihrer Münzen aufnehmen. Senden Sie den Rest mit einer weiteren Zahlung.</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 von %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1 von %2 Bestätigungen</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>Alle Zahlungen</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>Bestätigt</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>Wie diese Node die Coins jedes Blocks prüft und was sie dafür braucht.</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>Noch nichts gesendet oder empfangen.</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>In letzter Zeit nur Mining-Erträge. Ältere Zahlungen stehen unter „Alle Zahlungen“.</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>Letzte Zahlungen</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>Der Anteil der Coins dieser Wallet auf quantenresistenten Adressen (P2MR).</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>Warten auf deine Wallet</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>Was du zuletzt gesendet und empfangen hast.</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>Coins und Halbierung</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>Jeder einzelne wurde geschürft. Keiner wurde vorab erzeugt.</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>Was ein Block im Lauf der Jahre auszahlt. Der gefüllte Teil sind alle bisher geschürften Coins.</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>Mining öffnen</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>%1% des Weges. Ein Block zahlt jetzt %2 DIN und danach %3 DIN.</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>Dieser Computer schürft nicht.</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>%1% der Netzwerkleistung.</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>Im Schnitt ein Block in %1.</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Zuletzt gesehen</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>Dinero Core meldet derzeit Zeitstempel der Peer-Aktivität, nicht die Ping-Latenz je Peer.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Aktivität</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>Peer-Details</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Neue Wallet mit privater Adresse erstellen…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Diese ältere Wallet kann nur öffentliche Münzen aufnehmen und senden.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Diese ältere Wallet behält ihre vorhandenen Adressen. Für neue erstellen Sie mit der Schaltfläche unter dem Guthaben eine neue Wallet daraus.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
     <message>
-        <location filename="../src/marketplacewidget.cpp" line="47"/>
-        <source>&lt;h2&gt;🛒 P2P Marketplace&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🛒 P2P-Marktplatz&lt;/h2&gt;</translation>
-    </message>
-    <message>
         <location filename="../src/marketplacewidget.cpp" line="48"/>
         <source>Loading...</source>
         <translation>Wird geladen …</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="51"/>
-        <source>➕ Create Offer</source>
-        <translation>➕ Angebot erstellen</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="54"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Aktualisieren</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="55"/>
-        <source>📋 My Offers</source>
-        <translation>📋 Meine Angebote</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="56"/>
-        <source>🤝 My Trades</source>
-        <translation>🤝 Meine Geschäfte</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="79"/>
@@ -7137,11 +6609,6 @@ Zieladresse eingeben:</translation>
         <location filename="../src/marketplacewidget.cpp" line="100"/>
         <source>Search offers by keyword...</source>
         <translation>Angebote nach Stichwort suchen …</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="102"/>
-        <source>🔍 Search</source>
-        <translation>🔍 Suchen</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="131"/>
@@ -7162,11 +6629,6 @@ Zieladresse eingeben:</translation>
         <location filename="../src/marketplacewidget.cpp" line="182"/>
         <source>Selected Offer Details</source>
         <translation>Details des gewählten Angebots</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="195"/>
-        <source>📊 View Seller Reputation</source>
-        <translation>📊 Verkäuferreputation ansehen</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="200"/>
@@ -7209,50 +6671,15 @@ Zieladresse eingeben:</translation>
         <translation>&lt;b&gt;Verkäuferreputation:&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/marketplacewidget.cpp" line="229"/>
-        <source>✅ Accept Offer</source>
-        <translation>✅ Angebot annehmen</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="233"/>
-        <source>🔍 View Full Details</source>
-        <translation>🔍 Alle Details anzeigen</translation>
-    </message>
-    <message>
         <location filename="../src/marketplacewidget.cpp" line="252"/>
         <location filename="../src/marketplacewidget.cpp" line="325"/>
         <source>Status:</source>
         <translation>Status:</translation>
     </message>
     <message>
-        <location filename="../src/marketplacewidget.cpp" line="293"/>
-        <source>❌ Cancel Offer</source>
-        <translation>❌ Angebot stornieren</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="297"/>
-        <source>✏️ Update Offer</source>
-        <translation>✏️ Angebot aktualisieren</translation>
-    </message>
-    <message>
         <location filename="../src/marketplacewidget.cpp" line="318"/>
         <source>Role:</source>
         <translation>Rolle:</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="364"/>
-        <source>✅ Complete Trade</source>
-        <translation>✅ Geschäft abschließen</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="368"/>
-        <source>⚠️ Open Dispute</source>
-        <translation>⚠️ Streitfall eröffnen</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="372"/>
-        <source>🔍 View Details</source>
-        <translation>🔍 Details anzeigen</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="390"/>
@@ -7293,11 +6720,6 @@ Zieladresse eingeben:</translation>
         <location filename="../src/marketplacewidget.cpp" line="409"/>
         <source>&lt;b&gt;Rating Distribution:&lt;/b&gt;</source>
         <translation>&lt;b&gt;Bewertungsverteilung:&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="415"/>
-        <source>🔍 View Other User&apos;s Reputation</source>
-        <translation>🔍 Reputation eines anderen Nutzers ansehen</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="529"/>
@@ -7409,6 +6831,81 @@ Zieladresse eingeben:</translation>
         <location filename="../src/marketplacewidget.cpp" line="946"/>
         <source>Accept Offer</source>
         <translation>Angebot annehmen</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Neue Wallet mit privater Adresse</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>„%1“ ist eine ältere Wallet und kann nur öffentliche Münzen aufnehmen. Dinero kann aus demselben Schlüssel eine neue Wallet erstellen. Sie zeigt dieselben öffentlichen Münzen und hat zusätzlich eine private Adresse.
+
+Es wird nichts gesendet, und Ihre alte Wallet bleibt, wie sie ist.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Name der neuen Wallet</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Passwort der alten Wallet</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Leer lassen, wenn sie kein Passwort hat</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Die neue Wallet bekommt dasselbe Passwort.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Neue Wallet erstellen</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Eine Wallet mit diesem Namen ist vorhanden. Wählen Sie einen anderen Namen.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Die neue Wallet wird erstellt…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Das Passwort ist falsch. Nichts wurde geändert.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Die neue Wallet wurde nicht erstellt: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>„%1“ ist fertig und geöffnet. Ihre Node liest jetzt die Chain für sie, das kann eine Weile dauern. Danach zeigt sie dieselben öffentlichen Münzen wie „%2“, und Sie können darin private Münzen empfangen.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Verwenden Sie ab jetzt nur noch die neue Wallet: Eine Zahlung aus einer der beiden gibt auch die Münzen der anderen aus. Behalten Sie die alte Wallet, löschen Sie sie nicht.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Die Wiederherstellungswörter der alten Wallet gelten auch für die neue.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Die alte Wallet hat keine Wiederherstellungswörter, also hat die neue auch keine. Sichern Sie ihre Datei (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN bleiben nur in der alten Wallet: Sie gehören zu Schlüsseln oder Verträgen, die ihr hinzugefügt wurden.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Abbrechen</translation>
     </message>
 </context>
 <context>
@@ -7530,42 +7027,22 @@ Zieladresse eingeben:</translation>
         <translation>Erstellung der Rechnung fehlgeschlagen</translation>
     </message>
     <message>
-        <location filename="../src/paymentswidget.cpp" line="505"/>
-        <source>❌ Failed to create invoice</source>
-        <translation>❌ Rechnung konnte nicht erstellt werden</translation>
-    </message>
-    <message>
         <location filename="../src/paymentswidget.cpp" line="540"/>
         <source>100% ARP</source>
         <translation>100 % ARP</translation>
-    </message>
-    <message>
-        <location filename="../src/paymentswidget.cpp" line="542"/>
-        <source>📌 Pure ARP (pre-launch)</source>
-        <translation>📌 Reines ARP (vor dem Start)</translation>
     </message>
     <message>
         <location filename="../src/paymentswidget.cpp" line="544"/>
         <source>100% Market</source>
         <translation>100 % Markt</translation>
     </message>
-    <message>
-        <location filename="../src/paymentswidget.cpp" line="546"/>
-        <source>📈 Market-driven pricing</source>
-        <translation>📈 Marktgetriebene Preisbildung</translation>
-    </message>
-    <message>
-        <location filename="../src/paymentswidget.cpp" line="553"/>
-        <source>🔄 Blended pricing (transitioning)</source>
-        <translation>🔄 Gemischte Preisbildung (Übergang)</translation>
-    </message>
 </context>
 <context>
     <name>PoolPanel</name>
     <message>
         <location filename="../src/poolpanel.cpp" line="120"/>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 Pool&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Pool&lt;/h2&gt;</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="126"/>
@@ -8016,6 +7493,18 @@ Zieladresse eingeben:</translation>
         <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Der Knoten hat kein gültiges bestätigtes, nicht ausgegebenes Guthaben gemeldet.&lt;/span&gt;</translation>
     </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>Mit dem Pool minen</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>Miner in einem Pool suchen gemeinsam nach Blöcken und teilen jeden Ertrag nach der Arbeit, die jeder geleistet hat. Du bekommst oft kleine Beträge, direkt aus dem Block an deine eigene Adresse. Der Dinero-Pool behält eine Gebühr von 10%.</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>Pool-Mining einrichten</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -8302,11 +7791,6 @@ Chain-Daten löschen und mit einer frischen Synchronisation neu starten?</transl
         <translation>Erstellen Sie eine benannte Wallet aus einer vorhandenen BIP-39-Seed-Phrase</translation>
     </message>
     <message>
-        <location filename="../src/walletwizard.cpp" line="1165"/>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Existing wallet names cannot be overwritten from this wizard.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;Nur zur Wiederherstellung:&lt;/b&gt; Die Wiederherstellung erzeugt eine neue benannte Wallet aus Ihrer Seed-Phrase.&lt;br&gt;&lt;br&gt;Vorhandene Wallet-Namen können über diesen Assistenten nicht überschrieben werden.&lt;br&gt;&lt;br&gt;📱 Import aus der iOS-Wallet: Geben Sie Ihre 12-Wort-Seed-Phrase nur bei einer Migration oder Wiederherstellung unten ein.</translation>
-    </message>
-    <message>
         <location filename="../src/walletwizard.cpp" line="1174"/>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
         <translation>Geben Sie unten Ihre Seed-Phrase ein (ein Wort pro Zeile oder alle in einer Zeile, durch Leerzeichen getrennt):</translation>
@@ -8357,13 +7841,13 @@ able
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1241"/>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ Das Format sieht gültig aus – die vollständige Prüfung erfolgt mit „Weiter“ &gt;</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>Das Format sieht gültig aus – die vollständige Prüfung erfolgt mit „Weiter“ &gt;</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1244"/>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ Ungültige Seed-Phrase (es müssen 12/15/18/21/24 gültige BIP-39-Wörter sein)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>Ungültige Seed-Phrase (es müssen 12/15/18/21/24 gültige BIP-39-Wörter sein)</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1281"/>
@@ -8395,16 +7879,16 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
 Prüfen Sie, ob Sie eine gültige BIP-39-Seed-Phrase mit 12/15/18/21/24 Wörtern eingegeben haben.</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;Nur zur Wiederherstellung:&lt;/b&gt; Aus Ihrer Phrase wird eine neue benannte Wallet erstellt.&lt;br&gt;&lt;br&gt;Sie wird neben den vorhandenen Wallets angelegt. Nichts wird überschrieben.&lt;br&gt;&lt;br&gt;📱 Import aus der iOS-Wallet — Geben Sie die 12 Wörter nur zur Übertragung oder Wiederherstellung unten ein.</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;Nur zur Wiederherstellung:&lt;/b&gt; Aus Ihrer Phrase wird eine neue benannte Wallet erstellt.&lt;br&gt;&lt;br&gt;Sie wird neben den vorhandenen Wallets angelegt. Nichts wird überschrieben.&lt;br&gt;&lt;br&gt;Import aus der iOS-Wallet — Geben Sie die 12 Wörter nur zur Übertragung oder Wiederherstellung unten ein.</translation>
     </message>
     <message>
         <source>Restore Not Complete</source>
         <translation>Wiederherstellung nicht abgeschlossen</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ Der Knoten arbeitet noch an der Wiederherstellung. Den Fortschritt sehen Sie unter „Wallet“. Prüfen Sie gleich die Wallet-Liste, bevor Sie es erneut versuchen.</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>Der Knoten arbeitet noch an der Wiederherstellung. Den Fortschritt sehen Sie unter „Wallet“. Prüfen Sie gleich die Wallet-Liste, bevor Sie es erneut versuchen.</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -8491,19 +7975,14 @@ Sie benötigen es, um Ihre Wallet zu entsperren und Coins zu senden.</translatio
         <translation>Passwort erneut eingeben</translation>
     </message>
     <message>
-        <location filename="../src/walletwizard.cpp" line="1432"/>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; If you forget this password, you&apos;ll need your seed phrase to restore your wallet.</source>
-        <translation>⚠️ &lt;b&gt;Wichtig:&lt;/b&gt; Wenn Sie dieses Passwort vergessen, benötigen Sie Ihre Seed-Phrase, um die Wallet wiederherzustellen.</translation>
-    </message>
-    <message>
         <location filename="../src/walletwizard.cpp" line="1457"/>
-        <source>✅ Passwords match</source>
-        <translation>✅ Passwörter stimmen überein</translation>
+        <source>Passwords match</source>
+        <translation>Passwörter stimmen überein</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1460"/>
-        <source>❌ Passwords don&apos;t match</source>
-        <translation>❌ Die Passwörter stimmen nicht überein</translation>
+        <source>Passwords don&apos;t match</source>
+        <translation>Die Passwörter stimmen nicht überein</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1507"/>
@@ -8534,8 +8013,8 @@ Please try again.</source>
 Bitte versuchen Sie es erneut.</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;Wichtig:&lt;/b&gt; Bewahren Sie Ihre Wiederherstellungsphrase sicher auf. Die Wiederherstellungsphrase stellt Ihre Taproot- und P2MR-Adressen samt Guthaben wieder her. Nur für P2MR-Schlüssel, die aus einer anderen Phrase importiert wurden, benötigen Sie zusätzlich eine Wallet-Sicherung.</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;Wichtig:&lt;/b&gt; Bewahren Sie Ihre Wiederherstellungsphrase sicher auf. Die Wiederherstellungsphrase stellt Ihre Taproot- und P2MR-Adressen samt Guthaben wieder her. Nur für P2MR-Schlüssel, die aus einer anderen Phrase importiert wurden, benötigen Sie zusätzlich eine Wallet-Sicherung.</translation>
     </message>
 </context>
 <context>
@@ -8709,13 +8188,13 @@ Bitte versuchen Sie es erneut.</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="324"/>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ Private Zahlungen sind vom Daemon aktiviert</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>Private Zahlungen sind vom Daemon aktiviert</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="329"/>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 Die Wallet ist gesperrt. Entsperren Sie sie, um mit privaten Zahlungen fortzufahren.</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>Die Wallet ist gesperrt. Entsperren Sie sie, um mit privaten Zahlungen fortzufahren.</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="617"/>
@@ -8892,13 +8371,13 @@ Bitte versuchen Sie es erneut.</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="214"/>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 Liquiditäts-Vault&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Liquiditäts-Vault&lt;/h2&gt;</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="215"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Aktualisieren</translation>
+        <source>Refresh</source>
+        <translation>Aktualisieren</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="222"/>
@@ -9146,18 +8625,18 @@ Bitte versuchen Sie es erneut.</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="451"/>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 Neue Wallet erstellen</translation>
+        <source>Create a new wallet</source>
+        <translation>Neue Wallet erstellen</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="452"/>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ Notfall-Wiederherstellung aus der Seed-Phrase</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>Notfall-Wiederherstellung aus der Seed-Phrase</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="453"/>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 Taproot-Descriptor importieren (fortgeschritten)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>Taproot-Descriptor importieren (fortgeschritten)</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="465"/>
@@ -9269,11 +8748,6 @@ Laden Sie zuerst eine Wallet oder brechen Sie die Einrichtung ab und öffnen Sie
 <context>
     <name>dinero::LightningWidget</name>
     <message>
-        <location filename="../src/lightningwidget.cpp" line="49"/>
-        <source>⚡ Lightning Network</source>
-        <translation>⚡ Lightning-Netzwerk</translation>
-    </message>
-    <message>
         <location filename="../src/lightningwidget.cpp" line="73"/>
         <source>Channel Statistics</source>
         <translation>Kanal-Statistik</translation>
@@ -9363,15 +8837,6 @@ Laden Sie zuerst eine Wallet oder brechen Sie die Einrichtung ab und öffnen Sie
         <translation>Zwangsschließung (Notfall)</translation>
     </message>
     <message>
-        <location filename="../src/lightningwidget.cpp" line="136"/>
-        <location filename="../src/lightningwidget.cpp" line="268"/>
-        <location filename="../src/lightningwidget.cpp" line="304"/>
-        <location filename="../src/lightningwidget.cpp" line="361"/>
-        <location filename="../src/lightningwidget.cpp" line="475"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Aktualisieren</translation>
-    </message>
-    <message>
         <location filename="../src/lightningwidget.cpp" line="160"/>
         <location filename="../src/lightningwidget.cpp" line="180"/>
         <source>Create Invoice</source>
@@ -9421,11 +8886,6 @@ Laden Sie zuerst eine Wallet oder brechen Sie die Einrichtung ab und öffnen Sie
         <location filename="../src/lightningwidget.cpp" line="209"/>
         <source>Invoice will appear here...</source>
         <translation>Die Rechnung erscheint hier …</translation>
-    </message>
-    <message>
-        <location filename="../src/lightningwidget.cpp" line="210"/>
-        <source>📋 Copy Invoice</source>
-        <translation>📋 Rechnung kopieren</translation>
     </message>
     <message>
         <location filename="../src/lightningwidget.cpp" line="212"/>
@@ -9677,21 +9137,6 @@ Dadurch wird eine Schließungstransaktion on-chain erstellt.</translation>
         <location filename="../src/lightningwidget.cpp" line="563"/>
         <source>Force Close Channel</source>
         <translation>Kanal zwangsweise schließen</translation>
-    </message>
-    <message>
-        <location filename="../src/lightningwidget.cpp" line="564"/>
-        <source>⚠️ WARNING: Force closing should only be used in emergencies!
-
-This will broadcast your latest commitment transaction.
-You may lose funds if the peer has a newer state.
-
-Are you absolutely sure?</source>
-        <translation>⚠️ WARNUNG: Eine Zwangsschließung sollte nur im Notfall verwendet werden.
-
-Dabei wird Ihre letzte Commitment-Transaktion gesendet.
-Sie können Mittel verlieren, wenn die Gegenstelle einen neueren Stand hat.
-
-Sind Sie ganz sicher?</translation>
     </message>
     <message>
         <location filename="../src/lightningwidget.cpp" line="595"/>
@@ -11092,6 +10537,26 @@ Zuletzt übersprungen — ein Knoten hatte keine nutzbare Adresse.</translation>
         <source>Ban 24 hours</source>
         <translation>24 Stunden sperren</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>Qualität</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Richtung</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>Peer</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Blöcke</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::TopologySection</name>
@@ -11547,10 +11012,6 @@ Code: %1</translation>
         <translation>Wallet öffnen, um das Guthaben zu sehen</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>Zum Laden der Transaktionen „Aktivität“ öffnen</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>Inaktiv</translation>
     </message>
@@ -11835,26 +11296,6 @@ Code: %1</translation>
         <translation>Anpassen</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>Aktivität</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>Letzte Aktivitäten</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>Netzwerk und Konsens</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>Knoten und Belohnungen</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>Blöcke und Ressourcen</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>Letzte Warnungen</translation>
     </message>
@@ -12047,10 +11488,6 @@ Code: %1</translation>
         <translation>Offline · Zuletzt geprüft %1 · Kann gesperrtes Guthaben enthalten</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>Zuletzt geladen · %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>Navigation einklappen</translation>
     </message>
@@ -12065,6 +11502,30 @@ Code: %1</translation>
     <message>
         <source>Cancel</source>
         <translation>Abbrechen</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>Zahlungen und Erträge</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>Prüfung</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>Netzwerk live</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>Peers und Mining</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>Coins und Mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>Node-Betrieb</translation>
     </message>
 </context>
 <context>
@@ -12791,28 +12252,28 @@ Die Taproot-Adressen sind wiederhergestellt. Öffnen Sie für P2MR-Guthaben „W
         <translation>Wallet „%1“ wiederhergestellt. Der erneute Scan der Blockchain ist fehlgeschlagen%2. Guthaben und Verlauf können unvollständig sein. Öffnen Sie „Wallet“ und klicken Sie auf „Wallet erneut scannen“.</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ Wiederherstellung abgeschlossen. Verlauf und P2MR-Adressen der Wallet wurden bis zu 20 ungenutzten Adressen in Folge geprüft.</translation>
+        <source>Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>Wiederherstellung abgeschlossen. Verlauf und P2MR-Adressen der Wallet wurden bis zu 20 ungenutzten Adressen in Folge geprüft.</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 Wiederherstellung unvollständig. Entsperren Sie die Wallet, um Verlauf und P2MR-Guthaben zu finden. Bis dahin können Beträge unvollständig sein.</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>Wiederherstellung unvollständig. Entsperren Sie die Wallet, um Verlauf und P2MR-Guthaben zu finden. Bis dahin können Beträge unvollständig sein.</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ Wiederherstellung läuft. Verlauf und P2MR-Guthaben werden gesucht. Guthaben kann bis zum Abschluss unvollständig sein.</translation>
+        <source>Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>Wiederherstellung läuft. Verlauf und P2MR-Guthaben werden gesucht. Guthaben kann bis zum Abschluss unvollständig sein.</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ Wiederherstellung unterbrochen, bevor alle Mittel gefunden wurden. Entsperren Sie die Wallet bei Bedarf und klicken Sie auf „Wallet erneut scannen“.</translation>
+        <source>The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>Wiederherstellung unterbrochen, bevor alle Mittel gefunden wurden. Entsperren Sie die Wallet bei Bedarf und klicken Sie auf „Wallet erneut scannen“.</translation>
     </message>
     <message>
-        <source>⚠️ This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ Dieser Wallet fehlt der P2MR-Hauptschlüssel. Die Phrase kann das P2MR-Guthaben nicht wiederherstellen. Verwenden Sie Ihre Wallet-Sicherung.</translation>
+        <source>This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>Dieser Wallet fehlt der P2MR-Hauptschlüssel. Die Phrase kann das P2MR-Guthaben nicht wiederherstellen. Verwenden Sie Ihre Wallet-Sicherung.</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ Wiederherstellung unvollständig%1. Entsperren Sie die Wallet bei Bedarf und klicken Sie auf „Wallet erneut scannen“.</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>Wiederherstellung unvollständig%1. Entsperren Sie die Wallet bei Bedarf und klicken Sie auf „Wallet erneut scannen“.</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -12877,8 +12338,8 @@ Die Taproot-Adressen sind wiederhergestellt. Öffnen Sie für P2MR-Guthaben „W
         <translation>Warten auf den Abschluss des Daemon-Starts …</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ Mit dem Daemon verbunden</translation>
+        <source>Connected to daemon</source>
+        <translation>Mit dem Daemon verbunden</translation>
     </message>
 </context>
 <context>
@@ -12928,7 +12389,105 @@ Die Taproot-Adressen sind wiederhergestellt. Öffnen Sie für P2MR-Guthaben „W
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>Neueste Blöcke</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Block %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>Transaktionen: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>Dieser Block hat dir %1 ausgezahlt</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>Nächster Block</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>Suche läuft</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>Abgleich</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>PEERS</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>Netzwerk live</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>Netzwerkleistung</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>Wartende Zahlungen</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>Blockbelohnung</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Nächste Halbierung</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>Warten auf deine Node</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>Abgleich %1%, noch %2 Blöcke</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>Suche nach neueren Blöcken</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Aktuell</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>BLOCKHÖHE</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 eingehend</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 ausgehend</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>Alle Peers anzeigen</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>Deine Node</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Netzwerk</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>PEERS</translation>

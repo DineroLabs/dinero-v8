@@ -398,17 +398,6 @@ void DesktopShell::refreshed(){
                                    : tr("Offline · Last checked %1  ·  May include locked funds")).arg(time));
         }else hint->setText(bound?tr("Waiting for a current wallet balance"):tr("Open a wallet to view your balance"));
     }
-    if(latest){
-        auto* table=win->tblTransactions_;
-        int last=-1;
-        if(ready)for(int i=0;i<table->rowCount();i++) {
-            auto* time=table->item(i,0);
-            if(time && (last<0||time->data(Qt::UserRole).toLongLong()>table->item(last,0)->data(Qt::UserRole).toLongLong()))last=i;
-        }
-        QStringList parts;
-        if(last>=0)for(int c:{0,1,2,3,5})if(table->item(last,c))parts<<table->item(last,c)->text();
-        latest->setText(parts.isEmpty()?tr("Open Activity to load transactions"):tr("Latest loaded   ·   %1").arg(parts.join("   ")));
-    }
     if(rate){
         const double hashes=win->currentHashrate();
         const bool measured=win->isMiningLocal()&&std::isfinite(hashes)&&hashes>0.;
@@ -466,9 +455,15 @@ void DesktopShell::openNode(){
         s.app_uptime=std::chrono::seconds(owner->appUptimeSeconds());
         return s;
     });
+    panel->addDiagnosticsPage(win->validationPage(),tr("Validation"));
     panel->resize(660,780);
     panel->show();
     panel->start();
+}
+
+void DesktopShell::openPeers(){
+    openNode();
+    if(auto* panel=qobject_cast<dinero::qt::dashboard::MyNodeDashboard*>(nodeWindow.data()))panel->showPeers();
 }
 
 void DesktopShell::setMiningFullscreenUi(bool fullscreen) {

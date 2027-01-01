@@ -4016,7 +4016,9 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_p2p_manager_ts1_integration.cpp)
   )
 
   # Register with CTest
-  add_test(NAME P2PManager_TS1_Integration COMMAND test_p2p_manager_ts1_integration)
+  add_test(NAME P2PManager_TS1_Integration COMMAND test_p2p_manager_ts1_integration --gtest_filter=-StuckPeer.*)
+  add_test(NAME P2PManagerStuckPeer COMMAND test_p2p_manager_ts1_integration --gtest_filter=StuckPeer.*)
+  set_tests_properties(P2PManagerStuckPeer PROPERTIES LABELS "p2p;p2p-threading-smoke" TIMEOUT 60)
   add_test(NAME OrchardPeerCutoff COMMAND test_p2p_manager_ts1_integration --gtest_filter=OrchardPeerCutoff.*:ReleasePeerCutoff.*)
   set_tests_properties(OrchardPeerCutoff PROPERTIES LABELS "p2p;orchard;mandatory" TIMEOUT 30)
 
@@ -6110,6 +6112,11 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/daemon/test_assumeutxo_replay.cpp)
   configure_file(
     "${CMAKE_SOURCE_DIR}/rust/orchard_backend/tests/fixtures/candidate-envelope.bin"
     "${CMAKE_CURRENT_BINARY_DIR}/orchard-transaction-rpc-fixtures/candidate-envelope.bin" COPYONLY)
+  # __FILE__ is repository-relative in reproducible builds. Stage the
+  # restore test's input alongside the other fixtures used by this target.
+  configure_file(
+    "${CMAKE_SOURCE_DIR}/resources/schema/wallet_schema.sql"
+    "${CMAKE_CURRENT_BINARY_DIR}/orchard-transaction-rpc-fixtures/wallet_schema.sql" COPYONLY)
   target_compile_definitions(test_assumeutxo_replay PRIVATE
     DINERO_TEST_REAL_VAULT_RUNTIME=1
     DINERO_WALLET_RAW_ORCHARD=$<TARGET_EXISTS:dinero_orchard_backend>
@@ -19095,6 +19102,12 @@ if(UNIX AND TARGET dinerod)
     ${CMAKE_SOURCE_DIR}/tests/integration/test_address_history_legacy.py $<TARGET_FILE:dinerod>)
   set_tests_properties(AddressHistoryCoverage PROPERTIES
     TIMEOUT 300 RUN_SERIAL TRUE LABELS "rpc;wallet;regression;mandatory")
+  # Asked to stop at every step of the start: the node ends by itself and the
+  # next start finds its chain and wallet again.
+  add_test(NAME NodeStartStop COMMAND python3
+    ${CMAKE_SOURCE_DIR}/tests/integration/test_start_stop.py $<TARGET_FILE:dinerod>)
+  set_tests_properties(NodeStartStop PROPERTIES
+    TIMEOUT 900 RUN_SERIAL TRUE LABELS "daemon;storage;regression;mandatory")
   add_test(NAME WalletSyncRpcConcurrency COMMAND python3
     ${CMAKE_SOURCE_DIR}/tests/integration/test_wallet_sync_rpc_concurrency.py $<TARGET_FILE:dinerod>)
   set_tests_properties(WalletSyncRpcConcurrency PROPERTIES

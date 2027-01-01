@@ -72,6 +72,7 @@
 #include "daemon/chainstate_commit_batch.h"
 #include "daemon/coinbase_readback_gate.h"  // maturity gate for coinbase read-back
 #include "common/crash_injection.h"
+#include "common/startup.h"
 #include "rpc/longpoll_notifier.h"  // Server-side long-poll signaling for getblocktemplate
 #include "rpc/v7_pq_handlers.h"   // v8.2.4: native v3 P2MR pool fill
 #include <openssl/crypto.h>
@@ -4445,6 +4446,15 @@ bool ChainstateService::Start() {
         uint32_t candidates_seeded = 0;
         uint32_t invalid_descendants_backfilled = 0;
         for (uint32_t h = 0; h <= height; ++h) {
+            if (h % 1024 == 0 || h == height) {
+                // Nothing is active yet, and the next start opens the chain
+                // from the beginning again.
+                if (h > 0 && startup::StopRequested()) {
+                    logger_->info("[ChainstateService] Asked to stop while opening the chain");
+                    return false;
+                }
+                startup::Progress("blocks", h, height);
+            }
             auto hash_result = chain_db_->getBlockHashByHeight(h);
             if (hash_result.status() != Status::Ok) continue;
 
@@ -4463,7 +4473,11 @@ bool ChainstateService::Start() {
                 continue;
             }
 
-            CBlockIndex* idx = AddBlockIndex(header, h);
+            CBlockIndex* idx = nullptr;
+            {
+                const QuietInfo quiet;
+                idx = AddBlockIndex(header, h);
+            }
             if (idx) {
                 loaded++;
                 if (recovered_header_from_body) {
@@ -16568,7 +16582,13 @@ bool ChainstateService::InitOrchardSnapshotStorage() {
             startup_context?startup_context->header_store.get():nullptr);
         ChainWriteToken recovery_token;
         (void)OrchardSnapshotStore::RecoverBaseMarkers(activation_mutex_,*chain_db_,recovery_token,*verification);
-        auto publication=OrchardSnapshotStore::Restore(activation_mutex_,*chain_db_,*verification);
+        const consensus::OrchardSnapshotStop stop(startup::g_stop_requested);
+        auto publication=OrchardSnapshotStore::Restore(activation_mutex_,*chain_db_,*verification,stop,
+            [](uint64_t done,uint64_t total){
+                startup::Progress("snapshot",done,total);
+                if(done==total)startup::Progress("state"); // Nothing countable: the proof, then the newest state.
+            });
+        stop.Check();
         const auto authenticated_db_fence=chain_db_->startupWriteFence();
         const auto& proof=*publication.reads.baseline;
         auto saved=std::make_unique<OrchardSnapshotStartupState>();saved->base=*base;saved->state=proof.state;
@@ -16619,7 +16639,8 @@ bool ChainstateService::InitOrchardSnapshotStorage() {
             compact_startup_=std::move(compact);
         } else {
             const auto prior=header_chain_selector_;header_chain_selector_=verification;
-            saved->tip=EnsureHeaderBranchIndexed(tip->hash,false);header_chain_selector_=prior;
+            {const QuietInfo quiet;saved->tip=EnsureHeaderBranchIndexed(tip->hash,false,stop);}
+            header_chain_selector_=prior;
             if(!saved->tip)throw std::runtime_error("v6 permanent selected index unavailable");
             for(const auto& entry:history) {
                 auto* index=FindBlockIndex(entry.header.GetHash());const auto metadata=chain_db_->getHeaderMetadata(index->hash);
@@ -16729,7 +16750,7 @@ bool ChainstateService::StartOrchardSnapshotStorage() {
                     std::to_string(fence_matches)+", base="+std::to_string(base_matches)+
                     ", ancestry="+std::to_string(ancestry_matched)+")");
                 auto checked=OrchardSnapshotStore::Restore(activation_mutex_,*chain_db_,*header_chain_selector_,
-                    startup.reads);
+                    startup.reads,consensus::OrchardSnapshotStop(startup::g_stop_requested));
                 if(bool(checked.compact)!=bool(compact_startup_))return false;
             }
         }

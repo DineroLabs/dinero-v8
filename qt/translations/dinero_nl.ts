@@ -291,10 +291,6 @@
         <translation>Open een wallet om je saldo te bekijken</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>Open Activiteit om transacties te laden</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>Inactief</translation>
     </message>
@@ -575,26 +571,6 @@
         <translation>Aanpassen</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>Activiteit</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>Recente activiteit</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>Netwerk en consensus</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>Node en beloningen</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>Blokken en bronnen</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>Recente waarschuwingen</translation>
     </message>
@@ -787,10 +763,6 @@
         <translation>Offline · Laatst gecontroleerd %1  ·  Kan geblokkeerd geld bevatten</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>Laatst geladen   ·   %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>Navigatie inklappen</translation>
     </message>
@@ -801,6 +773,105 @@
     <message>
         <source>Close</source>
         <translation>Sluiten</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Annuleren</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>Betalingen en beloningen</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>Validatie</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>Netwerk live</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>Peers en minen</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>Munten en mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>Werking van de node</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Nieuwe wallet met een privéadres</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” is een oudere wallet en kan alleen openbare munten bevatten. Dinero kan met dezelfde sleutel een nieuwe wallet maken. Die toont dezelfde openbare munten en heeft ook een privéadres.
+
+Er wordt niets verzonden en je oude wallet blijft zoals hij is.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Naam van de nieuwe wallet</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Wachtwoord van de oude wallet</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Laat leeg als hij geen wachtwoord heeft</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>De nieuwe wallet krijgt hetzelfde wachtwoord.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Nieuwe wallet maken</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Er bestaat al een wallet met die naam. Kies een andere naam.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>De nieuwe wallet wordt gemaakt…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Het wachtwoord is onjuist. Er is niets gewijzigd.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>De nieuwe wallet is niet gemaakt: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” is klaar en geopend. Je node leest nu de keten ervoor, dat kan even duren. Daarna toont hij dezelfde openbare munten als “%2” en kun je er privémunten in ontvangen.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Gebruik vanaf nu alleen de nieuwe wallet: een betaling uit een van de twee geeft ook de munten van de andere uit. Bewaar de oude wallet, verwijder hem niet.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>De herstelwoorden van de oude wallet gelden ook voor de nieuwe.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>De oude wallet heeft geen herstelwoorden, dus de nieuwe ook niet. Maak een back-up van het bestand (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN blijft alleen in de oude wallet: het hoort bij sleutels of contracten die eraan zijn toegevoegd.</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -988,8 +1059,8 @@
         <translation>Verbinding maken…</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Compatibiliteit van herstelzin en adressen</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Compatibiliteit van herstelzin en adressen</translation>
     </message>
     <message>
         <source>Connected</source>
@@ -1010,10 +1081,6 @@
     <message>
         <source>Receive</source>
         <translation>Ontvangen</translation>
-    </message>
-    <message>
-        <source>Activity</source>
-        <translation>Activiteit</translation>
     </message>
     <message>
         <source>Close</source>
@@ -1056,8 +1123,8 @@
         <translation>Verbindingsprobleem</translation>
     </message>
     <message>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 Opnieuw proberen de blockchain te scannen…</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>Opnieuw proberen de blockchain te scannen…</translation>
     </message>
     <message>
         <source>Daemon stopped</source>
@@ -1132,14 +1199,6 @@
         <translation>Wallet versleutelen</translation>
     </message>
     <message>
-        <source>Network Info</source>
-        <translation>Netwerkgegevens</translation>
-    </message>
-    <message>
-        <source>v7 Consensus Health</source>
-        <translation>Status v7-consensus</translation>
-    </message>
-    <message>
         <source>Utreexo Validation</source>
         <translation>Utreexo-validatie</translation>
     </message>
@@ -1178,18 +1237,6 @@
     <message>
         <source>Latest Blocks</source>
         <translation>Nieuwste blokken</translation>
-    </message>
-    <message>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>Nieuwste blokken van je node. Dubbelklik op een blok om het in de verkenner te openen.</translation>
-    </message>
-    <message>
-        <source>Open Explorer</source>
-        <translation>Verkenner openen</translation>
-    </message>
-    <message>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>Zoek blokken, transacties en adressen in een apart venster.</translation>
     </message>
     <message>
         <source>Node operation</source>
@@ -1252,12 +1299,8 @@
         <translation>Geen openstaande transacties op deze lokale node</translation>
     </message>
     <message>
-        <source>🌐 Peers</source>
-        <translation>🌐 Peers</translation>
-    </message>
-    <message>
-        <source>0 peers</source>
-        <translation>0 peers</translation>
+        <source>Peers</source>
+        <translation>Peers</translation>
     </message>
     <message>
         <source>Observed through this local node's P2P connection.
@@ -1278,24 +1321,20 @@ Toont — voor peers met oudere versies die dit niet melden.</translation>
         <translation>Mijn miningbeloningen</translation>
     </message>
     <message>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ Recente waarschuwingen</translation>
+        <source>Recent Alerts</source>
+        <translation>Recente waarschuwingen</translation>
     </message>
     <message>
         <source>No recent alerts</source>
         <translation>Geen recente waarschuwingen</translation>
     </message>
     <message>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 Meetgegevens exporteren (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>Meetgegevens exporteren (JSON/CSV)</translation>
     </message>
     <message>
         <source>Overview</source>
         <translation>Overzicht</translation>
-    </message>
-    <message>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 Wallet opnieuw scannen</translation>
     </message>
     <message>
         <source>If balance/history looks wrong, rescan blockchain for this wallet.</source>
@@ -1314,12 +1353,8 @@ Toont — voor peers met oudere versies die dit niet melden.</translation>
         <translation>Over de compatibiliteit van de herstelzin</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;Bewaar een back-up van je wallet en je herstelzin.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Je BIP39-herstelzin&lt;/b&gt; herstelt BIP86 Taproot-adressen (&lt;code&gt;din1p...&lt;/code&gt;) in ondersteunde desktop- en mobiele wallets. &lt;b&gt;P2MR&lt;/b&gt;-adressen (&lt;code&gt;din1r...&lt;/code&gt;) gebruiken kwantumveilige sleutels die uit dezelfde herstelzin zijn afgeleid. Met die zin herstel je dus ook deze sleutels en het bijbehorende geld. Bij herstel worden P2MR-adressen gecontroleerd tot er 20 ongebruikte op rij zijn gevonden. Alleen P2MR-sleutels die vanuit een andere herstelzin zijn geïmporteerd ontbreken in deze zin. Bewaar daarvoor een back-up van je wallet.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt-wallet) - volledige node, mining, Taproot, kwantumveilig ontvangen en uitgeven met P2MR&lt;br&gt;✅ Mobiel - Taproot-betalingen met dezelfde herstelzin in ondersteunde apps</translation>
-    </message>
-    <message>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 Back-up van herstelzin / Mobiel herstel</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Bewaar een back-up van je wallet en je herstelzin.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Je BIP39-herstelzin&lt;/b&gt; herstelt BIP86 Taproot-adressen (&lt;code&gt;din1p...&lt;/code&gt;) in ondersteunde desktop- en mobiele wallets. &lt;b&gt;P2MR&lt;/b&gt;-adressen (&lt;code&gt;din1r...&lt;/code&gt;) gebruiken kwantumveilige sleutels die uit dezelfde herstelzin zijn afgeleid. Met die zin herstel je dus ook deze sleutels en het bijbehorende geld. Bij herstel worden P2MR-adressen gecontroleerd tot er 20 ongebruikte op rij zijn gevonden. Alleen P2MR-sleutels die vanuit een andere herstelzin zijn geïmporteerd ontbreken in deze zin. Bewaar daarvoor een back-up van je wallet.&lt;br&gt;&lt;br&gt;Desktop (Qt-wallet) - volledige node, mining, Taproot, kwantumveilig ontvangen en uitgeven met P2MR&lt;br&gt;Mobiel - Taproot-betalingen met dezelfde herstelzin in ondersteunde apps</translation>
     </message>
     <message>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
@@ -1454,8 +1489,8 @@ Kies privé of transparant op het tabblad Verzenden.</translation>
         <translation>Contracten zijn programmeerbare bestedingsregels voor je geld. Kluizen leggen geld vast volgens een specifiek sjabloon. Tijdsloten geven het na een bepaalde tijd vrij. Hier kun je openbare covenants aanmaken, financieren en volgen en het geld ervan uitgeven. Openbare covenants vereisen een bijbehorende hersteldescriptor. Privécovenants worden hersteld uit versleutelde financieringsnotities en vereisen afzonderlijke activering op het netwerk.</translation>
     </message>
     <message>
-        <source>📤 Send / Convert</source>
-        <translation>📤 Verzenden / Omzetten</translation>
+        <source>Send / Convert</source>
+        <translation>Verzenden / Omzetten</translation>
     </message>
     <message>
         <source>Public payments use transparent funds. Private payments and conversions open the Shielded composer, subject to network activation. Covenants currently use public or private funds through their respective covenant controls.</source>
@@ -1698,9 +1733,9 @@ Bedragen en ontvangers zijn openbaar. Kies privécovenants voor betalingen aan �
         <translation>Minen</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ Minen&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Miner via de opdrachtregel gebruiken:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Genereer een adres op het tabblad Wallet&lt;/p&gt;&lt;p&gt;2. Voer uit in de terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;Minen&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Miner via de opdrachtregel gebruiken:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Genereer een adres op het tabblad Wallet&lt;/p&gt;&lt;p&gt;2. Voer uit in de terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -1946,12 +1981,8 @@ Solopool = de miner bezit de coinbase van het blok, maar krijgt alleen iets als 
         <translation>Taken:</translation>
     </message>
     <message>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 Verbonden peers</translation>
-    </message>
-    <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Vernieuwen</translation>
+        <source>Connected Peers</source>
+        <translation>Verbonden peers</translation>
     </message>
     <message>
         <source>Refresh peer list from daemon</source>
@@ -1986,40 +2017,40 @@ Solopool = de miner bezit de coinbase van het blok, maar krijgt alleen iets als 
         <translation>Bereikbaarheid: controleren</translation>
     </message>
     <message>
-        <source>❌ Disconnect</source>
-        <translation>❌ Verbinding verbreken</translation>
+        <source>Disconnect</source>
+        <translation>Verbinding verbreken</translation>
     </message>
     <message>
         <source>Disconnect from selected peer</source>
         <translation>Verbinding met geselecteerde peer verbreken</translation>
     </message>
     <message>
-        <source>🚫 Ban</source>
-        <translation>🚫 Blokkeren</translation>
+        <source>Ban</source>
+        <translation>Blokkeren</translation>
     </message>
     <message>
         <source>Ban selected peer (blocks reconnection)</source>
         <translation>Geselecteerde peer blokkeren (voorkomt opnieuw verbinden)</translation>
     </message>
     <message>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 Alle peers opnieuw verbinden</translation>
+        <source>Reconnect All</source>
+        <translation>Alle peers opnieuw verbinden</translation>
     </message>
     <message>
         <source>Disconnect and reconnect all peers (refreshes peer heights)</source>
         <translation>Verbinding met alle peers verbreken en herstellen (vernieuwt de blokhoogten)</translation>
     </message>
     <message>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 Diagnostiek kopiëren</translation>
+        <source>Copy Diagnostics</source>
+        <translation>Diagnostiek kopiëren</translation>
     </message>
     <message>
         <source>Copy P2P status, port mapping, advertised addresses, and peers</source>
         <translation>P2P-status, poorttoewijzing, aangekondigde adressen en peers kopiëren</translation>
     </message>
     <message>
-        <source>📋 Block Template</source>
-        <translation>📋 Bloksjabloon</translation>
+        <source>Block Template</source>
+        <translation>Bloksjabloon</translation>
     </message>
     <message>
         <source>Fetch latest block template from daemon</source>
@@ -2090,12 +2121,12 @@ Solopool = de miner bezit de coinbase van het blok, maar krijgt alleen iets als 
         <translation>Later</translation>
     </message>
     <message>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ Instellingen en back-up</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>Instellingen en back-up</translation>
     </message>
     <message>
-        <source>📁 Node Runtime</source>
-        <translation>📁 Nodebeheer</translation>
+        <source>Node Runtime</source>
+        <translation>Nodebeheer</translation>
     </message>
     <message>
         <source>Start Daemon</source>
@@ -2142,12 +2173,12 @@ Solopool = de miner bezit de coinbase van het blok, maar krijgt alleen iets als 
         <translation>Database: -</translation>
     </message>
     <message>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 Gegevensmap openen</translation>
+        <source>Open Data Directory</source>
+        <translation>Gegevensmap openen</translation>
     </message>
     <message>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ Blockchaindatabase openen</translation>
+        <source>Open Chain Database</source>
+        <translation>Blockchaindatabase openen</translation>
     </message>
     <message>
         <source>Reset Daemon Path</source>
@@ -2170,8 +2201,8 @@ Solopool = de miner bezit de coinbase van het blok, maar krijgt alleen iets als 
         <translation>Netwerk en privacy</translation>
     </message>
     <message>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 Ontwikkelaarsmenu</translation>
+        <source>Developer Menu</source>
+        <translation>Ontwikkelaarsmenu</translation>
     </message>
     <message>
         <source>Advanced local daemon controls, reconnect tools, and runtime diagnostics. Hidden by default so the main wallet stays calm.</source>
@@ -2194,12 +2225,12 @@ Solopool = de miner bezit de coinbase van het blok, maar krijgt alleen iets als 
         <translation>Gebruik deze opties om het starten van de daemon, verbindingsherstel of de lokale werking te testen.</translation>
     </message>
     <message>
-        <source>💾 Backup</source>
-        <translation>💾 Back-up</translation>
+        <source>Backup</source>
+        <translation>Back-up</translation>
     </message>
     <message>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 Back-up van walletgegevens maken</translation>
+        <source>Backup Wallet Data</source>
+        <translation>Back-up van walletgegevens maken</translation>
     </message>
     <message>
         <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
@@ -2248,10 +2279,6 @@ Solopool = de miner bezit de coinbase van het blok, maar krijgt alleen iets als 
     <message>
         <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>Kopieert wallets/, hd_wallet/, het walletregister en de lokale SV2-poolsleutel nadat de daemon is gestopt.</translation>
-    </message>
-    <message>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ Back-up van blockchaingegevens maken</translation>
     </message>
     <message>
         <source>Backup blockchain/, blocks/, and headers/ from the daemon data directory.</source>
@@ -2442,32 +2469,24 @@ Ontvangstadressen voor mobiel gebruik worden afgeleid van dezelfde BIP39-herstel
         <translation>Gereed. Contract aanmaken toont een laatste bevestiging voordat er iets wordt verzonden.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Transparant saldo hersteld · Openbaar verzenden ondersteund · Orchard-/privébewerkingen niet beschikbaar</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Deze herstelde wallet gebruikt zijn bestaande adressen tot de registratie bij Orchard is voltooid.</translation>
     </message>
     <message>
         <source>Generating...</source>
         <translation>Genereren…</translation>
     </message>
     <message>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ Nieuw adres gegenereerd!</translation>
+        <source>New address generated successfully!</source>
+        <translation>Nieuw adres gegenereerd!</translation>
     </message>
     <message>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ Het genereren van het adres leverde een leeg resultaat op</translation>
+        <source>Address generation returned empty result</source>
+        <translation>Het genereren van het adres leverde een leeg resultaat op</translation>
     </message>
     <message>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ Privéontvangstadressen worden door de wallet gegenereerd. Kopieer het adres direct of bekijk de onderliggende Taproot-gegevens hierboven.</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>Privéontvangstadressen worden door de wallet gegenereerd. Kopieer het adres direct of bekijk de onderliggende Taproot-gegevens hierboven.</translation>
     </message>
     <message>
         <source>Address copied to clipboard!</source>
@@ -2502,20 +2521,20 @@ Ontvangstadressen voor mobiel gebruik worden afgeleid van dezelfde BIP39-herstel
         <translation>Wallet geselecteerd, saldo actueel</translation>
     </message>
     <message>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ Walletscan voltooid</translation>
+        <source>Wallet scan complete</source>
+        <translation>Walletscan voltooid</translation>
     </message>
     <message>
         <source>Wallet Scan Failed</source>
         <translation>Walletscan mislukt</translation>
     </message>
     <message>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ Transactie verzonden!</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>Transactie verzonden!</translation>
     </message>
     <message>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ Transactie aangemaakt en ondertekend! Uitzenden…</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>Transactie aangemaakt en ondertekend! Uitzenden…</translation>
     </message>
     <message>
         <source>Average fee rate, una per virtual byte</source>
@@ -2532,18 +2551,6 @@ Ontvangstadressen voor mobiel gebruik worden afgeleid van dezelfde BIP39-herstel
     <message>
         <source>Local node returned an invalid response</source>
         <translation>De lokale node gaf een ongeldig antwoord</translation>
-    </message>
-    <message>
-        <source>Poor connectivity</source>
-        <translation>Slechte verbinding</translation>
-    </message>
-    <message>
-        <source>Good connectivity</source>
-        <translation>Goede verbinding</translation>
-    </message>
-    <message>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>Dinero Core meldt momenteel tijdstippen van peeractiviteit, zonder de pinglatentie per peer.</translation>
     </message>
     <message>
         <source>No wallet loaded</source>
@@ -2610,10 +2617,6 @@ Ontvangstadressen voor mobiel gebruik worden afgeleid van dezelfde BIP39-herstel
         <translation>Dubbelklik om een label toe te voegen</translation>
     </message>
     <message>
-        <source>📋 Copy</source>
-        <translation>📋 Kopiëren</translation>
-    </message>
-    <message>
         <source>Addresses are unavailable. Reload to try again.</source>
         <translation>Adressen niet beschikbaar. Laad opnieuw om het nogmaals te proberen.</translation>
     </message>
@@ -2654,8 +2657,8 @@ Ontvangstadressen voor mobiel gebruik worden afgeleid van dezelfde BIP39-herstel
         <translation>Welkom bij Dinero</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 Welkom bij Dinero!&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Welkom bij Dinero!&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Daemon start failed</source>
@@ -2928,8 +2931,8 @@ Miningbeloningen worden naar het Taproot-adres van je wallet gestuurd.</translat
         <translation>0 hashes</translation>
     </message>
     <message>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ GPU initialiseren…</translation>
+        <source>GPU Initializing...</source>
+        <translation>GPU initialiseren…</translation>
     </message>
     <message>
         <source>Pool Endpoint Required</source>
@@ -2966,8 +2969,8 @@ Stel het pooleindpunt in op het tabblad Minen, bijvoorbeeld:
         <translation>Miner niet gevonden</translation>
     </message>
     <message>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ Initialiseren…</translation>
+        <source>Initializing...</source>
+        <translation>Initialiseren…</translation>
     </message>
     <message>
         <source>Pool mode requires a Stratum endpoint.
@@ -3074,8 +3077,8 @@ Gebruik dit als saldo of geschiedenis lijkt te ontbreken.
 Dit kan enige tijd duren en bepaalde walletfuncties blokkeren tot de scan klaar is.</translation>
     </message>
     <message>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ Wallet niet gesynchroniseerd met de blockchain. De gekozen inputs ontbreken in de actieve UTXO-set. Scan de wallet opnieuw en probeer het nogmaals.</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>Wallet niet gesynchroniseerd met de blockchain. De gekozen inputs ontbreken in de actieve UTXO-set. Scan de wallet opnieuw en probeer het nogmaals.</translation>
     </message>
     <message>
         <source>Wallet Out Of Sync</source>
@@ -3268,11 +3271,11 @@ Doorgaan?</translation>
         <translation>Daemon gestopt</translation>
     </message>
     <message>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click 'Start Daemon' when ready to restart.</source>
-        <translation>✅ Alle daemonprocessen zijn gestopt
+        <translation>Alle daemonprocessen zijn gestopt
 
 Databasebestanden ontgrendeld.
 Klik op ‘Daemon starten’ wanneer je opnieuw wilt starten.</translation>
@@ -3298,11 +3301,11 @@ Klik op ‘Daemon starten’ wanneer je opnieuw wilt starten.</translation>
         <translation>Wallet niet versleuteld</translation>
     </message>
     <message>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ De wallet is niet versleuteld.
+        <translation>De wallet is niet versleuteld.
 
 Ontgrendelen is niet nodig.
 Kies Wallet versleutelen om je privésleutels te beschermen.</translation>
@@ -3332,12 +3335,12 @@ Kies Wallet versleutelen om je privésleutels te beschermen.</translation>
         <translation>Vergrendeld</translation>
     </message>
     <message>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 Wallet vergrendeld!
+        <translation>Wallet vergrendeld!
 
 • Taproot-ondertekening is nu uitgeschakeld
 • Privésleutels zijn beveiligd
@@ -3364,8 +3367,8 @@ Kies Wallet versleutelen om je privésleutels te beschermen.</translation>
         <translation>Van wallet wisselen</translation>
     </message>
     <message>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ Selecteer of ontgrendel een wallet om transacties te verzenden</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>Selecteer of ontgrendel een wallet om transacties te verzenden</translation>
     </message>
     <message>
         <source>Wallet Switch Blocked</source>
@@ -3444,20 +3447,20 @@ Kies Wallet versleutelen om je privésleutels te beschermen.</translation>
         <translation>Een nieuw Taproot-ontvangstadres genereren (din1p...)</translation>
     </message>
     <message>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ Maak of herstel een wallet om transacties te verzenden</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>Maak of herstel een wallet om transacties te verzenden</translation>
     </message>
     <message>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 Blockchain opnieuw scannen… Even geduld.</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>Blockchain opnieuw scannen… Even geduld.</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 Wallet vergrendeld. Ontgrendel om transacties te verzenden.</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>Wallet vergrendeld. Ontgrendel om transacties te verzenden.</translation>
     </message>
     <message>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ Wallet ontgrendeld. Klaar om transacties te verzenden.</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>Wallet ontgrendeld. Klaar om transacties te verzenden.</translation>
     </message>
     <message>
         <source>Unlock wallet to use your Taproot address</source>
@@ -3468,7 +3471,7 @@ Kies Wallet versleutelen om je privésleutels te beschermen.</translation>
         <translation>Gebruik het eerste Taproot-ontvangstadres van je wallet</translation>
     </message>
     <message>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -3477,7 +3480,7 @@ Kies Wallet versleutelen om je privésleutels te beschermen.</translation>
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  Je staat op het punt je wallet te versleutelen.
+        <translation>Je staat op het punt je wallet te versleutelen.
 
 • Je hebt een wachtwoord nodig om te ontgrendelen en munten uit te geven
 • Je wallet wordt na versleuteling vergrendeld
@@ -3510,20 +3513,20 @@ Overweeg een langer en sterker wachtwoord.</translation>
         <translation>Wallet versleuteld en vergrendeld. Klik om te ontgrendelen voor Taproot-ondertekening.</translation>
     </message>
     <message>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ Wallet versleuteld!
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>Wallet versleuteld!
 
 • Je wallet is nu vergrendeld en beveiligd
 • Voor Taproot-ondertekening moet je ontgrendelen met een wachtwoord
 • Je hebt je wachtwoord nodig om geld uit te geven
 
-🚨 BELANGRIJK: controleer of je je herstelzin van 12 woorden hebt bewaard!</translation>
+BELANGRIJK: controleer of je je herstelzin van 12 woorden hebt bewaard!</translation>
     </message>
     <message>
         <source>Address Derivation Unavailable</source>
@@ -3538,10 +3541,10 @@ Overweeg een langer en sterker wachtwoord.</translation>
         <translation>Adres genereren mislukt</translation>
     </message>
     <message>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ Er is een leeg adres gegenereerd.
+        <translation>Er is een leeg adres gegenereerd.
 
 Controleer de status van de wallet en probeer het opnieuw.</translation>
     </message>
@@ -3550,46 +3553,46 @@ Controleer de status van de wallet en probeer het opnieuw.</translation>
         <translation>Nieuw kwantumveilig adres</translation>
     </message>
     <message>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ Fout: adres van ontvanger vereist</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>Fout: adres van ontvanger vereist</translation>
     </message>
     <message>
         <source>A public withdrawal destination is required for this covenant.</source>
         <translation>Dit covenant vereist een openbare opnamebestemming.</translation>
     </message>
     <message>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ Fout: het bedrag moet groter zijn dan 0</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>Fout: het bedrag moet groter zijn dan 0</translation>
     </message>
     <message>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ Fout: de bestemming voor afscherming moet een afgeschermd dins1-adres zijn.
+        <translation>Fout: de bestemming voor afscherming moet een afgeschermd dins1-adres zijn.
 Laat de ontvanger leeg om het bedrag op je eigen privésaldo af te schermen.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ Fout: de wallet is vergrendeld. Ontgrendel je wallet eerst.</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>Fout: de wallet is vergrendeld. Ontgrendel je wallet eerst.</translation>
     </message>
     <message>
         <source>Please unlock your wallet before sending transactions.</source>
         <translation>Ontgrendel je wallet voordat je transacties verzendt.</translation>
     </message>
     <message>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 PSBT voor hardwarewallet aanmaken…</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>PSBT voor hardwarewallet aanmaken…</translation>
     </message>
     <message>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ Fout bij het voorbereiden van ondertekening met een hardwarewallet</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>Fout bij het voorbereiden van ondertekening met een hardwarewallet</translation>
     </message>
     <message>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ Een PSBT voor een hardwarewallet kan nog geen P2MR-inputs uitgeven.</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>Een PSBT voor een hardwarewallet kan nog geen P2MR-inputs uitgeven.</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ Transactie met hardwarewallet verzonden!</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>Transactie met hardwarewallet verzonden!</translation>
     </message>
     <message>
         <source>This recovered wallet can send public transfers only.</source>
@@ -3614,8 +3617,8 @@ Geschat totaal  %3 DIN</translation>
         <translation>De wallet, betaling of kosten zijn gewijzigd. Controleer de betaling opnieuw.</translation>
     </message>
     <message>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 Transactie verwerken…</translation>
+        <source>Processing transaction...</source>
+        <translation>Transactie verwerken…</translation>
     </message>
     <message>
         <source>Processing...</source>
@@ -3626,20 +3629,20 @@ Geschat totaal  %3 DIN</translation>
         <translation>Transactie verzenden…</translation>
     </message>
     <message>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ Het contractbedrag is te klein na aftrek van de vaste bestedingskosten.</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>Het contractbedrag is te klein na aftrek van de vaste bestedingskosten.</translation>
     </message>
     <message>
         <source>Timelock funding requires an upgraded node with contextual lock enforcement active.</source>
         <translation>Voor financiering van een tijdslot is een bijgewerkte node met actieve handhaving van contextafhankelijke blokkeringen vereist.</translation>
     </message>
     <message>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ Een relatief tijdslot moet tussen 1 en 65.535 blokken liggen.</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>Een relatief tijdslot moet tussen 1 en 65.535 blokken liggen.</translation>
     </message>
     <message>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ Onbekend contractsjabloon. Aanmaken van een terugvalscript geweigerd.</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>Onbekend contractsjabloon. Aanmaken van een terugvalscript geweigerd.</translation>
     </message>
     <message>
         <source>Review Public Contract</source>
@@ -3808,8 +3811,8 @@ Label,Address</translation>
         <translation>Labelfout</translation>
     </message>
     <message>
-        <source>✅ Synced</source>
-        <translation>✅ Gesynchroniseerd</translation>
+        <source>Synced</source>
+        <translation>Gesynchroniseerd</translation>
     </message>
     <message>
         <source>P2P disabled</source>
@@ -3988,10 +3991,6 @@ Voer het bestemmingsadres in:</translation>
     <message>
         <source>Location</source>
         <translation>Locatie</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>Laatst gezien</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -4414,8 +4413,8 @@ Voer het bestemmingsadres in:</translation>
         <translation>uur (geschat)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ Verzending met hardwarewallet voorbereid. Ga verder op het tabblad Hardware.</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>Verzending met hardwarewallet voorbereid. Ga verder op het tabblad Hardware.</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -4565,6 +4564,110 @@ Voer het bestemmingsadres in:</translation>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>Eén betaling kan maar een deel van uw munten bevatten. Verstuur de rest met een andere betaling.</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 van %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1 van %2 bevestigingen</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>Alle betalingen</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>Bevestigd</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>Hoe deze node de munten van elk blok controleert en wat hij daarvoor nodig heeft.</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>Nog niets verzonden of ontvangen.</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>De laatste tijd alleen miningbeloningen. Oudere betalingen staan onder Alle betalingen.</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>Recente betalingen</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>Het deel van de munten in deze wallet op kwantumbestendige (P2MR) adressen.</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>Wachten op je wallet</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>Wat je het laatst hebt verzonden en ontvangen.</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>Munten en halvering</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>Elke munt is gemined. Er is er geen vooraf gemaakt.</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>Wat een blok door de jaren heen betaalt. Het gevulde deel is elke munt die tot nu toe is gemined.</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>Minen openen</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>%1% van de weg. Een blok betaalt nu %2 DIN en daarna %3 DIN.</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>Deze computer mined niet.</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>%1% van de netwerksnelheid.</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>Gemiddeld één blok in %1.</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Laatst gezien</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>Dinero Core meldt momenteel tijdstippen van peeractiviteit, zonder de pinglatentie per peer.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Activiteit</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>Peerdetails</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Nieuwe wallet met een privéadres maken…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Deze oudere wallet kan alleen openbare munten bevatten en verzenden.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Deze oudere wallet houdt de adressen die hij heeft. Maak voor nieuwe adressen een nieuwe wallet met de knop onder het saldo.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4693,12 +4796,12 @@ Voer het bestemmingsadres in:</translation>
         <translation>Afgeschermde notities</translation>
     </message>
     <message>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ Privébetalingen ingeschakeld door de daemon</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>Privébetalingen ingeschakeld door de daemon</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 Wallet vergrendeld — ontgrendel de wallet om door te gaan met privébetalingen.</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>Wallet vergrendeld — ontgrendel de wallet om door te gaan met privébetalingen.</translation>
     </message>
     <message>
         <source>Wallet is locked — unlock wallet to continue.</source>
@@ -4831,8 +4934,8 @@ Voer het bestemmingsadres in:</translation>
         <translation>Je Dinero-wallet is klaar voor gebruik</translation>
     </message>
     <message>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ Je wallet is ingesteld.</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>Je wallet is ingesteld.</translation>
     </message>
     <message>
         <source>Wallet Name:</source>
@@ -4863,24 +4966,24 @@ Voer het bestemmingsadres in:</translation>
         <translation>Wallet aanmaken…</translation>
     </message>
     <message>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ Fout: wizard niet gevonden</translation>
+        <source>Error: Wizard not found</source>
+        <translation>Fout: wizard niet gevonden</translation>
     </message>
     <message>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ Fout: pagina’s niet gevonden</translation>
+        <source>Error: Pages not found</source>
+        <translation>Fout: pagina’s niet gevonden</translation>
     </message>
     <message>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ Herstellen van de wallet mislukt</translation>
+        <source>Wallet restore failed</source>
+        <translation>Herstellen van de wallet mislukt</translation>
     </message>
     <message>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ Aanmaken van de wallet mislukt</translation>
+        <source>Wallet creation failed</source>
+        <translation>Aanmaken van de wallet mislukt</translation>
     </message>
     <message>
-        <source>❌ No password provided</source>
-        <translation>❌ Geen wachtwoord opgegeven</translation>
+        <source>No password provided</source>
+        <translation>Geen wachtwoord opgegeven</translation>
     </message>
     <message>
         <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
@@ -4961,24 +5064,24 @@ Ga terug en schrijf je herstelzin zorgvuldig op.</translation>
         <translation>Orchard-geschiedenis controleren voordat de wallet wordt aangemaakt…</translation>
     </message>
     <message>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ Herstelzin tonen</translation>
+        <source>Reveal Seed</source>
+        <translation>Herstelzin tonen</translation>
     </message>
     <message>
         <source>Retry wallet creation</source>
         <translation>Wallet opnieuw proberen aan te maken</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Compatibiliteit van herstelzin en adressen</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Compatibiliteit van herstelzin en adressen</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;Je BIP39-herstelzin herstelt Taproot-adressen in ondersteunde Dinero-wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86-adressen van het type &lt;code&gt;din1p...&lt;/code&gt; voor mobiele betalingen&lt;br&gt;✅ &lt;b&gt;Kwantumveilig:&lt;/b&gt; P2MR-adressen van het type &lt;code&gt;din1r...&lt;/code&gt; met doel 88 en ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR-sleutels worden afgeleid van dezelfde herstelzin. Met die zin herstel je ook deze sleutels en het bijbehorende geld. Alleen voor P2MR-sleutels die vanuit een andere herstelzin zijn geïmporteerd is een back-up van de wallet nodig.</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Je BIP39-herstelzin herstelt Taproot-adressen in ondersteunde Dinero-wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot:&lt;/b&gt; BIP86-adressen van het type &lt;code&gt;din1p...&lt;/code&gt; voor mobiele betalingen&lt;br&gt;&lt;b&gt;Kwantumveilig:&lt;/b&gt; P2MR-adressen van het type &lt;code&gt;din1r...&lt;/code&gt; met doel 88 en ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR-sleutels worden afgeleid van dezelfde herstelzin. Met die zin herstel je ook deze sleutels en het bijbehorende geld. Alleen voor P2MR-sleutels die vanuit een andere herstelzin zijn geïmporteerd is een back-up van de wallet nodig.</translation>
     </message>
     <message>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ Ik heb mijn herstelzin op papier geschreven</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>Ik heb mijn herstelzin op papier geschreven</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet '%1'. Keep them safe and NEVER share them.</source>
@@ -5009,12 +5112,12 @@ Ga terug en schrijf je herstelzin zorgvuldig op.</translation>
         <translation>Druk op Opnieuw proberen zodra de node klaar is.</translation>
     </message>
     <message>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ Fout: verbindingsbeheer niet beschikbaar</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>Fout: verbindingsbeheer niet beschikbaar</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ Fout: de naam van de wallet ontbreekt. Ga terug en kies eerst een naam voor de wallet.</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>Fout: de naam van de wallet ontbreekt. Ga terug en kies eerst een naam voor de wallet.</translation>
     </message>
     <message>
         <source>Preparing wallet '%1'. Orchard history may continue loading after your wallet is ready...</source>
@@ -5025,8 +5128,8 @@ Ga terug en schrijf je herstelzin zorgvuldig op.</translation>
         <translation>[Herstelzin niet beschikbaar]</translation>
     </message>
     <message>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 Herstelzin verbergen</translation>
+        <source>Hide Seed</source>
+        <translation>Herstelzin verbergen</translation>
     </message>
     <message>
         <source>[Seed hidden. Click Reveal Seed]</source>
@@ -5057,8 +5160,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 Zonder deze back-up kun je je wallet niet herstellen als je computer kwijtraakt of beschadigd raakt.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ Fout: de wallet is aangemaakt, maar er is geen herstelzin teruggegeven.</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>Fout: de wallet is aangemaakt, maar er is geen herstelzin teruggegeven.</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -5098,8 +5201,8 @@ Zonder deze back-up kun je je wallet niet herstellen als je computer kwijtraakt 
         <translation>Verbinden</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 Pool&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Pool&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Hosting a pool</source>
@@ -5400,6 +5503,18 @@ Zonder deze back-up kun je je wallet niet herstellen als je computer kwijtraakt 
     <message>
         <source>&lt;span style='color:#ff6b6b;'&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style='color:#ff6b6b;'&gt;De node heeft geen geldig bevestigd onbesteed saldo teruggegeven.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>Minen met de pool</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>Miners in een pool zoeken samen naar blokken en delen elke beloning naar het werk dat ieder heeft gedaan. Je krijgt vaak kleine bedragen, rechtstreeks uit het blok naar je eigen adres. De Dinero-pool houdt 10% in.</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>Poolmining instellen</translation>
     </message>
 </context>
 <context>
@@ -6226,8 +6341,8 @@ Dit is een van je ingestelde bootstrap-peers. Blokkeer deze alleen bij foutopspo
         <translation>Privésleutel voor Taproot importeren in descriptorformaat</translation>
     </message>
     <message>
-        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Geavanceerde functie:&lt;/b&gt; gebruik dit alleen als je een Taproot-descriptor hebt (bijvoorbeeld van een miningconfiguratie of een andere wallet). De meeste gebruikers kunnen het beste herstellen met een herstelzin.&lt;/p&gt;</translation>
+        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Geavanceerde functie:&lt;/b&gt; gebruik dit alleen als je een Taproot-descriptor hebt (bijvoorbeeld van een miningconfiguratie of een andere wallet). De meeste gebruikers kunnen het beste herstellen met een herstelzin.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>&lt;b&gt;Taproot Descriptor:&lt;/b&gt;</source>
@@ -6679,8 +6794,8 @@ Code: %1</translation>
 <context>
     <name>VaultPanel</name>
     <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Vernieuwen</translation>
+        <source>Refresh</source>
+        <translation>Vernieuwen</translation>
     </message>
     <message>
         <source>–</source>
@@ -6699,8 +6814,8 @@ Code: %1</translation>
         <translation>&lt;span style='color:#d8a37b;'&gt;opnieuw koppelen aan actieve wallet…&lt;/span&gt;</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 Liquiditeitskluis&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Liquiditeitskluis&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Custodial deposit / withdrawal ledger backed by the daemon's Track-C vault service. Distinct from on-chain script vaults (see Contracts tab). When the daemon starts with an active wallet and no vault address configured, it auto-binds to your wallet's primary address and tracks deposits there; credits open at K=10 confirmations, settle at K=20. This is a separate vault ledger—not your normal wallet balance. Only new payments received at the Vault Deposit Address after binding are credited; existing wallet funds are never imported automatically.</source>
@@ -6864,16 +6979,16 @@ Je hebt dit wachtwoord nodig om je wallet te ontgrendelen en munten te verzenden
         <translation>Voer het wachtwoord opnieuw in</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;Belangrijk:&lt;/b&gt; bewaar je herstelzin veilig. Hiermee herstel je je Taproot- en P2MR-adressen. Alleen voor P2MR-sleutels die vanuit een andere herstelzin zijn geïmporteerd heb je ook een back-up van de wallet nodig.</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;Belangrijk:&lt;/b&gt; bewaar je herstelzin veilig. Hiermee herstel je je Taproot- en P2MR-adressen. Alleen voor P2MR-sleutels die vanuit een andere herstelzin zijn geïmporteerd heb je ook een back-up van de wallet nodig.</translation>
     </message>
     <message>
-        <source>✅ Passwords match</source>
-        <translation>✅ Wachtwoorden komen overeen</translation>
+        <source>Passwords match</source>
+        <translation>Wachtwoorden komen overeen</translation>
     </message>
     <message>
-        <source>❌ Passwords don't match</source>
-        <translation>❌ Wachtwoorden komen niet overeen</translation>
+        <source>Passwords don't match</source>
+        <translation>Wachtwoorden komen niet overeen</translation>
     </message>
     <message>
         <source>Password must be at least 8 characters long.
@@ -7664,8 +7779,8 @@ Ga pas verder nadat je de uitkomst hebt gecontroleerd. Dit heft de lokale blokke
         <translation>Een wallet met een naam aanmaken vanuit een bestaande BIP-39-herstelzin</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;Alleen voor herstel:&lt;/b&gt; bij herstel wordt een nieuwe wallet met een naam aangemaakt vanuit je herstelzin.&lt;br&gt;&lt;br&gt;De nieuwe wallet komt naast je bestaande wallets te staan. Er wordt niets overschreven.&lt;br&gt;&lt;br&gt;📱 Importeren uit een iOS-wallet: voer je herstelzin van 12 woorden hieronder alleen in voor migratie of herstel.</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;Alleen voor herstel:&lt;/b&gt; bij herstel wordt een nieuwe wallet met een naam aangemaakt vanuit je herstelzin.&lt;br&gt;&lt;br&gt;De nieuwe wallet komt naast je bestaande wallets te staan. Er wordt niets overschreven.&lt;br&gt;&lt;br&gt;Importeren uit een iOS-wallet: voer je herstelzin van 12 woorden hieronder alleen in voor migratie of herstel.</translation>
     </message>
     <message>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
@@ -7710,12 +7825,12 @@ able
         <translation>Schakel dit in als je herstelzin is gemaakt met een oudere versie van Dinero die mogelijk een fout in de controlesom had.</translation>
     </message>
     <message>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ Formaat lijkt geldig - Volledige controle bij Volgende &gt;</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>Formaat lijkt geldig - Volledige controle bij Volgende &gt;</translation>
     </message>
     <message>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ Ongeldige herstelzin (moet uit 12/15/18/21/24 geldige BIP-39-woorden bestaan)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>Ongeldige herstelzin (moet uit 12/15/18/21/24 geldige BIP-39-woorden bestaan)</translation>
     </message>
     <message>
         <source>Wallet Name</source>
@@ -7746,8 +7861,8 @@ Controleer of je een geldige BIP-39-herstelzin van 12/15/18/21/24 woorden hebt i
         <translation>Herstel niet voltooid</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ De node werkt nog aan het herstel. Je ziet de voortgang op de pagina Wallet. Controleer over een ogenblik de walletlijst voordat je het opnieuw probeert.</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>De node werkt nog aan het herstel. Je ziet de voortgang op de pagina Wallet. Controleer over een ogenblik de walletlijst voordat je het opnieuw probeert.</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -7817,16 +7932,16 @@ Code: %1</translation>
         <translation>Kies een optie:</translation>
     </message>
     <message>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 Nieuwe wallet aanmaken</translation>
+        <source>Create a new wallet</source>
+        <translation>Nieuwe wallet aanmaken</translation>
     </message>
     <message>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ Noodherstel met herstelzin</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>Noodherstel met herstelzin</translation>
     </message>
     <message>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 Taproot-descriptor importeren (geavanceerd)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>Taproot-descriptor importeren (geavanceerd)</translation>
     </message>
     <message>
         <source>Wallet name</source>
@@ -7943,28 +8058,28 @@ Je Taproot-adressen zijn hersteld. Om P2MR-tegoeden te herstellen, open je Walle
         <translation>Wallet ‘%1’ is hersteld, maar de nieuwe blockchainscan is mislukt%2. Het saldo en de geschiedenis kunnen onvolledig zijn. Open Wallet en klik op Wallet opnieuw scannen.</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ Herstel voltooid. De geschiedenis en P2MR-adressen van deze wallet zijn gecontroleerd tot 20 ongebruikte adressen op rij.</translation>
+        <source>Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>Herstel voltooid. De geschiedenis en P2MR-adressen van deze wallet zijn gecontroleerd tot 20 ongebruikte adressen op rij.</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 Herstel nog niet voltooid. Ontgrendel deze wallet om de geschiedenis en P2MR-tegoeden terug te vinden. Tot die tijd kunnen saldi onvolledig zijn.</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>Herstel nog niet voltooid. Ontgrendel deze wallet om de geschiedenis en P2MR-tegoeden terug te vinden. Tot die tijd kunnen saldi onvolledig zijn.</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ Herstel bezig. De geschiedenis en P2MR-tegoeden van deze wallet worden gezocht. Tot het herstel is voltooid kunnen saldi onvolledig zijn.</translation>
+        <source>Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>Herstel bezig. De geschiedenis en P2MR-tegoeden van deze wallet worden gezocht. Tot het herstel is voltooid kunnen saldi onvolledig zijn.</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ Het herstel is gestopt voordat al het geld in deze wallet was gevonden. Ontgrendel de wallet als deze vergrendeld is en klik op Wallet opnieuw scannen om het herstel te voltooien.</translation>
+        <source>The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>Het herstel is gestopt voordat al het geld in deze wallet was gevonden. Ontgrendel de wallet als deze vergrendeld is en klik op Wallet opnieuw scannen om het herstel te voltooien.</translation>
     </message>
     <message>
-        <source>⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ De P2MR-tegoeden van deze wallet kunnen niet vanuit de herstelzin worden hersteld omdat de wallet geen P2MR-hoofdsleutel heeft. Herstel ze uit je walletback-up.</translation>
+        <source>This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>De P2MR-tegoeden van deze wallet kunnen niet vanuit de herstelzin worden hersteld omdat de wallet geen P2MR-hoofdsleutel heeft. Herstel ze uit je walletback-up.</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ Niet alles is hersteld%1. Ontgrendel de wallet als deze vergrendeld is en klik op Wallet opnieuw scannen.</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>Niet alles is hersteld%1. Ontgrendel de wallet als deze vergrendeld is en klik op Wallet opnieuw scannen.</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -8934,6 +9049,26 @@ Laatst overgeslagen — één node had geen bruikbaar adres.</translation>
         <source>Ban 24 hours</source>
         <translation>24 uur blokkeren</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>Kwaliteit</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Richting</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>Peer</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Blokken</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>RecoveryWordsPolicy</name>
@@ -8993,8 +9128,8 @@ Laatst overgeslagen — één node had geen bruikbaar adres.</translation>
         <translation>Wachten tot de daemon volledig is gestart…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ Verbonden met daemon</translation>
+        <source>Connected to daemon</source>
+        <translation>Verbonden met daemon</translation>
     </message>
 </context>
 <context>
@@ -9044,7 +9179,105 @@ Laatst overgeslagen — één node had geen bruikbaar adres.</translation>
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>Nieuwste blokken</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Blok %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>Transacties: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>Dit blok betaalde je %1</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>Volgend blok</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>Zoeken</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>Synchroniseren</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>PEERS</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>Netwerk live</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>Netwerksnelheid</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>Wachtende betalingen</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>Blokbeloning</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Volgende halvering</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>Wachten op je node</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>Synchroniseren %1%, nog %2 blokken</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>Zoeken naar nieuwere blokken</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Bijgewerkt</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>BLOKHOOGTE</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 inkomend</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 uitgaand</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>Alle peers tonen</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>Je node</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Netwerk</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>PEERS</translation>

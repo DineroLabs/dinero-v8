@@ -51,9 +51,6 @@
     #ifndef MSG_NOSIGNAL
       #define MSG_NOSIGNAL 0
     #endif
-    #ifndef MSG_DONTWAIT
-      #define MSG_DONTWAIT 0
-    #endif
     // POSIX shutdown(2) -> Winsock equivalents. The dead-orphan-sweep added
     // shutdown(fd, SHUT_RDWR) on the graceful-stop path; on POSIX SHUT_RDWR
     // is in <sys/socket.h>, on Winsock the equivalent is SD_BOTH.
@@ -522,6 +519,16 @@ std::optional<std::string> ResolveIpv4System(const std::string& host) {
     freeaddrinfo(result);
     if (!ok) return std::nullopt;
     return std::string(ip);
+}
+
+// After a failed send() or recv(): nothing is wrong, it only cannot be done now.
+bool SocketWouldBlock() {
+#ifdef _WIN32
+    const int error = WSAGetLastError();
+    return error == WSAEWOULDBLOCK || error == WSAEINTR;
+#else
+    return errno == EWOULDBLOCK || errno == EAGAIN || errno == EINTR;
+#endif
 }
 
 bool SetSocketNonblockingMode(int socket_fd, bool nonblocking) {
@@ -4282,7 +4289,8 @@ bool P2PManager::send_peer_message(PeerInfo* peer, const P2PMessage& message) {
         }
         return send_relay_data_to_virtual_peer(*peer, message);
     }
-    return peer->socket_fd >= 0 && send_message(peer->socket_fd, message);
+    const auto [socket_fd, socket] = peer_socket(*peer);
+    return socket_fd >= 0 && send_message(socket_fd, message);
 }
 
 std::unique_ptr<P2PMessage> P2PManager::receive_peer_message(
@@ -4292,7 +4300,8 @@ std::unique_ptr<P2PMessage> P2PManager::receive_peer_message(
         return nullptr;
     }
     if (!peer->via_relay && !peer->quic_direct) {
-        return peer->socket_fd >= 0 ? receive_message(peer->socket_fd) : nullptr;
+        const int socket_fd = peer_socket(*peer).first;
+        return socket_fd >= 0 ? receive_message(socket_fd, *peer) : nullptr;
     }
     if (peer->quic_direct) {
         // Direct QUIC is not a relay transport; no relay policy applies.
@@ -5670,7 +5679,9 @@ void P2PManager::stop() {
             // idempotent once the kernel reuses it for another file.
             const int fd = pair.second->socket_fd;
             pair.second->socket_fd = -1;
-            if (fd >= 0) {
+            if (pair.second->socket) {
+                pair.second->socket.reset();
+            } else if (fd >= 0) {
                 close_socket(fd);
             }
         }
@@ -5682,8 +5693,8 @@ void P2PManager::stop() {
         connected_peers_.clear();  // shared_ptr destroyed → DESTROYED state
     }
     {
-        std::lock_guard<std::mutex> lock(socket_send_mutexes_guard_);
-        socket_send_mutexes_.clear();
+        std::lock_guard<std::mutex> lock(socket_senders_guard_);
+        socket_senders_.clear();
     }
 
     // NOTE: running_ was already set to false atomically at the beginning
@@ -6082,16 +6093,35 @@ bool P2PManager::connect_to_peer_impl(const std::string& address, uint16_t port,
     // key so a DNS seed cannot leave a stale connecting slot after handshake.
     std::string peer_key = dinero::network::FormatEndpoint(resolved_ip, port);
     {
-        std::lock_guard<std::mutex> lock(peers_mutex_);
-        auto it = connected_peers_.find(peer_key);
-        if (it != connected_peers_.end() && it->second->is_connected) {
-            release_feeler();
-            return true; // Already connected
-        }
-        // Prevent duplicate connection attempts (race between loop iterations)
-        if (connecting_peers_.count(peer_key) > 0) {
-            release_feeler();
-            return true; // Connection already in progress
+        std::unique_lock<std::mutex> lock(peers_mutex_);
+        const auto give_up = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+        while (true) {
+            auto it = connected_peers_.find(peer_key);
+            if (it != connected_peers_.end() && it->second->is_connected) {
+                release_feeler();
+                return true; // Already connected
+            }
+            // Prevent duplicate connection attempts (race between loop iterations)
+            if (connecting_peers_.count(peer_key) > 0) {
+                release_feeler();
+                return true; // Connection already in progress
+            }
+            // The previous connection to this address may still be ending, and
+            // that includes clean-ups by address: let them come first.
+            if (it == connected_peers_.end() ||
+                it->second->address_users.load(std::memory_order_acquire) == 0) {
+                break;
+            }
+            if (shutdown_requested_.load(std::memory_order_acquire) ||
+                std::chrono::steady_clock::now() >= give_up) {
+                std::cout << "[P2P] Not dialling " << peer_key
+                          << " yet: its previous connection is still ending" << std::endl;
+                release_feeler();
+                return false;
+            }
+            lock.unlock();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            lock.lock();
         }
         // Check if already connected to the same resolved IP (different seed entry)
         for (const auto& [key, peer] : connected_peers_) {
@@ -6143,15 +6173,16 @@ bool P2PManager::connect_to_peer_impl(const std::string& address, uint16_t port,
     peer->is_feeler = is_feeler;
     peer->is_connected = false;
     peer->socket_fd = socket_fd;
+    peer->socket = own_socket(socket_fd);
     peer->connected_since = std::chrono::system_clock::now();
     peer->last_message_at = peer->connected_since;
     peer->last_seen = std::chrono::system_clock::now();
 
-    // Set send timeout as safety measure
-    set_socket_send_timeout(socket_fd, SEND_TIMEOUT_SEC);
+    // No send or receive waits for this peer in the system (see send_some).
+    set_socket_nonblocking(socket_fd);
 
     std::cout << (is_feeler ? "Connected feeler to peer: " : "Connected to peer: ")
-              << peer_key << " (send timeout: " << SEND_TIMEOUT_SEC << "s)" << std::endl;
+              << peer_key << std::endl;
 
     // Start peer handler thread
     // Ring 3 Phase 4c: Pass shared_ptr (copied, not moved) for TS1 compliance
@@ -6159,7 +6190,7 @@ bool P2PManager::connect_to_peer_impl(const std::string& address, uint16_t port,
     if (test_before_peer_handler_start_) test_before_peer_handler_start_(socket_fd);
 #endif
     if (!start_peer_handler_thread(peer)) {
-        close_socket(socket_fd);
+        peer->socket.reset();
         std::lock_guard<std::mutex> lock(peers_mutex_);
         connecting_peers_.erase(peer_key);
         release_feeler();
@@ -6594,8 +6625,8 @@ void P2PManager::handle_incoming_connection(int client_socket, const std::string
     }
     // Localhost connections are allowed (enables multi-node local testing)
 
-    // Set send timeout as safety measure
-    set_socket_send_timeout(client_socket, SEND_TIMEOUT_SEC);
+    // No send or receive waits for this peer in the system (see send_some).
+    set_socket_nonblocking(client_socket);
 
     // ✅ TCP KEEPALIVE: without this, an inbound peer whose connection goes
     // silently dead (no FIN/RST) is invisible until the OS's own default
@@ -6636,7 +6667,7 @@ void P2PManager::handle_incoming_connection(int client_socket, const std::string
         std::lock_guard<std::mutex> lock(peers_mutex_);
         std::string why;
         if (!inbound_slot_available_locked(client_address, &why) ||
-            connecting_peers_.count(peer_key) || connected_peers_.count(peer_key)) {
+            connecting_peers_.count(peer_key) || address_in_use_locked(peer_key)) {
             std::cout << "[P2P] " << (why.empty() ? "Duplicate inbound peer" : why)
                       << ", rejecting " << peer_key << std::endl;
             close_socket(client_socket);
@@ -6652,13 +6683,13 @@ void P2PManager::handle_incoming_connection(int client_socket, const std::string
     peer->is_outbound = false;
     peer->is_connected = false;
     peer->socket_fd = client_socket;
+    peer->socket = own_socket(client_socket);
     peer->connected_since = std::chrono::system_clock::now();
     peer->last_message_at = peer->connected_since;
     peer->last_seen = std::chrono::system_clock::now();
     // lifetime_state initialized to ALLOCATED by default
 
-    std::cout << "Incoming connection from: " << client_address << ":" << source_port
-              << " (send timeout: " << SEND_TIMEOUT_SEC << "s)" << std::endl;
+    std::cout << "Incoming connection from: " << client_address << ":" << source_port << std::endl;
 
     // Start peer handler thread
 #ifdef DINERO_TEST_BUILD
@@ -6669,7 +6700,7 @@ void P2PManager::handle_incoming_connection(int client_socket, const std::string
             std::lock_guard<std::mutex> lock(peers_mutex_);
             connecting_peers_.erase(peer_key);
         }
-        close_socket(client_socket);
+        peer->socket.reset();
     }
 }
 
@@ -6758,7 +6789,11 @@ bool P2PManager::start_peer_handler_thread(std::shared_ptr<PeerInfo> peer) {
         return false;
     }
     return spawn_peer_thread_locked(
-        [this, peer = std::move(peer)]() mutable { peer_handler_loop(std::move(peer)); });
+        [this, peer, socket = peer->socket, address = use_address(peer)]() mutable {
+            peer_handler_loop(peer);
+            socket.reset();
+            address.reset();
+        });
 }
 
 bool P2PManager::spawn_peer_thread_locked(std::function<void()> fn) {
@@ -6815,8 +6850,8 @@ void P2PManager::peer_handler_loop(std::shared_ptr<PeerInfo> peer) {
     }
     if (capacity_refused) {
         peer->lifetime_state.store(PeerLifetimeState::STOPPING, std::memory_order_release);
-        if (peer->socket_fd >= 0) close_socket(peer->socket_fd);
         peer->socket_fd = -1;
+        peer->socket.reset();
         if (peer->relay_quic_session) peer->relay_quic_session->Close();
         std::cout << "[P2P] Total connection limit reached ("
                   << max_total_connections_ << "), rejecting " << peer_key << std::endl;
@@ -6870,7 +6905,10 @@ void P2PManager::peer_handler_loop(std::shared_ptr<PeerInfo> peer) {
             std::lock_guard<std::mutex> lock(peer_threads_mutex_);
             if (!shutdown_requested_.load(std::memory_order_acquire)) {
                 spawn_peer_thread_locked(
-                    [this, peer_locked]() { run_relay_quic_reader_loop(peer_locked); });
+                    [this, peer_locked, address = use_address(peer_locked)]() mutable {
+                        run_relay_quic_reader_loop(peer_locked);
+                        address.reset();
+                    });
             }
         }
     }
@@ -7397,6 +7435,12 @@ bool P2PManager::perform_handshake(PeerInfo* peer) {
 
 void P2PManager::disconnect_peer(const std::string& peer_address) {
     std::cout << "Disconnecting peer: " << peer_address << std::endl;
+    std::shared_ptr<PeerInfo> address;
+    {
+        std::lock_guard<std::mutex> lock(peers_mutex_);
+        const auto it = connected_peers_.find(peer_address);
+        if (it != connected_peers_.end()) address = use_address(it->second);
+    }
     cleanup_peer(peer_address);
     
     // Trigger disconnected handler
@@ -7502,23 +7546,52 @@ void P2PManager::set_network_active(bool active) {
     }
 
     if (!active) {
-        std::vector<std::string> peers_to_disconnect;
+        std::vector<std::pair<std::string, std::shared_ptr<PeerInfo>>> peers_to_disconnect;
         {
             std::lock_guard<std::mutex> lock(peers_mutex_);
             peers_to_disconnect.reserve(connected_peers_.size());
             for (const auto& [peer_address, peer] : connected_peers_) {
                 if (peer->is_connected) {
-                    peers_to_disconnect.push_back(peer_address);
+                    peers_to_disconnect.emplace_back(peer_address, peer);
                 }
             }
         }
-        for (const auto& peer_address : peers_to_disconnect) {
+        for (const auto& [peer_address, peer] : peers_to_disconnect) {
             disconnect_peer(peer_address);
+        }
+        // Wait until these connections are over, so that the same peers can be
+        // connected to as soon as the network is on again. One that is busy
+        // with a long message is not waited for.
+        const auto give_up = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        for (const auto& [peer_address, peer] : peers_to_disconnect) {
+            while (peer->address_users.load(std::memory_order_acquire) > 0 &&
+                   std::chrono::steady_clock::now() < give_up) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
         }
     }
 
     keepalive_cv_.notify_all();
     connection_manager_cv_.notify_all();
+}
+
+std::pair<int, std::shared_ptr<const int>> P2PManager::peer_socket(const PeerInfo& peer) const {
+    std::lock_guard<std::mutex> lock(peers_mutex_);
+    return {peer.socket_fd, peer.socket};
+}
+
+bool P2PManager::address_in_use_locked(const std::string& peer_address) const {
+    const auto it = connected_peers_.find(peer_address);
+    return it != connected_peers_.end() &&
+           (it->second->lifetime_state.load(std::memory_order_acquire) != PeerLifetimeState::STOPPING ||
+            it->second->address_users.load(std::memory_order_acquire) > 0);
+}
+
+std::shared_ptr<PeerInfo> P2PManager::use_address(const std::shared_ptr<PeerInfo>& peer) {
+    peer->address_users.fetch_add(1, std::memory_order_acq_rel);
+    return {peer.get(), [peer](PeerInfo*) {
+        peer->address_users.fetch_sub(1, std::memory_order_acq_rel);
+    }};
 }
 
 // Ring 3 Phase 4c: TS1-compliant cleanup_peer
@@ -7567,6 +7640,7 @@ void P2PManager::cleanup_peer(const std::string& peer_address) {
         }
     }
     int fd_to_clean = -1;
+    std::shared_ptr<const int> socket;
     bool cleaned_feeler = false;
     std::shared_ptr<dinero::network::QuicSession> quic_to_close;
     std::optional<dinero::network::UdpAddr> quic_to_forget;
@@ -7593,8 +7667,12 @@ void P2PManager::cleanup_peer(const std::string& peer_address) {
             // mid-flush and zombied the node (#371).
             fd_to_clean = it->second->socket_fd;
             it->second->socket_fd = -1;
-            // Close socket to unblock any pending I/O
-            if (fd_to_clean >= 0) {
+            socket = std::move(it->second->socket);
+            // End the connection now to unblock any pending I/O. The number is
+            // given back when the last thread using it is done.
+            if (socket) {
+                ::shutdown(*socket, SHUT_RDWR);
+            } else if (fd_to_clean >= 0) {
                 close_socket(fd_to_clean);
             }
 
@@ -7616,10 +7694,11 @@ void P2PManager::cleanup_peer(const std::string& peer_address) {
     if (cleaned_feeler) {
         feeler_in_progress_.store(false, std::memory_order_release);
     }
-    // Clean up per-socket send mutex (outside peers_mutex_ to avoid nesting)
-    if (fd_to_clean >= 0) {
-        erase_socket_send_mutex(fd_to_clean);
+    // Clean up the socket's sender (outside peers_mutex_ to avoid nesting)
+    if (fd_to_clean >= 0 && !socket) {
+        erase_socket_sender(fd_to_clean);
     }
+    socket.reset();
     // Endpoint calls happen outside peers_mutex_ (lock-order note in header).
     if (quic_to_close) quic_to_close->Close();
     if (quic_to_forget && quic_endpoint_) quic_endpoint_->Forget(*quic_to_forget);
@@ -7803,81 +7882,98 @@ bool P2PManager::peer_prefers_compact_blocks(const std::string& peer_address) co
            it->second->compact_blocks_version >= 1;
 }
 
-std::shared_ptr<std::mutex> P2PManager::get_socket_send_mutex(int socket_fd) {
-    std::lock_guard<std::mutex> guard(socket_send_mutexes_guard_);
-    auto it = socket_send_mutexes_.find(socket_fd);
-    if (it != socket_send_mutexes_.end()) {
-        return it->second;
-    }
-    auto mtx = std::make_shared<std::mutex>();
-    socket_send_mutexes_[socket_fd] = mtx;
-    return mtx;
+std::shared_ptr<P2PManager::SocketSender> P2PManager::get_socket_sender(int socket_fd) {
+    std::lock_guard<std::mutex> guard(socket_senders_guard_);
+    auto& sender = socket_senders_[socket_fd];
+    if (!sender) sender = std::make_shared<SocketSender>();
+    return sender;
 }
 
-void P2PManager::erase_socket_send_mutex(int socket_fd) {
-    std::lock_guard<std::mutex> guard(socket_send_mutexes_guard_);
-    socket_send_mutexes_.erase(socket_fd);
+void P2PManager::erase_socket_sender(int socket_fd) {
+    std::lock_guard<std::mutex> guard(socket_senders_guard_);
+    socket_senders_.erase(socket_fd);
+}
+
+P2PManager::SendStep P2PManager::send_some(int socket_fd, SocketSender& sender, size_t& bytes) {
+    // A peer's socket is non-blocking. A flag for this one call would not do:
+    // macOS ignores MSG_DONTWAIT when sending, and Windows has nothing like it.
+    while (sender.sent < sender.message->size()) {
+        const auto sent = ::send(socket_fd,
+                                 reinterpret_cast<const char*>(sender.message->data() + sender.sent),
+                                 sender.message->size() - sender.sent,
+                                 MSG_NOSIGNAL);
+        if (sent > 0) {
+            sender.sent += static_cast<size_t>(sent);
+            bytes += static_cast<size_t>(sent);
+            sender.blocked_since.reset();
+        } else if (sent < 0 && SocketWouldBlock()) {
+            if (!sender.blocked_since) sender.blocked_since = std::chrono::steady_clock::now();
+            return SendStep::Blocked;
+        } else {
+            return SendStep::Failed;
+        }
+    }
+    sender.message.reset();
+    sender.sent = 0;
+    return SendStep::Sent;
+}
+
+bool P2PManager::send_all_of_it(int socket_fd, SocketSender& sender, size_t& bytes) {
+    auto waiting_since = std::chrono::steady_clock::now();
+    for (;;) {
+        const size_t before = bytes;
+        const auto step = send_some(socket_fd, sender, bytes);
+        if (step != SendStep::Blocked) return step == SendStep::Sent;
+        const auto now = std::chrono::steady_clock::now();
+        if (bytes != before) waiting_since = now;
+        if (now - waiting_since >= send_timeout_) return false;
+
+        // Until there is room. Not for long at a time: select() may sleep
+        // through a shutdown by another thread on some systems.
+        fd_set write_fds;
+        FD_ZERO(&write_fds);
+        FD_SET(socket_fd, &write_fds);
+        struct timeval timeout;
+        timeout.tv_sec = 0;
+        timeout.tv_usec = 100000;
+        select(socket_fd + 1, nullptr, &write_fds, nullptr, &timeout);
+    }
 }
 
 bool P2PManager::send_message(int socket_fd, const P2PMessage& message) {
-    auto smtx = get_socket_send_mutex(socket_fd);
-    std::lock_guard<std::mutex> send_lock(*smtx);
-    auto data = message.serialize();
-    size_t total_sent = 0;
-
-    while (total_sent < data.size()) {
-        int sent = send(socket_fd,
-                        reinterpret_cast<const char*>(data.data() + total_sent),
-                        data.size() - total_sent,
-                        MSG_NOSIGNAL);
-
-        if (sent < 0) {
-            if (errno == EINTR) {
-                continue;
-            }
-
-            if (errno == EWOULDBLOCK || errno == EAGAIN) {
-                // Socket may be non-blocking (e.g., async outbox path). Wait briefly
-                // for writability and continue instead of failing the whole message.
-                fd_set write_fds;
-                FD_ZERO(&write_fds);
-                FD_SET(socket_fd, &write_fds);
-
-                struct timeval timeout;
-                timeout.tv_sec = SEND_TIMEOUT_SEC;
-                timeout.tv_usec = 0;
-
-                int ready = select(socket_fd + 1, nullptr, &write_fds, nullptr, &timeout);
-                if (ready > 0) {
-                    continue;
-                }
-            }
-
-            return false;
-        }
-
-        if (sent == 0) {
-            return false;
-        }
-
-        total_sent += sent;
+    const auto sender = get_socket_sender(socket_fd);
+    std::lock_guard<std::mutex> send_lock(sender->mutex);
+    size_t bytes = 0;
+    // First what another thread has begun.
+    bool ok = !sender->message || send_all_of_it(socket_fd, *sender, bytes);
+    if (ok) {
+        sender->message = std::make_shared<const std::vector<uint8_t>>(message.serialize());
+        // If this is given up, the next send to the peer finishes it.
+        ok = send_all_of_it(socket_fd, *sender, bytes);
     }
 
     // Update bytes_sent for this peer
     std::lock_guard<std::mutex> lock(peers_mutex_);
     for (auto& pair : connected_peers_) {
         if (pair.second->socket_fd == socket_fd) {
-            pair.second->bytes_sent += data.size();
+            pair.second->bytes_sent += bytes;
             break;
         }
     }
-    
-    return true;
+
+    return ok;
 }
 
-std::unique_ptr<P2PMessage> P2PManager::receive_message(int socket_fd) {
+std::unique_ptr<P2PMessage> P2PManager::receive_message(int socket_fd, const PeerInfo& peer) {
     // Ring 3 Phase 4e: TS3 Fix - Use select() with timeout to make recv() interruptible
     // This fixes TS3.1, TS3.3, and TS3.4 violations in peer_handler_loop
+
+    // select() may sleep through a shutdown by another thread on some systems,
+    // so look for that at every timeout.
+    const auto ended = [&] {
+        return shutdown_requested_.load() ||
+               peer.lifetime_state.load(std::memory_order_acquire) == PeerLifetimeState::STOPPING;
+    };
 
     // Read header first (24 bytes)
     std::vector<uint8_t> header(24);
@@ -7903,7 +7999,7 @@ std::unique_ptr<P2PMessage> P2PManager::receive_message(int socket_fd) {
 
         if (activity == 0) {
             // Timeout - check shutdown signal (TS3.1 compliance)
-            if (shutdown_requested_) {
+            if (ended()) {
                 return nullptr;
             }
             continue;  // Retry select
@@ -7914,6 +8010,7 @@ std::unique_ptr<P2PMessage> P2PManager::receive_message(int socket_fd) {
                            reinterpret_cast<char*>(header.data() + total_received),
                            24 - total_received, 0);
 
+        if (received < 0 && SocketWouldBlock()) continue;
         if (received <= 0) {
             return nullptr;
         }
@@ -7985,7 +8082,7 @@ std::unique_ptr<P2PMessage> P2PManager::receive_message(int socket_fd) {
 
             if (activity == 0) {
                 // Timeout - check shutdown signal
-                if (shutdown_requested_) {
+                if (ended()) {
                     return nullptr;
                 }
                 if (std::chrono::steady_clock::now() >= payload_deadline) {
@@ -8001,6 +8098,7 @@ std::unique_ptr<P2PMessage> P2PManager::receive_message(int socket_fd) {
                                reinterpret_cast<char*>(payload.data() + total_received),
                                payload_len - total_received, 0);
 
+            if (received < 0 && SocketWouldBlock()) continue;
             if (received <= 0) {
                 return nullptr;
             }
@@ -8346,6 +8444,7 @@ bool P2PManager::send_to_peer(const std::string& peer_address, const P2PMessage&
 
     // Get socket FD while holding lock, then release before sending
     int socket_fd = -1;
+    std::shared_ptr<const int> socket;
     std::shared_ptr<PeerInfo> peer_info;
     {
         std::lock_guard<std::mutex> lock(peers_mutex_);
@@ -8353,8 +8452,9 @@ bool P2PManager::send_to_peer(const std::string& peer_address, const P2PMessage&
         if (it != connected_peers_.end() && it->second->is_connected &&
             (!expected_session||(it->second->release_handshake_complete.load(std::memory_order_acquire)&&
                                   it->second->our_nonce==expected_session))) {
-            peer_info = it->second;
+            peer_info = use_address(it->second);
             socket_fd = it->second->socket_fd;
+            socket = it->second->socket;
         }
     }
 
@@ -8390,7 +8490,7 @@ bool P2PManager::send_to_peer(const std::string& peer_address, const P2PMessage&
     if (socket_fd >= 0) {
         const bool sent = send_message(socket_fd, message);
         // issue #241/#214: a peer whose socket stops draining makes every
-        // send burn the SO_SNDTIMEO window, and senders convoy on this
+        // send burn the send timeout, and senders convoy on this
         // socket's send mutex (two such nodes can gridlock each other
         // mutually). Evict after a streak of failed sends: cleanup_peer
         // closes the fd, queued senders fail fast, and the connection slot
@@ -8408,6 +8508,30 @@ bool P2PManager::send_to_peer(const std::string& peer_address, const P2PMessage&
     return false;
 }
 
+bool P2PManager::send_would_wait(const std::string& peer_address) {
+    int socket_fd = -1;
+    std::shared_ptr<const int> socket;
+    {
+        std::lock_guard<std::mutex> lock(peers_mutex_);
+        const auto it = connected_peers_.find(peer_address);
+        if (it == connected_peers_.end() || !it->second->is_connected) return false;
+        socket_fd = it->second->socket_fd;
+        socket = it->second->socket;
+    }
+    if (socket_fd < 0) return false;
+    const auto sender = get_socket_sender(socket_fd);
+    const std::unique_lock<std::mutex> send_lock(sender->mutex, std::try_to_lock);
+    return !send_lock || sender->message;
+}
+
+int P2PManager::send_to_each(std::vector<std::string> peers, const P2PMessage& message) {
+    std::stable_partition(peers.begin(), peers.end(),
+                          [this](const std::string& peer) { return !send_would_wait(peer); });
+    return static_cast<int>(std::count_if(peers.begin(), peers.end(), [&](const std::string& peer) {
+        return send_to_peer(peer, message);
+    }));
+}
+
 bool P2PManager::send_relay_payload_to_virtual_peer(PeerInfo& peer,
                                                     const std::vector<uint8_t>& payload) {
     if (!peer.via_relay) {
@@ -8416,11 +8540,13 @@ bool P2PManager::send_relay_payload_to_virtual_peer(PeerInfo& peer,
     const auto via = *peer.via_relay;
 
     int relay_fd = -1;
+    std::shared_ptr<const int> relay_socket;
     {
         std::lock_guard<std::mutex> lock(peers_mutex_);
         auto it = connected_peers_.find(via.relay_peer_address);
         if (it != connected_peers_.end() && it->second && it->second->is_connected) {
             relay_fd = it->second->socket_fd;
+            relay_socket = it->second->socket;
         }
     }
     if (relay_fd < 0) {
@@ -9520,8 +9646,8 @@ uint8_t P2PManager::dialback_probe(const std::string& ip, uint16_t port,
     }
     wd_cv.notify_all();
     watchdog.join();
+    erase_socket_sender(fd);  // before the number can be used again
     close_socket(fd);
-    erase_socket_send_mutex(fd);
     if (!ok) return kReachConnectFailed;
     if (!probe.identity_proven || probe.their_node_id != expected) return kReachIdentityMismatch;
     return kReachOk;
@@ -9770,7 +9896,7 @@ bool P2PManager::connect_to_peer_quic(
         std::lock_guard<std::mutex> lock(peers_mutex_);
         auto it = connected_peers_.find(key);
         if (it != connected_peers_.end() && it->second->is_connected) return false;
-        if (connecting_peers_.count(key)) return false;
+        if (connecting_peers_.count(key) || address_in_use_locked(key)) return false;
         if (reserved_peer_slots_locked() >= max_total_connections_) return false;
     }
     auto session = quic_endpoint_->Connect(remote, quic_p2p_options_);
@@ -9808,12 +9934,8 @@ std::string P2PManager::install_direct_quic_peer(
     bool refused = false;
     {
         std::lock_guard<std::mutex> lock(peers_mutex_);
-        // One live peer per ip:port across transports. Entries left STOPPING
-        // by cleanup_peer stay in the map until stop() and do not count.
-        auto it = connected_peers_.find(key);
-        const bool live = it != connected_peers_.end() &&
-            it->second->lifetime_state.load(std::memory_order_acquire) != PeerLifetimeState::STOPPING;
-        if (live || connecting_peers_.count(key) ||
+        // One live peer per ip:port across transports.
+        if (address_in_use_locked(key) || connecting_peers_.count(key) ||
             (outbound ? reserved_peer_slots_locked() >= max_total_connections_
                       : !inbound_total_slot_available_locked())) {
             refused = true;
@@ -9894,9 +10016,8 @@ void P2PManager::broadcast_message_async(const P2PMessage& message) {
         if (pair.second->is_connected) {
             OutMsg msg;
             msg.peer_id = pair.first;
+            msg.peer = pair.second;
             msg.data = data;
-            msg.offset = 0;
-            msg.tries = 0;
             msg.queued_at = std::chrono::steady_clock::now();
             outbox_queue_.push_back(std::move(msg));
         }
@@ -10335,6 +10456,14 @@ void P2PManager::close_socket(int socket_fd) {
 #endif
 }
 
+std::shared_ptr<const int> P2PManager::own_socket(int socket_fd) {
+    return std::shared_ptr<const int>(new int(socket_fd), [this](const int* fd) {
+        erase_socket_sender(*fd);  // before the number can be used again
+        close_socket(*fd);
+        delete fd;
+    });
+}
+
 void P2PManager::set_socket_nonblocking(int socket_fd) {
 #ifdef _WIN32
     unsigned long mode = 1;
@@ -10344,18 +10473,6 @@ void P2PManager::set_socket_nonblocking(int socket_fd) {
     if (flags >= 0) {
         fcntl(socket_fd, F_SETFL, flags | O_NONBLOCK);
     }
-#endif
-}
-
-void P2PManager::set_socket_send_timeout(int socket_fd, int seconds) {
-#ifdef _WIN32
-    DWORD timeout = seconds * 1000;
-    setsockopt(socket_fd, SOL_SOCKET, SO_SNDTIMEO, (const char*)&timeout, sizeof(timeout));
-#else
-    struct timeval timeout;
-    timeout.tv_sec = seconds;
-    timeout.tv_usec = 0;
-    setsockopt(socket_fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
 #endif
 }
 
@@ -10389,18 +10506,19 @@ void P2PManager::outbox_loop() {
     while (!shutdown_requested_) {
         OutMsg msg;
         
-        // Wait for messages
+        // Wait for a message whose turn it is. Those for a peer that takes
+        // nothing now are tried again later and hold up no others.
         {
             std::unique_lock<std::mutex> lock(outbox_mutex_);
-            outbox_cv_.wait_for(lock, std::chrono::milliseconds(100), 
-                [this]{ return shutdown_requested_ || !outbox_queue_.empty(); });
-            
-            if (shutdown_requested_) break;
-            
-            if (outbox_queue_.empty()) continue;
-            
-            msg = std::move(outbox_queue_.front());
-            outbox_queue_.pop_front();
+            const auto now = std::chrono::steady_clock::now();
+            const auto next = std::find_if(outbox_queue_.begin(), outbox_queue_.end(),
+                [now](const OutMsg& waiting) { return waiting.next_try <= now; });
+            if (next == outbox_queue_.end()) {
+                outbox_cv_.wait_for(lock, std::chrono::milliseconds(outbox_queue_.empty() ? 100 : 10));
+                continue;
+            }
+            msg = std::move(*next);
+            outbox_queue_.erase(next);
         }
         
         // Recheck queued traffic at dispatch, not only when enqueued.
@@ -10412,14 +10530,17 @@ void P2PManager::outbox_loop() {
         std::shared_ptr<PeerInfo> peer_ptr;
         bool is_relay_virtual = false;
         int socket_fd = -1;
+        std::shared_ptr<const int> socket;
         {
             std::lock_guard<std::mutex> lock(peers_mutex_);
             auto it = connected_peers_.find(msg.peer_id);
-            if (it != connected_peers_.end() && it->second->is_connected) {
-                peer_ptr = it->second;
+            if (it != connected_peers_.end() && it->second->is_connected &&
+                it->second == msg.peer.lock()) {
+                peer_ptr = use_address(it->second);
                 is_relay_virtual = peer_ptr->uses_quic_stream();
                 if (!is_relay_virtual) {
                     socket_fd = peer_ptr->socket_fd;
+                    socket = peer_ptr->socket;
                 }
             }
         }
@@ -10453,62 +10574,43 @@ void P2PManager::outbox_loop() {
             continue;
         }
         
-        // Try non-blocking send
-        int send_flags = MSG_NOSIGNAL;
-#ifdef MSG_DONTWAIT
-        send_flags |= MSG_DONTWAIT;
-#endif
-        ssize_t sent = 0;
+        auto step = SendStep::Blocked;
+        bool stalled = false;
+        size_t bytes = 0;
         {
-            auto smtx = get_socket_send_mutex(socket_fd);
-            std::lock_guard<std::mutex> send_lock(*smtx);
-            sent = ::send(socket_fd,
-                          reinterpret_cast<const char*>(msg.data->data() + msg.offset),
-                          msg.data->size() - msg.offset,
-                          send_flags);
+            const auto sender = get_socket_sender(socket_fd);
+            // Another thread may be sending to this peer, and may have to wait
+            // for it. This one does not.
+            std::unique_lock<std::mutex> send_lock(sender->mutex, std::try_to_lock);
+            if (send_lock) {
+                do {
+                    // First what was begun, then this message.
+                    if (!sender->message) sender->message = std::move(msg.data);
+                    step = sender->message ? send_some(socket_fd, *sender, bytes) : SendStep::Sent;
+                } while (step == SendStep::Sent && msg.data);
+                stalled = step == SendStep::Blocked &&
+                    std::chrono::steady_clock::now() - *sender->blocked_since >= send_timeout_;
+            }
+        }
+        if (bytes > 0) {
+            std::lock_guard<std::mutex> lock(peers_mutex_);
+            peer_ptr->bytes_sent += bytes;
         }
 
-        if (sent > 0) {
-            msg.offset += static_cast<size_t>(sent);
-            
-            // Update peer stats
-            {
-                std::lock_guard<std::mutex> lock(peers_mutex_);
-                auto it = connected_peers_.find(msg.peer_id);
-                if (it != connected_peers_.end()) {
-                    it->second->bytes_sent += sent;
-                }
-            }
-            
-            if (msg.offset < msg.data->size()) {
-                // Partial write - requeue with priority
-                std::lock_guard<std::mutex> lock(outbox_mutex_);
-                outbox_queue_.push_front(std::move(msg));
-            }
-        } else if (sent < 0 && (errno == EWOULDBLOCK || errno == EAGAIN)) {
-            // Socket buffer full - backpressure
-            msg.tries++;
-            
-            if (msg.tries < MAX_SEND_TRIES) {
-                // Exponential backoff
-                std::this_thread::sleep_for(std::chrono::milliseconds(10 * msg.tries));
-                
-                std::lock_guard<std::mutex> lock(outbox_mutex_);
-                outbox_queue_.push_back(std::move(msg));
-            } else {
-                // Peer is stalled - disconnect
-                std::cerr << "[P2P] Peer " << msg.peer_id << " stalled on send (dropping after " 
-                         << msg.tries << " tries)" << std::endl;
-                cleanup_peer(msg.peer_id);
-            }
-        } else if (sent < 0 && errno == EINTR) {
-            // Interrupted syscall - retry quickly without penalizing peer.
-            std::lock_guard<std::mutex> lock(outbox_mutex_);
-            outbox_queue_.push_front(std::move(msg));
-        } else {
-            // Send error - disconnect peer
+        if (step == SendStep::Failed) {
             std::cerr << "[P2P] Send error to peer " << msg.peer_id << ": " << strerror(errno) << std::endl;
             cleanup_peer(msg.peer_id);
+        } else if (stalled) {
+            std::cerr << "[P2P] Peer " << msg.peer_id << " stalled on send (disconnecting)" << std::endl;
+            cleanup_peer(msg.peer_id);
+        } else if (step == SendStep::Blocked) {
+            const auto now = std::chrono::steady_clock::now();
+            // One that was begun is not dropped: the rest of it has to follow.
+            if (msg.data && now - msg.queued_at >= outbox_max_wait_) continue;
+            msg.tries = bytes > 0 ? 1 : std::min(msg.tries + 1, 10);
+            msg.next_try = now + std::chrono::milliseconds(10 * msg.tries);
+            std::lock_guard<std::mutex> lock(outbox_mutex_);
+            outbox_queue_.push_back(std::move(msg));
         }
     }
 

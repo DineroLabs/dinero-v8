@@ -9,5 +9,7 @@
   </qresource>
   <qresource prefix="/ui-icons">
     <file alias="sync-ready.png">../assets/status/sync-ready.png</file>
+    <file alias="tick.png">../assets/status/tick.png</file>
+    <file alias="tick@2x.png">../assets/status/tick@2x.png</file>
   </qresource>
 </RCC>

@@ -6,15 +6,15 @@
 namespace dinero {
 
 // issue #241/#214: a peer whose socket stops draining (half-dead connection,
-// full TCP send buffer) makes every send to it burn the full SO_SNDTIMEO
-// window. Senders then convoy on that socket's per-socket send mutex — the
+// full TCP send buffer) makes every send to it burn the full send
+// timeout. Senders then convoy on that socket's per-socket send mutex — the
 // waiter queue grows faster than it drains — and block-ingest throughput
 // collapses. Two such nodes can gridlock each other mutually (each parked
 // sending to a peer that has stopped reading). Evicting the peer closes the
 // socket, which makes every queued sender fail fast and recycles the
 // connection slot — this is the in-daemon staleness recovery #214 asks for.
 //
-// Threshold: ~kMaxConsecutiveSendFailures x SEND_TIMEOUT_SEC*2 seconds of
+// Threshold: kMaxConsecutiveSendFailures x P2PManager::send_timeout_ of
 // zero forward progress on the socket before eviction.
 inline constexpr uint32_t kMaxConsecutiveSendFailures = 3;
 

@@ -131,6 +131,7 @@ private Q_SLOTS:
   void onWalletLockToggle();  // Single toggle for lock/unlock
   void onLockWallet();
   void onUnlockWallet();
+  void onCopyOldWallet();
   void onEncryptWallet();
   void onLoadSelectedWallet();
   void onRenameSelectedWallet();
@@ -233,6 +234,7 @@ private:
   void updateOverviewHardwareTelemetry();
   void setOverviewLocalHashrate(double hashrateHps, const QString& tooltip = QString());
   void setOverviewNetworkHashrate(double hashrateHps, const QString& tooltip = QString());
+  void refreshMiningHeadline();
   void resetOverviewMiningTelemetry();
   void updateMiningReadinessDisplay(const QJsonObject& readiness);
   void resetMiningReadinessDisplay(const QString& summary, const QString& detail = QString());
@@ -383,7 +385,7 @@ private:
   QTextEdit* txtAlerts_;
   bool orchardStorageUpgradeAlertShown_ = false;
 
-  // v7 Consensus Health (Overview tab)
+  // The node's validation in detail, shown in the My node window
   QLabel* lblUtreexoHealth_ = nullptr;
   QLabel* lblUtreexoRole_ = nullptr;
   QLabel* lblUtreexoState_ = nullptr;
@@ -408,6 +410,7 @@ private:
   QLabel* lblReceivePathHint_ = nullptr;
   QLabel* lblBalance_;
   QLabel* lblBalanceScope_ = nullptr;
+  QPushButton* btnCopyOldWallet_ = nullptr;
   // v7 PQ health indicator
   QLabel* lblPqRatio_ = nullptr;
   class QProgressBar* barPqRatio_ = nullptr;
@@ -462,6 +465,26 @@ private:
   void showMiningRewardsWaiting();
   void showMiningRewardsUnavailable();
   QString miningRewardsReplyAlias() const;
+  class NetworkPulse* networkPulse_ = nullptr;  // the live row of Overview
+  class RewardSteps* rewardSteps_ = nullptr;
+  QLabel* lblHalvingNote_ = nullptr;
+  QLabel* lblMiningSpeed_ = nullptr;
+  QLabel* lblMiningUnit_ = nullptr;
+  QLabel* lblMiningNote_ = nullptr;
+  double overviewLocalHashrate_ = 0.0;
+  void openBlockInExplorer(const QString& hash);
+  static constexpr int kRecentPayments = 5;
+  void requestRecentPayments(bool force = false);
+  void updateRecentPayments(const QJsonArray& transactions);
+  void recentPaymentsRefused(const QString& message);
+  QString recentPaymentsReplyAlias() const;
+  class QLabel* lblRecentPayments_ = nullptr;
+  QVector<class QLabel*> recentPaymentCells_;  // row by row: when, type, amount, status
+  int recentPaymentsRequestedHeight_ = -1;
+  qint64 recentPaymentsRequestedAtMs_ = 0;
+  bool recentPaymentsFromAll_ = false;  // the node is older and cannot leave out rewards
+  void createValidationValues();
+  QWidget* validationPage();  // for the My node window
   MiningBlockSources miningBlockSources_;
   QJsonArray miningHistory_;
   bool miningHistoryReady_ = false;
@@ -564,7 +587,6 @@ private:
   /// is re-parented into this rather than duplicated, so the existing
   /// population path (updateExplorerRecentBlocks + the getblockhash /
   /// getblock handlers) keeps working untouched.
-  QVBoxLayout* overviewBlocksLayout_ = nullptr;
 
   QMap<QString, int> explorerRecentBlockRows_;
   QMap<QString, int> explorerBlockTransactionRows_;
@@ -838,6 +860,9 @@ private:
   // After the node renamed a wallet: moves the app's own per-wallet state
   // to the new name and refreshes the wallet list.
   void handleWalletRenamed(const QJsonObject& result);
+  // Shows a wallet that the node has open already.
+  void adoptOpenWallet(const QString& walletName, const QString& fingerprint);
+  void unlockWallet(const QString& password, bool quiet = false);
   QPushButton* btnRescanWallet_;
   QLabel* lblWalletName_;           // Shows active wallet name
   bool singleWalletMode_;
@@ -998,6 +1023,7 @@ private:
   qint64 walletBalanceVerifiedAtMs_ = 0;
   bool walletSendReady_ = false;
   bool walletTransparentV3SendReady_ = false;
+  bool walletIsOld_ = false;  // from before private accounts (wallet_scope legacy_transparent_only)
   bool legacyShieldedBalanceUnsupported_ = false;
   QString walletSendUnavailableReason_ = "Waiting for a current wallet balance";
   double cachedP2mrBalance_ = 0.0;

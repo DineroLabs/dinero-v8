@@ -291,10 +291,6 @@
         <translation>بیلنس دیکھنے کے لیے والیٹ کھولیں</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>لین دین لوڈ کرنے کے لیے سرگرمی کھولیں</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>غیر فعال</translation>
     </message>
@@ -575,26 +571,6 @@
         <translation>اپنی پسند سے ترتیب دیں</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>سرگرمی</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>حالیہ سرگرمی</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>نیٹ ورک اور اتفاق رائے</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>نوڈ اور انعامات</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>بلاکس اور وسائل</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>حالیہ انتباہات</translation>
     </message>
@@ -787,10 +763,6 @@
         <translation>آف لائن · آخری جانچ %1  ·  لاک شدہ رقم شامل ہو سکتی ہے</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>آخری بار لوڈ ہوا   ·   %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>نیویگیشن سمیٹیں</translation>
     </message>
@@ -801,6 +773,105 @@
     <message>
         <source>Close</source>
         <translation>بند کریں</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>منسوخ کریں</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>ادائیگیاں اور انعامات</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>توثیق</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>لائیو نیٹ ورک</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>پیئرز اور مائننگ</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>سکے اور mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>نوڈ کا کام</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>نجی پتے والا نیا والیٹ</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” ایک پرانا والیٹ ہے اور اس میں صرف عوامی سکے رہ سکتے ہیں۔ Dinero اسی کلید سے نیا والیٹ بنا سکتا ہے۔ وہ وہی عوامی سکے دکھاتا ہے اور اس کا ایک نجی پتہ بھی ہوتا ہے۔
+
+کچھ بھی بھیجا نہیں جاتا، اور آپ کا پرانا والیٹ جوں کا توں رہتا ہے۔</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>نئے والیٹ کا نام</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>پرانے والیٹ کا پاس ورڈ</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>اگر اس کا پاس ورڈ نہیں تو خالی چھوڑیں</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>نئے والیٹ کو وہی پاس ورڈ ملتا ہے۔</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>نیا والیٹ بنائیں</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>اس نام کا والیٹ پہلے سے موجود ہے۔ کوئی اور نام چنیں۔</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>نیا والیٹ بن رہا ہے…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>پاس ورڈ غلط ہے۔ کچھ نہیں بدلا گیا۔</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>نیا والیٹ نہیں بنا: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” تیار ہے اور کھلا ہے۔ آپ کا نوڈ اب اس کے لیے چین پڑھ رہا ہے، جس میں کچھ وقت لگ سکتا ہے۔ اس کے بعد یہ وہی عوامی سکے دکھائے گا جو “%2” میں ہیں، اور آپ اس میں نجی سکے وصول کر سکتے ہیں۔</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>اب سے صرف نیا والیٹ استعمال کریں: دونوں میں سے کسی ایک سے ادائیگی دوسرے کے سکے بھی خرچ کرتی ہے۔ پرانا والیٹ سنبھال کر رکھیں، اسے حذف نہ کریں۔</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>پرانے والیٹ کے بحالی کے الفاظ نئے کے لیے بھی درست ہیں۔</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>پرانے والیٹ کے بحالی کے الفاظ نہیں ہیں، اس لیے نئے کے بھی نہیں ہیں۔ اس کی فائل کا بیک اپ بنائیں (%1)۔</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN صرف پرانے والیٹ میں رہتے ہیں: یہ ان کلیدوں یا معاہدوں کے ہیں جو اس میں شامل کیے گئے تھے۔</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -988,8 +1059,8 @@
         <translation>رابطہ قائم ہو رہا ہے...</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 سیڈ اور پتے کی مطابقت</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>سیڈ اور پتے کی مطابقت</translation>
     </message>
     <message>
         <source>Connected</source>
@@ -1010,10 +1081,6 @@
     <message>
         <source>Receive</source>
         <translation>وصول کریں</translation>
-    </message>
-    <message>
-        <source>Activity</source>
-        <translation>سرگرمی</translation>
     </message>
     <message>
         <source>Close</source>
@@ -1056,8 +1123,8 @@
         <translation>رابطے کا مسئلہ</translation>
     </message>
     <message>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 بلاک چین اسکین کرنے کی دوبارہ کوشش جاری ہے...</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>بلاک چین اسکین کرنے کی دوبارہ کوشش جاری ہے...</translation>
     </message>
     <message>
         <source>Daemon stopped</source>
@@ -1132,14 +1199,6 @@
         <translation>والیٹ کو خفیہ کریں</translation>
     </message>
     <message>
-        <source>Network Info</source>
-        <translation>نیٹ ورک کی معلومات</translation>
-    </message>
-    <message>
-        <source>v7 Consensus Health</source>
-        <translation>v7 اتفاق رائے کی حالت</translation>
-    </message>
-    <message>
         <source>Utreexo Validation</source>
         <translation>Utreexo کی توثیق</translation>
     </message>
@@ -1178,18 +1237,6 @@
     <message>
         <source>Latest Blocks</source>
         <translation>تازہ ترین بلاکس</translation>
-    </message>
-    <message>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>آپ کے نوڈ کے تازہ ترین بلاکس۔ ایکسپلورر میں کھولنے کے لیے کسی پر ڈبل کلک کریں۔</translation>
-    </message>
-    <message>
-        <source>Open Explorer</source>
-        <translation>ایکسپلورر کھولیں</translation>
-    </message>
-    <message>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>الگ ونڈو میں بلاکس، لین دین اور پتے تلاش کریں۔</translation>
     </message>
     <message>
         <source>Node operation</source>
@@ -1252,12 +1299,8 @@
         <translation>اس مقامی نوڈ میں کوئی زیر التوا لین دین نہیں</translation>
     </message>
     <message>
-        <source>🌐 Peers</source>
-        <translation>🌐 پیئرز</translation>
-    </message>
-    <message>
-        <source>0 peers</source>
-        <translation>0 پیئرز</translation>
+        <source>Peers</source>
+        <translation>پیئرز</translation>
     </message>
     <message>
         <source>Observed through this local node's P2P connection.
@@ -1278,24 +1321,20 @@ Shows — for peers on older builds that do not report it.</source>
         <translation>میرے مائننگ انعامات</translation>
     </message>
     <message>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ حالیہ انتباہات</translation>
+        <source>Recent Alerts</source>
+        <translation>حالیہ انتباہات</translation>
     </message>
     <message>
         <source>No recent alerts</source>
         <translation>کوئی حالیہ انتباہ نہیں</translation>
     </message>
     <message>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 اعداد و شمار برآمد کریں (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>اعداد و شمار برآمد کریں (JSON/CSV)</translation>
     </message>
     <message>
         <source>Overview</source>
         <translation>جائزہ</translation>
-    </message>
-    <message>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 والیٹ دوبارہ اسکین کریں</translation>
     </message>
     <message>
         <source>If balance/history looks wrong, rescan blockchain for this wallet.</source>
@@ -1314,12 +1353,8 @@ Shows — for peers on older builds that do not report it.</source>
         <translation>سیڈ کی مطابقت کے بارے میں</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;والیٹ اور سیڈ عبارت کا بیک اپ رکھیں۔&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 سیڈ عبارت&lt;/b&gt; معاون ڈیسک ٹاپ اور موبائل والیٹس پر BIP86 Taproot پتے (&lt;code&gt;din1p...&lt;/code&gt;) بحال کرتی ہے۔ &lt;b&gt;P2MR&lt;/b&gt; پتے (&lt;code&gt;din1r...&lt;/code&gt;) اسی سیڈ عبارت سے اخذ کردہ کوانٹم سے محفوظ کلیدیں استعمال کرتے ہیں، اس لیے عبارت بحال کرنے سے پتے اور ان کی رقم بھی بحال ہوتی ہیں۔ بحالی کے دوران P2MR پتے تب تک جانچے جاتے ہیں جب تک مسلسل 20 غیر استعمال شدہ پتے نہ ملیں۔ صرف الگ سیڈ سے درآمد کردہ P2MR کلیدیں اس عبارت میں شامل نہیں، ان کے لیے والیٹ کا بیک اپ رکھیں۔&lt;br&gt;&lt;br&gt;✅ ڈیسک ٹاپ (Qt والیٹ) - مکمل نوڈ، مائننگ، Taproot، P2MR کوانٹم سے محفوظ وصولی/خرچ&lt;br&gt;✅ موبائل - معاون ایپس میں سیڈ سے مطابقت رکھنے والی Taproot ادائیگیاں</translation>
-    </message>
-    <message>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 سیڈ بیک اپ / موبائل پر بحالی</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;والیٹ اور سیڈ عبارت کا بیک اپ رکھیں۔&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 سیڈ عبارت&lt;/b&gt; معاون ڈیسک ٹاپ اور موبائل والیٹس پر BIP86 Taproot پتے (&lt;code&gt;din1p...&lt;/code&gt;) بحال کرتی ہے۔ &lt;b&gt;P2MR&lt;/b&gt; پتے (&lt;code&gt;din1r...&lt;/code&gt;) اسی سیڈ عبارت سے اخذ کردہ کوانٹم سے محفوظ کلیدیں استعمال کرتے ہیں، اس لیے عبارت بحال کرنے سے پتے اور ان کی رقم بھی بحال ہوتی ہیں۔ بحالی کے دوران P2MR پتے تب تک جانچے جاتے ہیں جب تک مسلسل 20 غیر استعمال شدہ پتے نہ ملیں۔ صرف الگ سیڈ سے درآمد کردہ P2MR کلیدیں اس عبارت میں شامل نہیں، ان کے لیے والیٹ کا بیک اپ رکھیں۔&lt;br&gt;&lt;br&gt;ڈیسک ٹاپ (Qt والیٹ) - مکمل نوڈ، مائننگ، Taproot، P2MR کوانٹم سے محفوظ وصولی/خرچ&lt;br&gt;موبائل - معاون ایپس میں سیڈ سے مطابقت رکھنے والی Taproot ادائیگیاں</translation>
     </message>
     <message>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
@@ -1454,8 +1489,8 @@ Select private/transparent on the Send tab.</source>
         <translation>معاہدے آپ کی رقم سے منسلک قابل پروگرام خرچ کے اصول ہیں۔ تجوریاں ایک خاص سانچے میں رقم لاک کرتی ہیں۔ ٹائم لاک ایک مدت کے بعد رقم جاری کرتے ہیں۔ یہاں عوامی کووننٹ بنائیں، رقم ڈالیں، نگرانی کریں اور خرچ کریں۔ عوامی کووننٹ کے لیے مماثل بحالی ڈسکرپٹر درکار ہے۔ نجی کووننٹ جمع رقم کے خفیہ کردہ نوٹس سے بحال ہوتے ہیں اور نیٹ ورک پر الگ سے فعال ہونے چاہئیں۔</translation>
     </message>
     <message>
-        <source>📤 Send / Convert</source>
-        <translation>📤 بھیجیں / تبدیل کریں</translation>
+        <source>Send / Convert</source>
+        <translation>بھیجیں / تبدیل کریں</translation>
     </message>
     <message>
         <source>Public payments use transparent funds. Private payments and conversions open the Shielded composer, subject to network activation. Covenants currently use public or private funds through their respective covenant controls.</source>
@@ -1698,9 +1733,9 @@ CTV سانچے میں آؤٹ پٹس کا عین مجموعہ طے ہوتا ہے�
         <translation>مائننگ</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ مائننگ&lt;/h2&gt;&lt;p&gt;&lt;b&gt;کمانڈ لائن مائنر استعمال کریں:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. والیٹ ٹیب میں پتہ بنائیں&lt;/p&gt;&lt;p&gt;2. ٹرمینل میں چلائیں:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;مائننگ&lt;/h2&gt;&lt;p&gt;&lt;b&gt;کمانڈ لائن مائنر استعمال کریں:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. والیٹ ٹیب میں پتہ بنائیں&lt;/p&gt;&lt;p&gt;2. ٹرمینل میں چلائیں:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -1946,12 +1981,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>کام:</translation>
     </message>
     <message>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 منسلک پیئرز</translation>
-    </message>
-    <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 تازہ کریں</translation>
+        <source>Connected Peers</source>
+        <translation>منسلک پیئرز</translation>
     </message>
     <message>
         <source>Refresh peer list from daemon</source>
@@ -1986,40 +2017,40 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>رسائی: جانچ جاری ہے</translation>
     </message>
     <message>
-        <source>❌ Disconnect</source>
-        <translation>❌ رابطہ منقطع کریں</translation>
+        <source>Disconnect</source>
+        <translation>رابطہ منقطع کریں</translation>
     </message>
     <message>
         <source>Disconnect from selected peer</source>
         <translation>منتخب پیئر سے رابطہ منقطع کریں</translation>
     </message>
     <message>
-        <source>🚫 Ban</source>
-        <translation>🚫 پابندی لگائیں</translation>
+        <source>Ban</source>
+        <translation>پابندی لگائیں</translation>
     </message>
     <message>
         <source>Ban selected peer (blocks reconnection)</source>
         <translation>منتخب پیئر پر پابندی لگائیں (دوبارہ رابطہ روکتی ہے)</translation>
     </message>
     <message>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 سب سے دوبارہ رابطہ کریں</translation>
+        <source>Reconnect All</source>
+        <translation>سب سے دوبارہ رابطہ کریں</translation>
     </message>
     <message>
         <source>Disconnect and reconnect all peers (refreshes peer heights)</source>
         <translation>تمام پیئرز کا رابطہ منقطع کر کے دوبارہ جوڑیں (پیئرز کی اونچائی تازہ ہوتی ہے)</translation>
     </message>
     <message>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 تشخیصی معلومات کاپی کریں</translation>
+        <source>Copy Diagnostics</source>
+        <translation>تشخیصی معلومات کاپی کریں</translation>
     </message>
     <message>
         <source>Copy P2P status, port mapping, advertised addresses, and peers</source>
         <translation>P2P حالت، پورٹ میپنگ، مشتہر پتے اور پیئرز کاپی کریں</translation>
     </message>
     <message>
-        <source>📋 Block Template</source>
-        <translation>📋 بلاک کا سانچہ</translation>
+        <source>Block Template</source>
+        <translation>بلاک کا سانچہ</translation>
     </message>
     <message>
         <source>Fetch latest block template from daemon</source>
@@ -2090,12 +2121,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>بعد میں</translation>
     </message>
     <message>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ ترتیبات اور بیک اپ</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>ترتیبات اور بیک اپ</translation>
     </message>
     <message>
-        <source>📁 Node Runtime</source>
-        <translation>📁 نوڈ رن ٹائم</translation>
+        <source>Node Runtime</source>
+        <translation>نوڈ رن ٹائم</translation>
     </message>
     <message>
         <source>Start Daemon</source>
@@ -2142,12 +2173,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>ڈیٹابیس: -</translation>
     </message>
     <message>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 ڈیٹا ڈائریکٹری کھولیں</translation>
+        <source>Open Data Directory</source>
+        <translation>ڈیٹا ڈائریکٹری کھولیں</translation>
     </message>
     <message>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ چین ڈیٹابیس کھولیں</translation>
+        <source>Open Chain Database</source>
+        <translation>چین ڈیٹابیس کھولیں</translation>
     </message>
     <message>
         <source>Reset Daemon Path</source>
@@ -2170,8 +2201,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>نیٹ ورک اور رازداری</translation>
     </message>
     <message>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 ڈویلپر مینو</translation>
+        <source>Developer Menu</source>
+        <translation>ڈویلپر مینو</translation>
     </message>
     <message>
         <source>Advanced local daemon controls, reconnect tools, and runtime diagnostics. Hidden by default so the main wallet stays calm.</source>
@@ -2194,12 +2225,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>ڈیمن کے آغاز، رابطے کی بحالی یا مقامی رن ٹائم کی حالت جانچتے وقت یہ کنٹرولز استعمال کریں۔</translation>
     </message>
     <message>
-        <source>💾 Backup</source>
-        <translation>💾 بیک اپ</translation>
+        <source>Backup</source>
+        <translation>بیک اپ</translation>
     </message>
     <message>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 والیٹ ڈیٹا کا بیک اپ لیں</translation>
+        <source>Backup Wallet Data</source>
+        <translation>والیٹ ڈیٹا کا بیک اپ لیں</translation>
     </message>
     <message>
         <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
@@ -2248,10 +2279,6 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     <message>
         <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>ڈیمن رکنے کے بعد wallets/، hd_wallet/، والیٹ رجسٹری اور مقامی SV2 پول کلید کاپی کرتا ہے۔</translation>
-    </message>
-    <message>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ چین ڈیٹا کا بیک اپ لیں</translation>
     </message>
     <message>
         <source>Backup blockchain/, blocks/, and headers/ from the daemon data directory.</source>
@@ -2442,32 +2469,24 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>تیار ہے۔ ’معاہدہ بنائیں‘ میں کچھ بھی بھیجنے سے پہلے حتمی تصدیق دکھائی جاتی ہے۔</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>بحال شدہ شفاف بیلنس · عوامی ترسیل ممکن · Orchard/نجی کارروائیاں دستیاب نہیں</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Orchard اندراج مکمل ہونے تک یہ بحال شدہ والیٹ اپنے موجودہ پتے استعمال کرتا ہے۔</translation>
     </message>
     <message>
         <source>Generating...</source>
         <translation>بن رہا ہے...</translation>
     </message>
     <message>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ نیا پتہ بن گیا!</translation>
+        <source>New address generated successfully!</source>
+        <translation>نیا پتہ بن گیا!</translation>
     </message>
     <message>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ پتہ بنانے کا نتیجہ خالی ملا</translation>
+        <source>Address generation returned empty result</source>
+        <translation>پتہ بنانے کا نتیجہ خالی ملا</translation>
     </message>
     <message>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ نجی وصولی کے پتے والیٹ بناتا ہے۔ پتہ براہ راست کاپی کریں یا اوپر اس کی بنیادی Taproot تفصیل دیکھیں۔</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>نجی وصولی کے پتے والیٹ بناتا ہے۔ پتہ براہ راست کاپی کریں یا اوپر اس کی بنیادی Taproot تفصیل دیکھیں۔</translation>
     </message>
     <message>
         <source>Address copied to clipboard!</source>
@@ -2502,20 +2521,20 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>والیٹ منتخب ہے، بیلنس تازہ ہے</translation>
     </message>
     <message>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ والیٹ اسکین مکمل</translation>
+        <source>Wallet scan complete</source>
+        <translation>والیٹ اسکین مکمل</translation>
     </message>
     <message>
         <source>Wallet Scan Failed</source>
         <translation>والیٹ اسکین ناکام</translation>
     </message>
     <message>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ لین دین کامیابی سے بھیج دیا گیا!</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>لین دین کامیابی سے بھیج دیا گیا!</translation>
     </message>
     <message>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ لین دین بن گیا اور دستخط ہو گئے! نشر ہو رہا ہے...</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>لین دین بن گیا اور دستخط ہو گئے! نشر ہو رہا ہے...</translation>
     </message>
     <message>
         <source>Average fee rate, una per virtual byte</source>
@@ -2532,18 +2551,6 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
     <message>
         <source>Local node returned an invalid response</source>
         <translation>مقامی نوڈ نے غلط جواب دیا</translation>
-    </message>
-    <message>
-        <source>Poor connectivity</source>
-        <translation>کمزور رابطہ</translation>
-    </message>
-    <message>
-        <source>Good connectivity</source>
-        <translation>اچھا رابطہ</translation>
-    </message>
-    <message>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>Dinero Core فی الحال پیئر کی سرگرمی کے اوقات بتاتا ہے، ہر پیئر کی پنگ تاخیر نہیں۔</translation>
     </message>
     <message>
         <source>No wallet loaded</source>
@@ -2610,10 +2617,6 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>لیبل شامل کرنے کے لیے ڈبل کلک کریں</translation>
     </message>
     <message>
-        <source>📋 Copy</source>
-        <translation>📋 کاپی کریں</translation>
-    </message>
-    <message>
         <source>Addresses are unavailable. Reload to try again.</source>
         <translation>پتے دستیاب نہیں۔ پھر کوشش کے لیے دوبارہ لوڈ کریں۔</translation>
     </message>
@@ -2654,8 +2657,8 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>Dinero میں خوش آمدید</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 Dinero میں خوش آمدید!&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Dinero میں خوش آمدید!&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Daemon start failed</source>
@@ -2928,8 +2931,8 @@ Mining rewards will be sent to your wallet's Taproot address.</source>
         <translation>0 ہیش</translation>
     </message>
     <message>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ GPU تیار ہو رہا ہے...</translation>
+        <source>GPU Initializing...</source>
+        <translation>GPU تیار ہو رہا ہے...</translation>
     </message>
     <message>
         <source>Pool Endpoint Required</source>
@@ -2966,8 +2969,8 @@ Set the Pool Endpoint in the Mining tab, for example:
         <translation>مائنر نہیں ملا</translation>
     </message>
     <message>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ تیاری جاری ہے...</translation>
+        <source>Initializing...</source>
+        <translation>تیاری جاری ہے...</translation>
     </message>
     <message>
         <source>Pool mode requires a Stratum endpoint.
@@ -3074,8 +3077,8 @@ This can take time and lock some wallet actions until complete.</source>
 اس میں وقت لگ سکتا ہے اور تکمیل تک والیٹ کے کچھ کام لاک ہو سکتے ہیں۔</translation>
     </message>
     <message>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ والیٹ چین سے ہم آہنگ نہیں: منتخب ان پٹ فعال UTXO سیٹ میں نہیں ہیں۔ والیٹ دوبارہ اسکین کر کے کوشش کریں۔</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>والیٹ چین سے ہم آہنگ نہیں: منتخب ان پٹ فعال UTXO سیٹ میں نہیں ہیں۔ والیٹ دوبارہ اسکین کر کے کوشش کریں۔</translation>
     </message>
     <message>
         <source>Wallet Out Of Sync</source>
@@ -3268,11 +3271,11 @@ Continue?</source>
         <translation>ڈیمن رک گیا</translation>
     </message>
     <message>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click 'Start Daemon' when ready to restart.</source>
-        <translation>✅ تمام ڈیمن عمل رک گئے
+        <translation>تمام ڈیمن عمل رک گئے
 
 ڈیٹابیس فائلیں ان لاک ہو گئیں۔
 دوبارہ شروع کرنے کے لیے تیار ہوں تو ’ڈیمن شروع کریں‘ پر کلک کریں۔</translation>
@@ -3298,11 +3301,11 @@ Click 'Start Daemon' when ready to restart.</source>
         <translation>والیٹ خفیہ کردہ نہیں</translation>
     </message>
     <message>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ والیٹ خفیہ کردہ نہیں۔
+        <translation>والیٹ خفیہ کردہ نہیں۔
 
 ان لاک کی ضرورت نہیں۔
 نجی کلیدوں کی حفاظت کے لیے ’والیٹ کو خفیہ کریں‘ استعمال کریں۔</translation>
@@ -3332,12 +3335,12 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>لاک ہے</translation>
     </message>
     <message>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 والیٹ کامیابی سے لاک ہو گیا!
+        <translation>والیٹ کامیابی سے لاک ہو گیا!
 
 • Taproot دستخط اب غیر فعال ہیں
 • نجی کلیدیں محفوظ ہیں
@@ -3364,8 +3367,8 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>والیٹ بدلیں</translation>
     </message>
     <message>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ لین دین بھیجنے کے لیے والیٹ منتخب یا ان لاک کریں</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>لین دین بھیجنے کے لیے والیٹ منتخب یا ان لاک کریں</translation>
     </message>
     <message>
         <source>Wallet Switch Blocked</source>
@@ -3444,20 +3447,20 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>نیا Taproot وصولی پتہ بنائیں (din1p...)</translation>
     </message>
     <message>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ لین دین بھیجنے کے لیے والیٹ بنائیں یا بحال کریں</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>لین دین بھیجنے کے لیے والیٹ بنائیں یا بحال کریں</translation>
     </message>
     <message>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 بلاک چین دوبارہ اسکین ہو رہی ہے... براہ کرم انتظار کریں۔</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>بلاک چین دوبارہ اسکین ہو رہی ہے... براہ کرم انتظار کریں۔</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 والیٹ لاک ہے۔ لین دین بھیجنے کے لیے ان لاک کریں۔</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>والیٹ لاک ہے۔ لین دین بھیجنے کے لیے ان لاک کریں۔</translation>
     </message>
     <message>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ والیٹ ان لاک ہے۔ لین دین بھیجنے کے لیے تیار ہے۔</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>والیٹ ان لاک ہے۔ لین دین بھیجنے کے لیے تیار ہے۔</translation>
     </message>
     <message>
         <source>Unlock wallet to use your Taproot address</source>
@@ -3468,7 +3471,7 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>اپنے والیٹ کا پہلا Taproot وصولی پتہ استعمال کریں</translation>
     </message>
     <message>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -3477,7 +3480,7 @@ Use Encrypt Wallet to protect private keys.</source>
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  آپ اپنا والیٹ خفیہ کرنے والے ہیں۔
+        <translation>آپ اپنا والیٹ خفیہ کرنے والے ہیں۔
 
 • ان لاک کرنے اور کوائن خرچ کرنے کے لیے پاس ورڈ درکار ہوگا
 • خفیہ کرنے کے بعد والیٹ لاک ہو جائے گا
@@ -3510,20 +3513,20 @@ Consider using a longer, stronger password.</source>
         <translation>والیٹ خفیہ اور لاک ہے۔ Taproot دستخط کے لیے ان لاک کرنے کو کلک کریں۔</translation>
     </message>
     <message>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ والیٹ کامیابی سے خفیہ ہو گیا!
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>والیٹ کامیابی سے خفیہ ہو گیا!
 
 • اب آپ کا والیٹ لاک اور محفوظ ہے
 • Taproot دستخط کے لیے پاس ورڈ سے ان لاک کرنا ضروری ہے
 • رقم خرچ کرنے کے لیے پاس ورڈ درکار ہوگا
 
-🚨 اہم: یقین کر لیں کہ آپ نے اپنی 12 الفاظ کی سیڈ عبارت محفوظ کر لی ہے!</translation>
+اہم: یقین کر لیں کہ آپ نے اپنی 12 الفاظ کی سیڈ عبارت محفوظ کر لی ہے!</translation>
     </message>
     <message>
         <source>Address Derivation Unavailable</source>
@@ -3538,10 +3541,10 @@ Consider using a longer, stronger password.</source>
         <translation>پتہ نہیں بن سکا</translation>
     </message>
     <message>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ پتہ بنانے پر خالی پتہ ملا۔
+        <translation>پتہ بنانے پر خالی پتہ ملا۔
 
 والیٹ کی حالت جانچ کر دوبارہ کوشش کریں۔</translation>
     </message>
@@ -3550,46 +3553,46 @@ Please verify wallet state and try again.</source>
         <translation>نیا کوانٹم سے محفوظ پتہ</translation>
     </message>
     <message>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ خرابی: وصول کنندہ کا پتہ درکار ہے</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>خرابی: وصول کنندہ کا پتہ درکار ہے</translation>
     </message>
     <message>
         <source>A public withdrawal destination is required for this covenant.</source>
         <translation>اس کووننٹ کے لیے نکاسی کی عوامی منزل درکار ہے۔</translation>
     </message>
     <message>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ خرابی: رقم 0 سے زیادہ ہونی چاہیے</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>خرابی: رقم 0 سے زیادہ ہونی چاہیے</translation>
     </message>
     <message>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ خرابی: تحفظ کی منزل محفوظ dins1 پتہ ہونا ضروری ہے۔
+        <translation>خرابی: تحفظ کی منزل محفوظ dins1 پتہ ہونا ضروری ہے۔
 اپنے نجی حصے میں رقم محفوظ کرنے کے لیے وصول کنندہ خالی چھوڑیں۔</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ خرابی: والیٹ لاک ہے۔ پہلے ان لاک کریں۔</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>خرابی: والیٹ لاک ہے۔ پہلے ان لاک کریں۔</translation>
     </message>
     <message>
         <source>Please unlock your wallet before sending transactions.</source>
         <translation>لین دین بھیجنے سے پہلے والیٹ ان لاک کریں۔</translation>
     </message>
     <message>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 ہارڈویئر والیٹ کے لیے PSBT بن رہا ہے...</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>ہارڈویئر والیٹ کے لیے PSBT بن رہا ہے...</translation>
     </message>
     <message>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ خرابی: ہارڈویئر والیٹ دستخط کا عمل تیار نہیں ہو سکا</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>خرابی: ہارڈویئر والیٹ دستخط کا عمل تیار نہیں ہو سکا</translation>
     </message>
     <message>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ ہارڈویئر والیٹ PSBT ابھی P2MR ان پٹ خرچ نہیں کر سکتا۔</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>ہارڈویئر والیٹ PSBT ابھی P2MR ان پٹ خرچ نہیں کر سکتا۔</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ ہارڈویئر والیٹ کا لین دین کامیابی سے بھیج دیا گیا!</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>ہارڈویئر والیٹ کا لین دین کامیابی سے بھیج دیا گیا!</translation>
     </message>
     <message>
         <source>This recovered wallet can send public transfers only.</source>
@@ -3614,8 +3617,8 @@ Estimated total  %3 DIN</source>
         <translation>والیٹ، ادائیگی یا فیس بدل گئی ہے۔ دوبارہ ادائیگی کا جائزہ لیں۔</translation>
     </message>
     <message>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 لین دین پر کارروائی جاری ہے...</translation>
+        <source>Processing transaction...</source>
+        <translation>لین دین پر کارروائی جاری ہے...</translation>
     </message>
     <message>
         <source>Processing...</source>
@@ -3626,20 +3629,20 @@ Estimated total  %3 DIN</source>
         <translation>لین دین بھیجا جا رہا ہے...</translation>
     </message>
     <message>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ خرچ کی مقررہ فیس کے بعد معاہدے کی رقم بہت کم ہے۔</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>خرچ کی مقررہ فیس کے بعد معاہدے کی رقم بہت کم ہے۔</translation>
     </message>
     <message>
         <source>Timelock funding requires an upgraded node with contextual lock enforcement active.</source>
         <translation>ٹائم لاک میں رقم ڈالنے کے لیے اپ گریڈ شدہ نوڈ درکار ہے جس میں سیاق کے مطابق لاک کا نفاذ فعال ہو۔</translation>
     </message>
     <message>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ نسبتی ٹائم لاک 1 سے 65,535 بلاکس کے درمیان ہونا چاہیے۔</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>نسبتی ٹائم لاک 1 سے 65,535 بلاکس کے درمیان ہونا چاہیے۔</translation>
     </message>
     <message>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ نامعلوم معاہدے کا سانچہ۔ متبادل اسکرپٹ بنانے سے انکار کر دیا گیا۔</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>نامعلوم معاہدے کا سانچہ۔ متبادل اسکرپٹ بنانے سے انکار کر دیا گیا۔</translation>
     </message>
     <message>
         <source>Review Public Contract</source>
@@ -3808,8 +3811,8 @@ Label,Address</translation>
         <translation>لیبل میں خرابی</translation>
     </message>
     <message>
-        <source>✅ Synced</source>
-        <translation>✅ ہم آہنگ</translation>
+        <source>Synced</source>
+        <translation>ہم آہنگ</translation>
     </message>
     <message>
         <source>P2P disabled</source>
@@ -3988,10 +3991,6 @@ Enter destination address:</source>
     <message>
         <source>Location</source>
         <translation>مقام</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>آخری بار نظر آیا</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -4414,8 +4413,8 @@ Enter destination address:</source>
         <translation>گھنٹے (تخمینہ)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ ہارڈویئر والیٹ سے ترسیل تیار ہے۔ ’ہارڈویئر‘ ٹیب میں جاری رکھیں۔</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>ہارڈویئر والیٹ سے ترسیل تیار ہے۔ ’ہارڈویئر‘ ٹیب میں جاری رکھیں۔</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -4565,6 +4564,110 @@ Enter destination address:</source>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>ایک ادائیگی میں آپ کے کوائن کا صرف ایک حصہ آ سکتا ہے۔ باقی دوسری ادائیگی سے بھیجیں۔</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%2 میں سے %1</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%2 میں سے %1 تصدیقات</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>تمام ادائیگیاں</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>تصدیق شدہ</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>یہ نوڈ ہر بلاک کے سکوں کی جانچ کیسے کرتا ہے اور اس کے لیے اسے کیا درکار ہے۔</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>ابھی تک کچھ بھیجا یا وصول نہیں کیا گیا۔</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>حال ہی میں صرف مائننگ انعامات آئے ہیں۔ پرانی ادائیگیاں ’تمام ادائیگیاں‘ میں ہیں۔</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>حالیہ ادائیگیاں</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>اس والٹ کے سکوں کا وہ حصہ جو کوانٹم مزاحم (P2MR) پتوں پر ہے۔</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>آپ کے والٹ کا انتظار ہے</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>جو آپ نے آخر میں بھیجا اور وصول کیا۔</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>سکے اور ہالوِنگ</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>ان میں سے ہر ایک مائن کیا گیا۔ کوئی بھی پہلے سے نہیں بنایا گیا۔</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>برسوں کے دوران ایک بلاک کی ادائیگی۔ بھرا ہوا حصہ اب تک مائن کیے گئے تمام سکے ہیں۔</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>مائننگ کھولیں</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>%1% سفر مکمل۔ ایک بلاک اب %2 DIN اور اس کے بعد %3 DIN دیتا ہے۔</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>یہ کمپیوٹر مائننگ نہیں کر رہا۔</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>نیٹ ورک کی رفتار کا %1%۔</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>اوسطاً %1 میں ایک بلاک۔</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>آخری بار نظر آیا</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>Dinero Core فی الحال پیئر کی سرگرمی کے اوقات بتاتا ہے، ہر پیئر کی پنگ تاخیر نہیں۔</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>سرگرمی</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>پیئرز کی تفصیلات</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>نجی پتے والا نیا والیٹ بنائیں…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>یہ پرانا والیٹ صرف عوامی سکے رکھ اور بھیج سکتا ہے۔</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>یہ پرانا والیٹ اپنے موجودہ پتے برقرار رکھتا ہے۔ نئے پتوں کے لیے، اس کے بیلنس کے نیچے والے بٹن سے اس کا نیا والیٹ بنائیں۔</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4693,12 +4796,12 @@ Enter destination address:</source>
         <translation>محفوظ نوٹس</translation>
     </message>
     <message>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ ڈیمن نے نجی ادائیگیاں فعال کر دی ہیں</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>ڈیمن نے نجی ادائیگیاں فعال کر دی ہیں</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 والیٹ لاک ہے — نجی ادائیگیاں جاری رکھنے کے لیے والیٹ ان لاک کریں۔</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>والیٹ لاک ہے — نجی ادائیگیاں جاری رکھنے کے لیے والیٹ ان لاک کریں۔</translation>
     </message>
     <message>
         <source>Wallet is locked — unlock wallet to continue.</source>
@@ -4831,8 +4934,8 @@ Enter destination address:</source>
         <translation>آپ کا Dinero والیٹ استعمال کے لیے تیار ہے</translation>
     </message>
     <message>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ آپ کے والیٹ کا سیٹ اپ مکمل ہو گیا ہے۔</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>آپ کے والیٹ کا سیٹ اپ مکمل ہو گیا ہے۔</translation>
     </message>
     <message>
         <source>Wallet Name:</source>
@@ -4863,24 +4966,24 @@ Enter destination address:</source>
         <translation>والیٹ بن رہا ہے...</translation>
     </message>
     <message>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ خرابی: وزرڈ نہیں ملا</translation>
+        <source>Error: Wizard not found</source>
+        <translation>خرابی: وزرڈ نہیں ملا</translation>
     </message>
     <message>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ خرابی: صفحات نہیں ملے</translation>
+        <source>Error: Pages not found</source>
+        <translation>خرابی: صفحات نہیں ملے</translation>
     </message>
     <message>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ والیٹ بحال نہیں ہو سکا</translation>
+        <source>Wallet restore failed</source>
+        <translation>والیٹ بحال نہیں ہو سکا</translation>
     </message>
     <message>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ والیٹ نہیں بن سکا</translation>
+        <source>Wallet creation failed</source>
+        <translation>والیٹ نہیں بن سکا</translation>
     </message>
     <message>
-        <source>❌ No password provided</source>
-        <translation>❌ پاس ورڈ نہیں دیا گیا</translation>
+        <source>No password provided</source>
+        <translation>پاس ورڈ نہیں دیا گیا</translation>
     </message>
     <message>
         <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
@@ -4961,24 +5064,24 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>والیٹ بنانے سے پہلے Orchard کی تاریخ کی جانچ جاری ہے...</translation>
     </message>
     <message>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ سیڈ دکھائیں</translation>
+        <source>Reveal Seed</source>
+        <translation>سیڈ دکھائیں</translation>
     </message>
     <message>
         <source>Retry wallet creation</source>
         <translation>والیٹ بنانے کی دوبارہ کوشش کریں</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 سیڈ اور پتے کی مطابقت</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>سیڈ اور پتے کی مطابقت</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;آپ کی BIP39 سیڈ عبارت معاون Dinero والیٹس میں Taproot پتے بحال کرتی ہے۔&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot طریقہ:&lt;/b&gt; موبائل سے آسان ادائیگیوں کے لیے BIP86 &lt;code&gt;din1p...&lt;/code&gt; پتے&lt;br&gt;✅ &lt;b&gt;کوانٹم سے محفوظ طریقہ:&lt;/b&gt; Qt میں ML-DSA-65 استعمال کرنے والے purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; پتے&lt;br&gt;&lt;br&gt;P2MR کلیدیں اسی سیڈ عبارت سے بنتی ہیں۔ اسے بحال کرنے سے کلیدیں اور ان کی رقم بھی بحال ہو جاتی ہیں۔ صرف الگ سیڈ سے درآمد کردہ P2MR کلیدوں کے لیے والیٹ کا بیک اپ درکار ہے۔</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;آپ کی BIP39 سیڈ عبارت معاون Dinero والیٹس میں Taproot پتے بحال کرتی ہے۔&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot طریقہ:&lt;/b&gt; موبائل سے آسان ادائیگیوں کے لیے BIP86 &lt;code&gt;din1p...&lt;/code&gt; پتے&lt;br&gt;&lt;b&gt;کوانٹم سے محفوظ طریقہ:&lt;/b&gt; Qt میں ML-DSA-65 استعمال کرنے والے purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; پتے&lt;br&gt;&lt;br&gt;P2MR کلیدیں اسی سیڈ عبارت سے بنتی ہیں۔ اسے بحال کرنے سے کلیدیں اور ان کی رقم بھی بحال ہو جاتی ہیں۔ صرف الگ سیڈ سے درآمد کردہ P2MR کلیدوں کے لیے والیٹ کا بیک اپ درکار ہے۔</translation>
     </message>
     <message>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ میں نے اپنی سیڈ عبارت کاغذ پر لکھ لی ہے</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>میں نے اپنی سیڈ عبارت کاغذ پر لکھ لی ہے</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet '%1'. Keep them safe and NEVER share them.</source>
@@ -5009,12 +5112,12 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>نوڈ تیار ہو تو ’دوبارہ کوشش کریں‘ دبائیں۔</translation>
     </message>
     <message>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ خرابی: کنکشن مینیجر دستیاب نہیں</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>خرابی: کنکشن مینیجر دستیاب نہیں</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ خرابی: والیٹ کا نام موجود نہیں۔ واپس جا کر پہلے والیٹ کا نام منتخب کریں۔</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>خرابی: والیٹ کا نام موجود نہیں۔ واپس جا کر پہلے والیٹ کا نام منتخب کریں۔</translation>
     </message>
     <message>
         <source>Preparing wallet '%1'. Orchard history may continue loading after your wallet is ready...</source>
@@ -5025,8 +5128,8 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>[سیڈ عبارت دستیاب نہیں]</translation>
     </message>
     <message>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 سیڈ چھپائیں</translation>
+        <source>Hide Seed</source>
+        <translation>سیڈ چھپائیں</translation>
     </message>
     <message>
         <source>[Seed hidden. Click Reveal Seed]</source>
@@ -5057,8 +5160,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 اس بیک اپ کے بغیر کمپیوٹر گم یا خراب ہونے پر آپ اپنا والیٹ بحال نہیں کر سکیں گے۔</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ خرابی: والیٹ بن گیا مگر سیڈ عبارت واپس نہیں ملی۔</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>خرابی: والیٹ بن گیا مگر سیڈ عبارت واپس نہیں ملی۔</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -5098,8 +5201,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <translation>رابطہ قائم کریں</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 پول&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;پول&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Hosting a pool</source>
@@ -5400,6 +5503,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
     <message>
         <source>&lt;span style='color:#ff6b6b;'&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style='color:#ff6b6b;'&gt;نوڈ نے درست تصدیق شدہ غیر خرچ شدہ بیلنس نہیں دیا۔&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>پول کے ساتھ مائننگ کریں</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>پول میں مائنرز مل کر بلاکس تلاش کرتے ہیں اور ہر انعام ہر ایک کے کام کے مطابق بانٹتے ہیں۔ آپ کو اکثر چھوٹی رقمیں ملتی ہیں، سیدھی بلاک سے آپ کے اپنے پتے پر۔ Dinero پول 10% فیس رکھتا ہے۔</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>پول مائننگ ترتیب دیں</translation>
     </message>
 </context>
 <context>
@@ -6226,8 +6341,8 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
         <translation>ڈسکرپٹر فارمیٹ میں Taproot نجی کلید درآمد کریں</translation>
     </message>
     <message>
-        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;جدید سہولت:&lt;/b&gt; یہ صرف تب استعمال کریں جب آپ کے پاس Taproot ڈسکرپٹر ہو (مثلاً مائننگ سیٹ اپ یا دوسرے والیٹ سے)۔ زیادہ تر صارفین کے لیے سیڈ عبارت سے بحالی کا مشورہ دیا جاتا ہے۔&lt;/p&gt;</translation>
+        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;جدید سہولت:&lt;/b&gt; یہ صرف تب استعمال کریں جب آپ کے پاس Taproot ڈسکرپٹر ہو (مثلاً مائننگ سیٹ اپ یا دوسرے والیٹ سے)۔ زیادہ تر صارفین کے لیے سیڈ عبارت سے بحالی کا مشورہ دیا جاتا ہے۔&lt;/p&gt;</translation>
     </message>
     <message>
         <source>&lt;b&gt;Taproot Descriptor:&lt;/b&gt;</source>
@@ -6679,8 +6794,8 @@ Code: %1</source>
 <context>
     <name>VaultPanel</name>
     <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 تازہ کریں</translation>
+        <source>Refresh</source>
+        <translation>تازہ کریں</translation>
     </message>
     <message>
         <source>–</source>
@@ -6699,8 +6814,8 @@ Code: %1</source>
         <translation>&lt;span style='color:#d8a37b;'&gt;فعال والیٹ سے دوبارہ منسلک ہو رہا ہے…&lt;/span&gt;</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 لیکویڈیٹی تجوری&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;لیکویڈیٹی تجوری&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Custodial deposit / withdrawal ledger backed by the daemon's Track-C vault service. Distinct from on-chain script vaults (see Contracts tab). When the daemon starts with an active wallet and no vault address configured, it auto-binds to your wallet's primary address and tracks deposits there; credits open at K=10 confirmations, settle at K=20. This is a separate vault ledger—not your normal wallet balance. Only new payments received at the Vault Deposit Address after binding are credited; existing wallet funds are never imported automatically.</source>
@@ -6864,16 +6979,16 @@ You'll need this password to unlock your wallet and send coins.</source>
         <translation>پاس ورڈ دوبارہ درج کریں</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;اہم:&lt;/b&gt; سیڈ عبارت محفوظ رکھیں۔ یہ آپ کے Taproot اور P2MR پتے بحال کرتی ہے۔ صرف الگ سیڈ سے درآمد کردہ P2MR کلیدوں کے لیے والیٹ کا بیک اپ بھی درکار ہے۔</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;اہم:&lt;/b&gt; سیڈ عبارت محفوظ رکھیں۔ یہ آپ کے Taproot اور P2MR پتے بحال کرتی ہے۔ صرف الگ سیڈ سے درآمد کردہ P2MR کلیدوں کے لیے والیٹ کا بیک اپ بھی درکار ہے۔</translation>
     </message>
     <message>
-        <source>✅ Passwords match</source>
-        <translation>✅ پاس ورڈ یکساں ہیں</translation>
+        <source>Passwords match</source>
+        <translation>پاس ورڈ یکساں ہیں</translation>
     </message>
     <message>
-        <source>❌ Passwords don't match</source>
-        <translation>❌ پاس ورڈ یکساں نہیں</translation>
+        <source>Passwords don't match</source>
+        <translation>پاس ورڈ یکساں نہیں</translation>
     </message>
     <message>
         <source>Password must be at least 8 characters long.
@@ -7664,8 +7779,8 @@ Only continue after checking its outcome. This clears the local hold; it does no
         <translation>موجودہ BIP-39 سیڈ عبارت سے نام والا والیٹ بنائیں</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;صرف بحالی کے لیے:&lt;/b&gt; بحالی میں آپ کی سیڈ عبارت سے ایک نیا نام والا والیٹ بنتا ہے۔&lt;br&gt;&lt;br&gt;آپ کے موجودہ والیٹس کے ساتھ نیا والیٹ بنتا ہے۔ پرانے ڈیٹا پر کچھ نہیں لکھا جاتا۔&lt;br&gt;&lt;br&gt;📱 iOS والیٹ سے درآمد: صرف منتقلی/بحالی کے وقت نیچے اپنی 12 الفاظ کی سیڈ عبارت درج کریں۔</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;صرف بحالی کے لیے:&lt;/b&gt; بحالی میں آپ کی سیڈ عبارت سے ایک نیا نام والا والیٹ بنتا ہے۔&lt;br&gt;&lt;br&gt;آپ کے موجودہ والیٹس کے ساتھ نیا والیٹ بنتا ہے۔ پرانے ڈیٹا پر کچھ نہیں لکھا جاتا۔&lt;br&gt;&lt;br&gt;iOS والیٹ سے درآمد: صرف منتقلی/بحالی کے وقت نیچے اپنی 12 الفاظ کی سیڈ عبارت درج کریں۔</translation>
     </message>
     <message>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
@@ -7710,12 +7825,12 @@ able
         <translation>اگر آپ کی سیڈ عبارت Dinero کے کسی پرانے نسخے سے بنی تھی جس میں چیک سم کی خرابی ہو سکتی تھی تو یہ فعال کریں۔</translation>
     </message>
     <message>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ فارمیٹ درست لگتا ہے - ’اگلا &gt;‘ پر مکمل جانچ ہوگی</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>فارمیٹ درست لگتا ہے - ’اگلا &gt;‘ پر مکمل جانچ ہوگی</translation>
     </message>
     <message>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ غلط سیڈ عبارت (12/15/18/21/24 درست BIP-39 الفاظ ضروری ہیں)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>غلط سیڈ عبارت (12/15/18/21/24 درست BIP-39 الفاظ ضروری ہیں)</translation>
     </message>
     <message>
         <source>Wallet Name</source>
@@ -7746,8 +7861,8 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
         <translation>بحالی نامکمل</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ نوڈ اب بھی بحالی پر کام کر رہا ہے۔ والیٹ صفحے پر پیش رفت نظر آتی ہے۔ دوبارہ کوشش سے پہلے کچھ دیر بعد والیٹ کی فہرست دیکھیں۔</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>نوڈ اب بھی بحالی پر کام کر رہا ہے۔ والیٹ صفحے پر پیش رفت نظر آتی ہے۔ دوبارہ کوشش سے پہلے کچھ دیر بعد والیٹ کی فہرست دیکھیں۔</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -7817,16 +7932,16 @@ Code: %1</source>
         <translation>ایک اختیار منتخب کریں:</translation>
     </message>
     <message>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 نیا والیٹ بنائیں</translation>
+        <source>Create a new wallet</source>
+        <translation>نیا والیٹ بنائیں</translation>
     </message>
     <message>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ سیڈ عبارت سے ہنگامی بحالی</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>سیڈ عبارت سے ہنگامی بحالی</translation>
     </message>
     <message>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 Taproot ڈسکرپٹر درآمد کریں (جدید)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>Taproot ڈسکرپٹر درآمد کریں (جدید)</translation>
     </message>
     <message>
         <source>Wallet name</source>
@@ -7943,28 +8058,28 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
         <translation>والیٹ '%1' بحال ہوا، مگر اس کی چین دوبارہ اسکین نہیں ہو سکی%2، اس لیے بیلنس اور تاریخ نامکمل ہو سکتے ہیں۔ والیٹ کھولیں اور ’والیٹ دوبارہ اسکین کریں‘ پر کلک کریں۔</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ بحالی مکمل: اس والیٹ کی تاریخ اور P2MR پتے مسلسل 20 غیر استعمال شدہ پتوں تک جانچے گئے۔</translation>
+        <source>Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>بحالی مکمل: اس والیٹ کی تاریخ اور P2MR پتے مسلسل 20 غیر استعمال شدہ پتوں تک جانچے گئے۔</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 بحالی مکمل نہیں ہوئی: اس والیٹ کی تاریخ اور P2MR رقم تلاش کرنے کے لیے اسے ان لاک کریں۔ تب تک بیلنس نامکمل ہو سکتا ہے۔</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>بحالی مکمل نہیں ہوئی: اس والیٹ کی تاریخ اور P2MR رقم تلاش کرنے کے لیے اسے ان لاک کریں۔ تب تک بیلنس نامکمل ہو سکتا ہے۔</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ بحالی جاری ہے: اس والیٹ کی تاریخ اور P2MR رقم تلاش ہو رہی ہے۔ تکمیل تک بیلنس نامکمل ہو سکتا ہے۔</translation>
+        <source>Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>بحالی جاری ہے: اس والیٹ کی تاریخ اور P2MR رقم تلاش ہو رہی ہے۔ تکمیل تک بیلنس نامکمل ہو سکتا ہے۔</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ اس والیٹ کی تمام رقم تلاش ہونے سے پہلے بحالی رک گئی۔ والیٹ لاک ہو تو ان لاک کریں، پھر تکمیل کے لیے ’والیٹ دوبارہ اسکین کریں‘ پر کلک کریں۔</translation>
+        <source>The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>اس والیٹ کی تمام رقم تلاش ہونے سے پہلے بحالی رک گئی۔ والیٹ لاک ہو تو ان لاک کریں، پھر تکمیل کے لیے ’والیٹ دوبارہ اسکین کریں‘ پر کلک کریں۔</translation>
     </message>
     <message>
-        <source>⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ اس والیٹ کا P2MR ماسٹر نہیں، اس لیے اس کی عبارت سے P2MR رقم بحال نہیں ہو سکتی۔ اسے اپنے والیٹ بیک اپ سے بحال کریں۔</translation>
+        <source>This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>اس والیٹ کا P2MR ماسٹر نہیں، اس لیے اس کی عبارت سے P2MR رقم بحال نہیں ہو سکتی۔ اسے اپنے والیٹ بیک اپ سے بحال کریں۔</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ بحالی میں سب کچھ واپس نہیں آیا%1۔ والیٹ لاک ہو تو ان لاک کریں، پھر ’والیٹ دوبارہ اسکین کریں‘ پر کلک کریں۔</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>بحالی میں سب کچھ واپس نہیں آیا%1۔ والیٹ لاک ہو تو ان لاک کریں، پھر ’والیٹ دوبارہ اسکین کریں‘ پر کلک کریں۔</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -8934,6 +9049,26 @@ Last skip — one node had no usable address.</source>
         <source>Ban 24 hours</source>
         <translation>24 گھنٹے کی پابندی لگائیں</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>معیار</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>سمت</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>پیئر</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>بلاکس</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>RecoveryWordsPolicy</name>
@@ -8993,8 +9128,8 @@ Last skip — one node had no usable address.</source>
         <translation>ڈیمن کے مکمل طور پر شروع ہونے کا انتظار ہے…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ ڈیمن سے منسلک</translation>
+        <source>Connected to daemon</source>
+        <translation>ڈیمن سے منسلک</translation>
     </message>
 </context>
 <context>
@@ -9044,7 +9179,105 @@ Last skip — one node had no usable address.</source>
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>تازہ ترین بلاکس</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>بلاک %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>لین دین: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>اس بلاک نے آپ کو %1 ادا کیے</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>اگلا بلاک</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>تلاش جاری</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>ہم آہنگی</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>ہم رتبا</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>لائیو نیٹ ورک</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>نیٹ ورک کی رفتار</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>منتظر ادائیگیاں</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>بلاک انعام</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>اگلی ہالوِنگ</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>آپ کے نوڈ کا انتظار ہے</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>ہم آہنگی %1%، %2 بلاکس باقی</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>نئے بلاکس کی تلاش جاری ہے</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>تازہ ترین</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>بلاک کی اونچائی</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 آنے والے</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 جانے والے</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>تمام پیئرز دکھائیں</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>آپ کا نوڈ</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>نیٹ ورک</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>ہم رتبا</translation>

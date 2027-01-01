@@ -291,10 +291,6 @@
         <translation>Vula isikhwama ukuze ubone ibhalansi yakho</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>Vula Umsebenzi ukuze ulayishe okwenziwe</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>Ayisebenzi okwamanje</translation>
     </message>
@@ -575,26 +571,6 @@
         <translation>Enza ngendlela oyifisayo</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>Umsebenzi</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>Umsebenzi wakamuva</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>Inethiwekhi nokuvumelana</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>I-node nemiklomelo</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>Amabhulokhi nezinsiza</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>Izixwayiso zakamuva</translation>
     </message>
@@ -787,10 +763,6 @@
         <translation>Akuxhunyiwe · Kugcine ukuhlolwa %1  ·  Ingase ihlanganise imali ekhiyiwe</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>Okusanda kulayishwa   ·   %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>Goqa ukuzulazula</translation>
     </message>
@@ -801,6 +773,105 @@
     <message>
         <source>Close</source>
         <translation>Vala</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Khansela</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>Izinkokhelo nemiklomelo</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>Ukuqinisekisa</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>Inethiwekhi bukhoma</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>Amanye ama-node nokumayina</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>Izinhlamvu ne-mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>Ukusebenza kwe-node</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Isikhwama esisha esinekheli eliyimfihlo</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” yisikhwama esidala futhi singagcina izinhlamvu zomphakathi kuphela. I-Dinero ingenza isikhwama esisha ngokhiye ofanayo. Sibonisa izinhlamvu zomphakathi ezifanayo futhi sinekheli eliyimfihlo.
+
+Akukho okuthunyelwayo, futhi isikhwama sakho esidala sihlala sinjalo.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Igama lesikhwama esisha</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Iphasiwedi yesikhwama esidala</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Shiya kungenalutho uma singenayo iphasiwedi</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Isikhwama esisha sithola iphasiwedi efanayo.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Yenza isikhwama esisha</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Isikhwama esinalelo gama sesivele sikhona. Khetha elinye igama.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Kwenziwa isikhwama esisha…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Iphasiwedi ayilungile. Akukho okushintshiwe.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Isikhwama esisha asenziwanga: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” silungile futhi sivuliwe. I-node yakho manje isifundela uchungechunge, okungathatha isikhathi. Ngemva kwalokho sibonisa izinhlamvu zomphakathi ezifana neze-“%2”, futhi ungathola kuso izinhlamvu eziyimfihlo.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Kusukela manje sebenzisa isikhwama esisha kuphela: inkokhelo evela kwesinye sazo isebenzisa nezinhlamvu zesinye. Gcina isikhwama esidala, ungasisusi.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Amagama okubuyisela esikhwama esidala ayasebenza nakwesisha.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Isikhwama esidala asinawo amagama okubuyisela, ngakho nesisha asinawo. Gcina isipele sefayela laso (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN zisala esikhwameni esidala kuphela: ngezokhiye noma izinkontileka ezengezwe kuso.</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -988,8 +1059,8 @@
         <translation>Iyaxhuma...</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Ukuhambisana kwebinzana nekheli</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Ukuhambisana kwebinzana nekheli</translation>
     </message>
     <message>
         <source>Connected</source>
@@ -1010,10 +1081,6 @@
     <message>
         <source>Receive</source>
         <translation>Yamukela</translation>
-    </message>
-    <message>
-        <source>Activity</source>
-        <translation>Umsebenzi</translation>
     </message>
     <message>
         <source>Close</source>
@@ -1056,8 +1123,8 @@
         <translation>Inkinga yoxhumano</translation>
     </message>
     <message>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 Kuzanywa futhi ukuskena i-blockchain...</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>Kuzanywa futhi ukuskena i-blockchain...</translation>
     </message>
     <message>
         <source>Daemon stopped</source>
@@ -1132,14 +1199,6 @@
         <translation>Bethela isikhwama</translation>
     </message>
     <message>
-        <source>Network Info</source>
-        <translation>Ulwazi lwenethiwekhi</translation>
-    </message>
-    <message>
-        <source>v7 Consensus Health</source>
-        <translation>Isimo sokuvumelana kwe-v7</translation>
-    </message>
-    <message>
         <source>Utreexo Validation</source>
         <translation>Ukuqinisekisa kwe-Utreexo</translation>
     </message>
@@ -1178,18 +1237,6 @@
     <message>
         <source>Latest Blocks</source>
         <translation>Amabhulokhi akamuva</translation>
-    </message>
-    <message>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>Amabhulokhi amasha e-node yakho. Chofoza elilodwa kabili ukuze ulivule esihlolini.</translation>
-    </message>
-    <message>
-        <source>Open Explorer</source>
-        <translation>Vula isihloli</translation>
-    </message>
-    <message>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>Sesha amabhulokhi, ukuthengiselana namakheli ewindini elihlukile.</translation>
     </message>
     <message>
         <source>Node operation</source>
@@ -1252,12 +1299,8 @@
         <translation>Akukho ukuthengiselana okulindile kule node</translation>
     </message>
     <message>
-        <source>🌐 Peers</source>
-        <translation>🌐 Amanye ama-node</translation>
-    </message>
-    <message>
-        <source>0 peers</source>
-        <translation>Ama-node angomakhelwane angu-0</translation>
+        <source>Peers</source>
+        <translation>Amanye ama-node</translation>
     </message>
     <message>
         <source>Observed through this local node's P2P connection.
@@ -1278,24 +1321,20 @@ Kuboniswa — kuma-node anezinguqulo ezindala angakubiki.</translation>
         <translation>Imiklomelo yami yokumayina</translation>
     </message>
     <message>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ Izixwayiso zakamuva</translation>
+        <source>Recent Alerts</source>
+        <translation>Izixwayiso zakamuva</translation>
     </message>
     <message>
         <source>No recent alerts</source>
         <translation>Azikho izixwayiso zakamuva</translation>
     </message>
     <message>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 Khipha izilinganiso (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>Khipha izilinganiso (JSON/CSV)</translation>
     </message>
     <message>
         <source>Overview</source>
         <translation>Ukubuka konke</translation>
-    </message>
-    <message>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 Skena isikhwama kabusha</translation>
     </message>
     <message>
         <source>If balance/history looks wrong, rescan blockchain for this wallet.</source>
@@ -1314,12 +1353,8 @@ Kuboniswa — kuma-node anezinguqulo ezindala angakubiki.</translation>
         <translation>Mayelana nokuhambisana kwebinzana</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;Gcina isipele sesikhwama nebinzana lakho lokubuyisela.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Ibinzana lokubuyisela le-BIP39&lt;/b&gt; libuyisela amakheli e-BIP86 Taproot (&lt;code&gt;din1p...&lt;/code&gt;) ezikhwameni zekhompyutha nezeselula ezisekelwayo. Amakheli e-&lt;b&gt;P2MR&lt;/b&gt; (&lt;code&gt;din1r...&lt;/code&gt;) asebenzisa okhiye abavikelekile ekuhlaselweni nge-quantum abakhiwa ngebinzana elifanayo, ngakho ukulibuyisela kubuyisa okhiye nemali yabo. Lapho kubuyiselwa kuhlolwa amakheli e-P2MR kuze kutholakale angu-20 alandelanayo angasetshenzisiwe. Okhiye be-P2MR abangeniswe besuka kwelinye ibinzana kuphela abangekho kuleli binzana. Bagcinele isipele sesikhwama.&lt;br&gt;&lt;br&gt;✅ Ikhompyutha (Isikhwama se-Qt) - i-node egcwele, ukumayina, i-Taproot, ukwamukela nokusebenzisa imali nge-P2MR evikelekile ku-quantum&lt;br&gt;✅ Iselula - izinkokhelo ze-Taproot ezihambisana nebinzana ezinhlelweni ezisekelwayo</translation>
-    </message>
-    <message>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 Isipele sebinzana / Ukubuyisela kuselula</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Gcina isipele sesikhwama nebinzana lakho lokubuyisela.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Ibinzana lokubuyisela le-BIP39&lt;/b&gt; libuyisela amakheli e-BIP86 Taproot (&lt;code&gt;din1p...&lt;/code&gt;) ezikhwameni zekhompyutha nezeselula ezisekelwayo. Amakheli e-&lt;b&gt;P2MR&lt;/b&gt; (&lt;code&gt;din1r...&lt;/code&gt;) asebenzisa okhiye abavikelekile ekuhlaselweni nge-quantum abakhiwa ngebinzana elifanayo, ngakho ukulibuyisela kubuyisa okhiye nemali yabo. Lapho kubuyiselwa kuhlolwa amakheli e-P2MR kuze kutholakale angu-20 alandelanayo angasetshenzisiwe. Okhiye be-P2MR abangeniswe besuka kwelinye ibinzana kuphela abangekho kuleli binzana. Bagcinele isipele sesikhwama.&lt;br&gt;&lt;br&gt;Ikhompyutha (Isikhwama se-Qt) - i-node egcwele, ukumayina, i-Taproot, ukwamukela nokusebenzisa imali nge-P2MR evikelekile ku-quantum&lt;br&gt;Iselula - izinkokhelo ze-Taproot ezihambisana nebinzana ezinhlelweni ezisekelwayo</translation>
     </message>
     <message>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
@@ -1454,8 +1489,8 @@ Khetha okuyimfihlo/okusobala kuthebhu ethi Thumela.</translation>
         <translation>Izinkontileka ziyimithetho ehlelekayo eboshelwe emalini yakho. Amasefu akhiya imali ngesifanekiso esithile. Izikhiye zesikhathi ziyikhulula ngemva kwesikhathi esithile. Lapha ungakha izivumelwano ezisobala, uzifakele imali, uzilandele futhi usebenzise imali yazo. Izivumelwano ezisobala zidinga incazelo yokubuyisela efanayo. Eziyimfihlo zibuyiselwa ngamanothi emali abethelwe futhi zidinga ukuvulwa ngokuhlukile kunethiwekhi.</translation>
     </message>
     <message>
-        <source>📤 Send / Convert</source>
-        <translation>📤 Thumela / Guqula</translation>
+        <source>Send / Convert</source>
+        <translation>Thumela / Guqula</translation>
     </message>
     <message>
         <source>Public payments use transparent funds. Private payments and conversions open the Shielded composer, subject to network activation. Covenants currently use public or private funds through their respective covenant controls.</source>
@@ -1698,9 +1733,9 @@ Amanani nabamukeli kusobala. Khetha izivumelwano eziyimfihlo ukukhokhela umamuke
         <translation>Ukumayina</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ Ukumayina&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Sebenzisa ummayini womugqa womyalo:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Yakha ikheli kuthebhu ethi Isikhwama&lt;/p&gt;&lt;p&gt;2. Qalisa kutheminali:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;Ukumayina&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Sebenzisa ummayini womugqa womyalo:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Yakha ikheli kuthebhu ethi Isikhwama&lt;/p&gt;&lt;p&gt;2. Qalisa kutheminali:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -1946,12 +1981,8 @@ Wedwa eqoqweni = ummayini ungumnikazi we-coinbase yebhulokhi, kodwa akatholi lut
         <translation>Imisebenzi:</translation>
     </message>
     <message>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 Amanye ama-node axhunyiwe</translation>
-    </message>
-    <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Vuselela</translation>
+        <source>Connected Peers</source>
+        <translation>Amanye ama-node axhunyiwe</translation>
     </message>
     <message>
         <source>Refresh peer list from daemon</source>
@@ -1986,40 +2017,40 @@ Wedwa eqoqweni = ummayini ungumnikazi we-coinbase yebhulokhi, kodwa akatholi lut
         <translation>Ukufinyeleleka: kuyahlolwa</translation>
     </message>
     <message>
-        <source>❌ Disconnect</source>
-        <translation>❌ Nqamula</translation>
+        <source>Disconnect</source>
+        <translation>Nqamula</translation>
     </message>
     <message>
         <source>Disconnect from selected peer</source>
         <translation>Nqamula ku-node ekhethiwe</translation>
     </message>
     <message>
-        <source>🚫 Ban</source>
-        <translation>🚫 Vimbela</translation>
+        <source>Ban</source>
+        <translation>Vimbela</translation>
     </message>
     <message>
         <source>Ban selected peer (blocks reconnection)</source>
         <translation>Vimbela i-node ekhethiwe (ivimba ukuxhuma futhi)</translation>
     </message>
     <message>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 Phinda uxhume konke</translation>
+        <source>Reconnect All</source>
+        <translation>Phinda uxhume konke</translation>
     </message>
     <message>
         <source>Disconnect and reconnect all peers (refreshes peer heights)</source>
         <translation>Nqamula wonke amanye ama-node uphinde uwaxhume (kuvuselela ukuphakama kwawo)</translation>
     </message>
     <message>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 Kopisha imiphumela yokuxilonga</translation>
+        <source>Copy Diagnostics</source>
+        <translation>Kopisha imiphumela yokuxilonga</translation>
     </message>
     <message>
         <source>Copy P2P status, port mapping, advertised addresses, and peers</source>
         <translation>Kopisha isimo se-P2P, ukumepha izimbobo, amakheli amenyezelwe namanye ama-node</translation>
     </message>
     <message>
-        <source>📋 Block Template</source>
-        <translation>📋 Isifanekiso sebhulokhi</translation>
+        <source>Block Template</source>
+        <translation>Isifanekiso sebhulokhi</translation>
     </message>
     <message>
         <source>Fetch latest block template from daemon</source>
@@ -2090,12 +2121,12 @@ Wedwa eqoqweni = ummayini ungumnikazi we-coinbase yebhulokhi, kodwa akatholi lut
         <translation>Kamuva</translation>
     </message>
     <message>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ Izilungiselelo nesipele</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>Izilungiselelo nesipele</translation>
     </message>
     <message>
-        <source>📁 Node Runtime</source>
-        <translation>📁 Ukusebenza kwe-node</translation>
+        <source>Node Runtime</source>
+        <translation>Ukusebenza kwe-node</translation>
     </message>
     <message>
         <source>Start Daemon</source>
@@ -2142,12 +2173,12 @@ Wedwa eqoqweni = ummayini ungumnikazi we-coinbase yebhulokhi, kodwa akatholi lut
         <translation>Isizindalwazi: -</translation>
     </message>
     <message>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 Vula ifolda yedatha</translation>
+        <source>Open Data Directory</source>
+        <translation>Vula ifolda yedatha</translation>
     </message>
     <message>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ Vula isizindalwazi sochungechunge</translation>
+        <source>Open Chain Database</source>
+        <translation>Vula isizindalwazi sochungechunge</translation>
     </message>
     <message>
         <source>Reset Daemon Path</source>
@@ -2170,8 +2201,8 @@ Wedwa eqoqweni = ummayini ungumnikazi we-coinbase yebhulokhi, kodwa akatholi lut
         <translation>Inethiwekhi nobumfihlo</translation>
     </message>
     <message>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 Imenyu yonjiniyela</translation>
+        <source>Developer Menu</source>
+        <translation>Imenyu yonjiniyela</translation>
     </message>
     <message>
         <source>Advanced local daemon controls, reconnect tools, and runtime diagnostics. Hidden by default so the main wallet stays calm.</source>
@@ -2194,12 +2225,12 @@ Wedwa eqoqweni = ummayini ungumnikazi we-coinbase yebhulokhi, kodwa akatholi lut
         <translation>Sebenzisa lezi zilawuli ukuhlola ukuqala kwe-daemon, ukubuyiselwa koxhumano noma ukusebenza kwale divayisi.</translation>
     </message>
     <message>
-        <source>💾 Backup</source>
-        <translation>💾 Isipele</translation>
+        <source>Backup</source>
+        <translation>Isipele</translation>
     </message>
     <message>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 Gcina isipele sedatha yesikhwama</translation>
+        <source>Backup Wallet Data</source>
+        <translation>Gcina isipele sedatha yesikhwama</translation>
     </message>
     <message>
         <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
@@ -2248,10 +2279,6 @@ Wedwa eqoqweni = ummayini ungumnikazi we-coinbase yebhulokhi, kodwa akatholi lut
     <message>
         <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>Ngemva kokumisa i-daemon kukopishwa i-wallets/, hd_wallet/, irejista yezikhwama nokhiye weqoqo le-SV2 lale divayisi.</translation>
-    </message>
-    <message>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ Gcina isipele sedatha yochungechunge</translation>
     </message>
     <message>
         <source>Backup blockchain/, blocks/, and headers/ from the daemon data directory.</source>
@@ -2442,32 +2469,24 @@ Amakheli okwamukela afanele iselula avela ebinzaneni elifanayo le-BIP39.</transl
         <translation>Kulungile. Okuthi Yakha inkontileka kubonisa isiqinisekiso sokugcina ngaphambi kokuthumela noma yini.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Ibhalansi esobala ebuyisiwe · Ukuthumela ngokusobala kuyasekelwa · Imisebenzi ye-Orchard/yangasese ayitholakali</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Lesi sikhwama esibuyisiwe sisebenzisa amakheli aso akhona kuze kuqedwe ukubhalisa ku-Orchard.</translation>
     </message>
     <message>
         <source>Generating...</source>
         <translation>Kuyakhiwa...</translation>
     </message>
     <message>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ Ikheli elisha lakhiwe ngempumelelo!</translation>
+        <source>New address generated successfully!</source>
+        <translation>Ikheli elisha lakhiwe ngempumelelo!</translation>
     </message>
     <message>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ Ukwakha ikheli kubuyise umphumela ongenalutho</translation>
+        <source>Address generation returned empty result</source>
+        <translation>Ukwakha ikheli kubuyise umphumela ongenalutho</translation>
     </message>
     <message>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ Amakheli okwamukela ngasese angamakheli ayimfihlo akhiwa isikhwama. Kopisha ikheli ngokuqondile noma ubuke imininingwane yalo eyisisekelo ye-Taproot ngenhla.</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>Amakheli okwamukela ngasese angamakheli ayimfihlo akhiwa isikhwama. Kopisha ikheli ngokuqondile noma ubuke imininingwane yalo eyisisekelo ye-Taproot ngenhla.</translation>
     </message>
     <message>
         <source>Address copied to clipboard!</source>
@@ -2502,20 +2521,20 @@ Amakheli okwamukela afanele iselula avela ebinzaneni elifanayo le-BIP39.</transl
         <translation>Isikhwama sikhethiwe. Ibhalansi isesikhathini</translation>
     </message>
     <message>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ Ukuskena isikhwama kuqediwe</translation>
+        <source>Wallet scan complete</source>
+        <translation>Ukuskena isikhwama kuqediwe</translation>
     </message>
     <message>
         <source>Wallet Scan Failed</source>
         <translation>Ukuskena isikhwama kuhlulekile</translation>
     </message>
     <message>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ Ukuthengiselana kuthunyelwe ngempumelelo!</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>Ukuthengiselana kuthunyelwe ngempumelelo!</translation>
     </message>
     <message>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ Ukuthengiselana kwakhiwe kwasayinwa! Kuyasakazwa...</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>Ukuthengiselana kwakhiwe kwasayinwa! Kuyasakazwa...</translation>
     </message>
     <message>
         <source>Average fee rate, una per virtual byte</source>
@@ -2532,18 +2551,6 @@ Amakheli okwamukela afanele iselula avela ebinzaneni elifanayo le-BIP39.</transl
     <message>
         <source>Local node returned an invalid response</source>
         <translation>I-node yale divayisi ibuyise impendulo engavumelekile</translation>
-    </message>
-    <message>
-        <source>Poor connectivity</source>
-        <translation>Uxhumano olubuthaka</translation>
-    </message>
-    <message>
-        <source>Good connectivity</source>
-        <translation>Uxhumano oluhle</translation>
-    </message>
-    <message>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>I-Dinero Core okwamanje ibika izikhathi zomsebenzi wamanye ama-node, hhayi ukubambezeleka kwe-ping kwe-node ngayinye.</translation>
     </message>
     <message>
         <source>No wallet loaded</source>
@@ -2610,10 +2617,6 @@ Amakheli okwamukela afanele iselula avela ebinzaneni elifanayo le-BIP39.</transl
         <translation>Chofoza kabili ukuze wengeze ilebula</translation>
     </message>
     <message>
-        <source>📋 Copy</source>
-        <translation>📋 Kopisha</translation>
-    </message>
-    <message>
         <source>Addresses are unavailable. Reload to try again.</source>
         <translation>Amakheli awatholakali. Layisha kabusha ukuze uzame futhi.</translation>
     </message>
@@ -2654,8 +2657,8 @@ Amakheli okwamukela afanele iselula avela ebinzaneni elifanayo le-BIP39.</transl
         <translation>Siyakwamukela ku-Dinero</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 Siyakwamukela ku-Dinero!&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Siyakwamukela ku-Dinero!&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Daemon start failed</source>
@@ -2928,8 +2931,8 @@ Imiklomelo yokumayina izothunyelwa ekhelini le-Taproot lesikhwama sakho.</transl
         <translation>Ama-hash angu-0</translation>
     </message>
     <message>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ Kulungiselelwa i-GPU...</translation>
+        <source>GPU Initializing...</source>
+        <translation>Kulungiselelwa i-GPU...</translation>
     </message>
     <message>
         <source>Pool Endpoint Required</source>
@@ -2966,8 +2969,8 @@ Setha indawo yokuxhuma yeqoqo kuthebhu ethi Ukumayina, isibonelo:
         <translation>Ummayini akatholakali</translation>
     </message>
     <message>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ Kuyalungiselelwa...</translation>
+        <source>Initializing...</source>
+        <translation>Kuyalungiselelwa...</translation>
     </message>
     <message>
         <source>Pool mode requires a Stratum endpoint.
@@ -3074,8 +3077,8 @@ Sebenzisa lokhu uma ibhalansi noma umlando ubonakala ungekho.
 Kungathatha isikhathi futhi kuvimbe eminye imisebenzi yesikhwama kuze kuphele.</translation>
     </message>
     <message>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ Isikhwama asivumelani nochungechunge. Okokufaka okukhethiwe akukho eqoqweni le-UTXO elisebenzayo. Skena isikhwama kabusha uzame futhi.</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>Isikhwama asivumelani nochungechunge. Okokufaka okukhethiwe akukho eqoqweni le-UTXO elisebenzayo. Skena isikhwama kabusha uzame futhi.</translation>
     </message>
     <message>
         <source>Wallet Out Of Sync</source>
@@ -3268,11 +3271,11 @@ Uyaqhubeka?</translation>
         <translation>I-daemon imisiwe</translation>
     </message>
     <message>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click 'Start Daemon' when ready to restart.</source>
-        <translation>✅ Zonke izinqubo ze-daemon zimisiwe
+        <translation>Zonke izinqubo ze-daemon zimisiwe
 
 Amafayela esizindalwazi avuliwe.
 Chofoza okuthi 'Qalisa i-daemon' uma usulungele ukuqala kabusha.</translation>
@@ -3298,11 +3301,11 @@ Chofoza okuthi 'Qalisa i-daemon' uma usulungele ukuqala kabusha.</translation>
         <translation>Isikhwama asibethelwe</translation>
     </message>
     <message>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ Isikhwama asibethelwe.
+        <translation>Isikhwama asibethelwe.
 
 Asidingi ukuvulwa.
 Sebenzisa okuthi Bethela isikhwama ukuze uvikele okhiye abayimfihlo.</translation>
@@ -3332,12 +3335,12 @@ Sebenzisa okuthi Bethela isikhwama ukuze uvikele okhiye abayimfihlo.</translatio
         <translation>Kukhiyiwe</translation>
     </message>
     <message>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 Isikhwama sikhiywe ngempumelelo!
+        <translation>Isikhwama sikhiywe ngempumelelo!
 
 • Ukusayina nge-Taproot manje kukhutshaziwe
 • Okhiye abayimfihlo bavikelekile
@@ -3364,8 +3367,8 @@ Sebenzisa okuthi Bethela isikhwama ukuze uvikele okhiye abayimfihlo.</translatio
         <translation>Shintsha isikhwama</translation>
     </message>
     <message>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ Khetha noma uvule isikhwama ukuze uthumele ukuthengiselana</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>Khetha noma uvule isikhwama ukuze uthumele ukuthengiselana</translation>
     </message>
     <message>
         <source>Wallet Switch Blocked</source>
@@ -3444,20 +3447,20 @@ Sebenzisa okuthi Bethela isikhwama ukuze uvikele okhiye abayimfihlo.</translatio
         <translation>Yakha ikheli elisha lokwamukela le-Taproot (din1p...)</translation>
     </message>
     <message>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ Yakha noma ubuyisele isikhwama ukuze uthumele ukuthengiselana</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>Yakha noma ubuyisele isikhwama ukuze uthumele ukuthengiselana</translation>
     </message>
     <message>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 Kuskenwa i-blockchain kabusha... Sicela ulinde.</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>Kuskenwa i-blockchain kabusha... Sicela ulinde.</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 Isikhwama sikhiyiwe. Sivule ukuze uthumele ukuthengiselana.</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>Isikhwama sikhiyiwe. Sivule ukuze uthumele ukuthengiselana.</translation>
     </message>
     <message>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ Isikhwama sivuliwe. Sesilungele ukuthumela ukuthengiselana.</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>Isikhwama sivuliwe. Sesilungele ukuthumela ukuthengiselana.</translation>
     </message>
     <message>
         <source>Unlock wallet to use your Taproot address</source>
@@ -3468,7 +3471,7 @@ Sebenzisa okuthi Bethela isikhwama ukuze uvikele okhiye abayimfihlo.</translatio
         <translation>Sebenzisa ikheli lokuqala lokwamukela le-Taproot lesikhwama sakho</translation>
     </message>
     <message>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -3477,7 +3480,7 @@ Sebenzisa okuthi Bethela isikhwama ukuze uvikele okhiye abayimfihlo.</translatio
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  Usuzobethela isikhwama sakho.
+        <translation>Usuzobethela isikhwama sakho.
 
 • Uzodinga iphasiwedi ukuze usivule futhi usebenzise izinhlamvu zemali
 • Isikhwama sakho sizokhiywa ngemva kokubethela
@@ -3510,20 +3513,20 @@ Cabanga ukusebenzisa iphasiwedi ende futhi eqinile.</translation>
         <translation>Isikhwama sibethelwe sakhiywa. Chofoza ukuze usivule ukwazi ukusayina nge-Taproot.</translation>
     </message>
     <message>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ Isikhwama sibethelwe ngempumelelo!
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>Isikhwama sibethelwe ngempumelelo!
 
 • Isikhwama sakho manje sikhiyiwe futhi sivikelekile
 • Ukusayina nge-Taproot kudinga ukusivula ngephasiwedi
 • Uzodinga iphasiwedi yakho ukuze usebenzise imali
 
-🚨 KUBALULEKILE: Qinisekisa ukuthi uligcinile ibinzana lakho lokubuyisela lamagama angu-12!</translation>
+KUBALULEKILE: Qinisekisa ukuthi uligcinile ibinzana lakho lokubuyisela lamagama angu-12!</translation>
     </message>
     <message>
         <source>Address Derivation Unavailable</source>
@@ -3538,10 +3541,10 @@ Cabanga ukusebenzisa iphasiwedi ende futhi eqinile.</translation>
         <translation>Ukwakha ikheli kuhlulekile</translation>
     </message>
     <message>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ Ukwakha ikheli kubuyise ikheli elingenalutho.
+        <translation>Ukwakha ikheli kubuyise ikheli elingenalutho.
 
 Qinisekisa isimo sesikhwama uzame futhi.</translation>
     </message>
@@ -3550,46 +3553,46 @@ Qinisekisa isimo sesikhwama uzame futhi.</translation>
         <translation>Ikheli elisha elivikelekile ku-quantum</translation>
     </message>
     <message>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ Iphutha: Kudingeka ikheli lomamukeli</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>Iphutha: Kudingeka ikheli lomamukeli</translation>
     </message>
     <message>
         <source>A public withdrawal destination is required for this covenant.</source>
         <translation>Lesi sivumelwano sidinga indawo esobala yokukhiphela imali.</translation>
     </message>
     <message>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ Iphutha: Inani kufanele libe ngaphezu kuka-0</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>Iphutha: Inani kufanele libe ngaphezu kuka-0</translation>
     </message>
     <message>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ Iphutha: Indawo yokuvikela kufanele ibe ikheli elivikelwe le-dins1.
+        <translation>Iphutha: Indawo yokuvikela kufanele ibe ikheli elivikelwe le-dins1.
 Shiya umamukeli engenalutho ukuze uvikele imali endleleni yakho yangasese.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ Iphutha: Isikhwama sikhiyiwe. Sivule kuqala.</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>Iphutha: Isikhwama sikhiyiwe. Sivule kuqala.</translation>
     </message>
     <message>
         <source>Please unlock your wallet before sending transactions.</source>
         <translation>Vula isikhwama sakho ngaphambi kokuthumela ukuthengiselana.</translation>
     </message>
     <message>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 Kwakhiwa i-PSBT yesikhwama sehadiwe...</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>Kwakhiwa i-PSBT yesikhwama sehadiwe...</translation>
     </message>
     <message>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ Iphutha: Ukulungiselela ukusayina ngesikhwama sehadiwe kuhlulekile</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>Iphutha: Ukulungiselela ukusayina ngesikhwama sehadiwe kuhlulekile</translation>
     </message>
     <message>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ I-PSBT yesikhwama sehadiwe ayikakwazi ukusebenzisa okokufaka kwe-P2MR.</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>I-PSBT yesikhwama sehadiwe ayikakwazi ukusebenzisa okokufaka kwe-P2MR.</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ Ukuthengiselana kwesikhwama sehadiwe kuthunyelwe ngempumelelo!</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>Ukuthengiselana kwesikhwama sehadiwe kuthunyelwe ngempumelelo!</translation>
     </message>
     <message>
         <source>This recovered wallet can send public transfers only.</source>
@@ -3614,8 +3617,8 @@ Isamba esilinganisiwe  %3 DIN</translation>
         <translation>Kushintshe isikhwama, inkokhelo noma imali yesevisi. Hlola inkokhelo futhi.</translation>
     </message>
     <message>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 Kucutshungulwa ukuthengiselana...</translation>
+        <source>Processing transaction...</source>
+        <translation>Kucutshungulwa ukuthengiselana...</translation>
     </message>
     <message>
         <source>Processing...</source>
@@ -3626,20 +3629,20 @@ Isamba esilinganisiwe  %3 DIN</translation>
         <translation>Kuthunyelwa ukuthengiselana...</translation>
     </message>
     <message>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ Inani lenkontileka lincane kakhulu ngemva kokudonsa imali yesevisi enqunyiwe yokusebenzisa imali.</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>Inani lenkontileka lincane kakhulu ngemva kokudonsa imali yesevisi enqunyiwe yokusebenzisa imali.</translation>
     </message>
     <message>
         <source>Timelock funding requires an upgraded node with contextual lock enforcement active.</source>
         <translation>Ukuxhasa ukukhiya kwesikhathi kudinga i-node ethuthukisiwe ephoqelela ukukhiya ngokomongo.</translation>
     </message>
     <message>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ Isikhathi sokukhiya esihlobene kufanele sibe phakathi kwebhulokhi eli-1 namabhulokhi angu-65,535.</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>Isikhathi sokukhiya esihlobene kufanele sibe phakathi kwebhulokhi eli-1 namabhulokhi angu-65,535.</translation>
     </message>
     <message>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ Isifanekiso senkontileka asaziwa. Isicelo sokwakha isikripthi esiyisipele sinqatshiwe.</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>Isifanekiso senkontileka asaziwa. Isicelo sokwakha isikripthi esiyisipele sinqatshiwe.</translation>
     </message>
     <message>
         <source>Review Public Contract</source>
@@ -3808,8 +3811,8 @@ Label,Address</translation>
         <translation>Iphutha lelebula</translation>
     </message>
     <message>
-        <source>✅ Synced</source>
-        <translation>✅ Kuvumelanisiwe</translation>
+        <source>Synced</source>
+        <translation>Kuvumelanisiwe</translation>
     </message>
     <message>
         <source>P2P disabled</source>
@@ -3988,10 +3991,6 @@ Faka ikheli lalapho iya khona:</translation>
     <message>
         <source>Location</source>
         <translation>Indawo</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>Kugcine ukubonwa</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -4414,8 +4413,8 @@ Faka ikheli lalapho iya khona:</translation>
         <translation>amahora (isilinganiso)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ Ukuthumela ngesikhwama sehadiwe kulungiselelwe. Qhubeka kuthebhu ethi Ihadiwe.</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>Ukuthumela ngesikhwama sehadiwe kulungiselelwe. Qhubeka kuthebhu ethi Ihadiwe.</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -4565,6 +4564,110 @@ Faka ikheli lalapho iya khona:</translation>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>Inkokhelo eyodwa ingathatha kuphela ingxenye yezinhlamvu zakho. Thumela okusele ngenye inkokhelo.</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 kwezingu-%2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>Iziqinisekiso ezingu-%1 kwezingu-%2</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>Zonke izinkokhelo</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>Kuqinisekisiwe</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>Indlela le node ehlola ngayo izinhlamvu zemali zebhulokhi ngayinye, nokuthi idingani ukuze ikwenze lokho.</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>Akukho okuthunyelwe noma okwamukelwe okwamanje.</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>Muva nje kube nemiklomelo yokumayina kuphela. Izinkokhelo ezindala zingaphansi kwethi Zonke izinkokhelo.</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>Izinkokhelo zakamuva</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>Ingxenye yezinhlamvu zemali zale wallet esemakhelini amelana ne-quantum (P2MR).</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>Kulindwe i-wallet yakho</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>Okugcine ukuthumela nokwamukela.</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>Izinhlamvu ne-halving</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>Zonke zimayiniwe. Ayikho eyenziwe kusengaphambili.</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>Lokho okukhokhwa ibhulokhi eminyakeni. Ingxenye egcwele yizo zonke izinhlamvu ezimayiniwe kuze kube manje.</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>Vula Ukumayina</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>%1% wendlela. Ibhulokhi likhokha %2 DIN manje futhi %3 DIN ngemva kwalokho.</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>Le khompyutha ayimayini.</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>%1% wesivinini senethiwekhi.</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>Ngokwesilinganiso ibhulokhi elilodwa ku-%1.</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Kugcine ukubonwa</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>I-Dinero Core okwamanje ibika izikhathi zomsebenzi wamanye ama-node, hhayi ukubambezeleka kwe-ping kwe-node ngayinye.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Umsebenzi</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>Imininingwane yamanye ama-node</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Yenza isikhwama esisha esinekheli eliyimfihlo…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Lesi sikhwama esidala singagcina futhi sithumele izinhlamvu zomphakathi kuphela.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Lesi sikhwama esidala sigcina amakheli esinawo. Ukuze uthole amasha, yenza isikhwama esisha ngaso ngenkinobho engaphansi kwebhalansi yaso.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4693,12 +4796,12 @@ Faka ikheli lalapho iya khona:</translation>
         <translation>Amanothi avikelwe</translation>
     </message>
     <message>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ I-daemon ivule izinkokhelo zangasese</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>I-daemon ivule izinkokhelo zangasese</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 Isikhwama sikhiyiwe — sivule ukuze uqhubeke nezinkokhelo zangasese.</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>Isikhwama sikhiyiwe — sivule ukuze uqhubeke nezinkokhelo zangasese.</translation>
     </message>
     <message>
         <source>Wallet is locked — unlock wallet to continue.</source>
@@ -4831,8 +4934,8 @@ Faka ikheli lalapho iya khona:</translation>
         <translation>Isikhwama sakho se-Dinero silungele ukusetshenziswa</translation>
     </message>
     <message>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ Ukusetha isikhwama sakho kuqediwe.</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>Ukusetha isikhwama sakho kuqediwe.</translation>
     </message>
     <message>
         <source>Wallet Name:</source>
@@ -4863,24 +4966,24 @@ Faka ikheli lalapho iya khona:</translation>
         <translation>Kwakhiwa isikhwama...</translation>
     </message>
     <message>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ Iphutha: Isilekeleli sokusetha asitholakali</translation>
+        <source>Error: Wizard not found</source>
+        <translation>Iphutha: Isilekeleli sokusetha asitholakali</translation>
     </message>
     <message>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ Iphutha: Amakhasi awatholakali</translation>
+        <source>Error: Pages not found</source>
+        <translation>Iphutha: Amakhasi awatholakali</translation>
     </message>
     <message>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ Ukubuyisela isikhwama kuhlulekile</translation>
+        <source>Wallet restore failed</source>
+        <translation>Ukubuyisela isikhwama kuhlulekile</translation>
     </message>
     <message>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ Ukwakha isikhwama kuhlulekile</translation>
+        <source>Wallet creation failed</source>
+        <translation>Ukwakha isikhwama kuhlulekile</translation>
     </message>
     <message>
-        <source>❌ No password provided</source>
-        <translation>❌ Ayikho iphasiwedi enikeziwe</translation>
+        <source>No password provided</source>
+        <translation>Ayikho iphasiwedi enikeziwe</translation>
     </message>
     <message>
         <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
@@ -4961,24 +5064,24 @@ Buyela emuva ulibhale ngokucophelela.</translation>
         <translation>Kuhlolwa umlando we-Orchard ngaphambi kokwakha isikhwama...</translation>
     </message>
     <message>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ Veza ibinzana</translation>
+        <source>Reveal Seed</source>
+        <translation>Veza ibinzana</translation>
     </message>
     <message>
         <source>Retry wallet creation</source>
         <translation>Zama futhi ukwakha isikhwama</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Ukuhambisana kwebinzana nekheli</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Ukuhambisana kwebinzana nekheli</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;Ibinzana lakho le-BIP39 libuyisela amakheli e-Taproot ezikhwameni ze-Dinero ezilisekelayo.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Indlela ye-Taproot:&lt;/b&gt; amakheli e-BIP86 &lt;code&gt;din1p...&lt;/code&gt; okukhokha kalula ngeselula&lt;br&gt;✅ &lt;b&gt;Indlela evikelekile ekuhlaselweni nge-quantum:&lt;/b&gt; amakheli e-purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; asebenzisa i-ML-DSA-65 ku-Qt&lt;br&gt;&lt;br&gt;Okhiye be-P2MR bakhiwa ngebinzana elifanayo, ngakho ukulibuyisela kubuyisa okhiye nemali yabo. Okhiye be-P2MR abangeniswe besuka kwelinye ibinzana kuphela abadinga isipele sesikhwama.</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;Ibinzana lakho le-BIP39 libuyisela amakheli e-Taproot ezikhwameni ze-Dinero ezilisekelayo.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Indlela ye-Taproot:&lt;/b&gt; amakheli e-BIP86 &lt;code&gt;din1p...&lt;/code&gt; okukhokha kalula ngeselula&lt;br&gt;&lt;b&gt;Indlela evikelekile ekuhlaselweni nge-quantum:&lt;/b&gt; amakheli e-purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; asebenzisa i-ML-DSA-65 ku-Qt&lt;br&gt;&lt;br&gt;Okhiye be-P2MR bakhiwa ngebinzana elifanayo, ngakho ukulibuyisela kubuyisa okhiye nemali yabo. Okhiye be-P2MR abangeniswe besuka kwelinye ibinzana kuphela abadinga isipele sesikhwama.</translation>
     </message>
     <message>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ Ngilibhalile ibinzana lami lokubuyisela ephepheni</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>Ngilibhalile ibinzana lami lokubuyisela ephepheni</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet '%1'. Keep them safe and NEVER share them.</source>
@@ -5009,12 +5112,12 @@ Buyela emuva ulibhale ngokucophelela.</translation>
         <translation>Cindezela okuthi Zama futhi uma i-node isilungile.</translation>
     </message>
     <message>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ Iphutha: Isiphathi soxhumano asitholakali</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>Iphutha: Isiphathi soxhumano asitholakali</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ Iphutha: Igama lesikhwama alikho. Buyela emuva uqale ngokukhetha igama lesikhwama.</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>Iphutha: Igama lesikhwama alikho. Buyela emuva uqale ngokukhetha igama lesikhwama.</translation>
     </message>
     <message>
         <source>Preparing wallet '%1'. Orchard history may continue loading after your wallet is ready...</source>
@@ -5025,8 +5128,8 @@ Buyela emuva ulibhale ngokucophelela.</translation>
         <translation>[Ibinzana lokubuyisela alitholakali]</translation>
     </message>
     <message>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 Fihla ibinzana</translation>
+        <source>Hide Seed</source>
+        <translation>Fihla ibinzana</translation>
     </message>
     <message>
         <source>[Seed hidden. Click Reveal Seed]</source>
@@ -5057,8 +5160,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 Ngaphandle kwalesi sipele ngeke ukwazi ukubuyisela isikhwama sakho uma ikhompyutha ilahleka noma ilimala.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ Iphutha: Isikhwama sakhiwe kodwa alikho ibinzana lokubuyisela elibuyisiwe.</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>Iphutha: Isikhwama sakhiwe kodwa alikho ibinzana lokubuyisela elibuyisiwe.</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -5098,8 +5201,8 @@ Ngaphandle kwalesi sipele ngeke ukwazi ukubuyisela isikhwama sakho uma ikhompyut
         <translation>Xhuma</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 Iqoqo&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Iqoqo&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Hosting a pool</source>
@@ -5400,6 +5503,18 @@ Ngaphandle kwalesi sipele ngeke ukwazi ukubuyisela isikhwama sakho uma ikhompyut
     <message>
         <source>&lt;span style='color:#ff6b6b;'&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style='color:#ff6b6b;'&gt;I-node ayibuyisanga ibhalansi evumelekile eqinisekisiwe nengakasetshenziswa.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>Mayina neqoqo</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>Abamayini eqoqweni bafuna amabhulokhi ndawonye futhi babelane ngomklomelo ngamunye ngokomsebenzi owenziwe ngumuntu ngamunye. Ukhokhelwa amanani amancane njalo, ngqo kusuka kubhulokhi kuya ekhelini lakho. Iqoqo le-Dinero ligcina imali engu-10%.</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>Setha ukumayina kweqoqo</translation>
     </message>
 </context>
 <context>
@@ -6226,8 +6341,8 @@ Lena ingenye yama-node okuqalisa owasetha. Yivimbele kuphela uma ulungisa amaphu
         <translation>Ngenisa ukhiye oyimfihlo we-Taproot ngefomethi yencazelo</translation>
     </message>
     <message>
-        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Isici esithuthukile:&lt;/b&gt; Sebenzisa lokhu kuphela uma unencazelo ye-Taproot (isb. evela ekusetheni ukumayina noma kwesinye isikhwama). Abasebenzisi abaningi bayelulekwa ukubuyisela ngebinzana lokubuyisela.&lt;/p&gt;</translation>
+        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Isici esithuthukile:&lt;/b&gt; Sebenzisa lokhu kuphela uma unencazelo ye-Taproot (isb. evela ekusetheni ukumayina noma kwesinye isikhwama). Abasebenzisi abaningi bayelulekwa ukubuyisela ngebinzana lokubuyisela.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>&lt;b&gt;Taproot Descriptor:&lt;/b&gt;</source>
@@ -6679,8 +6794,8 @@ Ikhodi: %1</translation>
 <context>
     <name>VaultPanel</name>
     <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Vuselela</translation>
+        <source>Refresh</source>
+        <translation>Vuselela</translation>
     </message>
     <message>
         <source>–</source>
@@ -6699,8 +6814,8 @@ Ikhodi: %1</translation>
         <translation>&lt;span style='color:#d8a37b;'&gt;kuboshelwa futhi esikhwameni esisebenzayo…&lt;/span&gt;</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 Isefu lemali etholakalayo&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Isefu lemali etholakalayo&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Custodial deposit / withdrawal ledger backed by the daemon's Track-C vault service. Distinct from on-chain script vaults (see Contracts tab). When the daemon starts with an active wallet and no vault address configured, it auto-binds to your wallet's primary address and tracks deposits there; credits open at K=10 confirmations, settle at K=20. This is a separate vault ledger—not your normal wallet balance. Only new payments received at the Vault Deposit Address after binding are credited; existing wallet funds are never imported automatically.</source>
@@ -6864,16 +6979,16 @@ Uzodinga le phasiwedi ukuze uvule isikhwama sakho futhi uthumele izinhlamvu zema
         <translation>Phinda ufake iphasiwedi</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;Kubalulekile:&lt;/b&gt; Gcina ibinzana lakho lokubuyisela liphephile. Libuyisela amakheli akho e-Taproot nawe-P2MR. Okhiye be-P2MR abangeniswe besuka kwelinye ibinzana kuphela abadinga nesipele sesikhwama.</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;Kubalulekile:&lt;/b&gt; Gcina ibinzana lakho lokubuyisela liphephile. Libuyisela amakheli akho e-Taproot nawe-P2MR. Okhiye be-P2MR abangeniswe besuka kwelinye ibinzana kuphela abadinga nesipele sesikhwama.</translation>
     </message>
     <message>
-        <source>✅ Passwords match</source>
-        <translation>✅ Amaphasiwedi ayafana</translation>
+        <source>Passwords match</source>
+        <translation>Amaphasiwedi ayafana</translation>
     </message>
     <message>
-        <source>❌ Passwords don't match</source>
-        <translation>❌ Amaphasiwedi awafani</translation>
+        <source>Passwords don't match</source>
+        <translation>Amaphasiwedi awafani</translation>
     </message>
     <message>
         <source>Password must be at least 8 characters long.
@@ -7664,8 +7779,8 @@ Qhubeka kuphela ngemva kokuhlola umphumela wako. Lokhu kususa ukubanjwa kule div
         <translation>Yakha isikhwama esinegama ngebinzana lokubuyisela le-BIP-39 elikhona</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;Ukubuyisa kuphela:&lt;/b&gt; Ukubuyisela kwakha isikhwama esisha esinegama ngebinzana lakho lokubuyisela.&lt;br&gt;&lt;br&gt;Isikhwama esisha sakhiwa eceleni kwezakho ezikhona. Akukho okubhalwa phezu kwakho.&lt;br&gt;&lt;br&gt;📱 Ukungenisa kusuka esikhwameni se-iOS: faka ibinzana lakho lamagama angu-12 ngezansi kuphela uma uthutha noma ubuyisa isikhwama.</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;Ukubuyisa kuphela:&lt;/b&gt; Ukubuyisela kwakha isikhwama esisha esinegama ngebinzana lakho lokubuyisela.&lt;br&gt;&lt;br&gt;Isikhwama esisha sakhiwa eceleni kwezakho ezikhona. Akukho okubhalwa phezu kwakho.&lt;br&gt;&lt;br&gt;Ukungenisa kusuka esikhwameni se-iOS: faka ibinzana lakho lamagama angu-12 ngezansi kuphela uma uthutha noma ubuyisa isikhwama.</translation>
     </message>
     <message>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
@@ -7710,12 +7825,12 @@ able
         <translation>Vula lokhu uma ibinzana lakho lakhiwa inguqulo endala ye-Dinero okungenzeka yayinephutha le-checksum.</translation>
     </message>
     <message>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ Ifomethi ibonakala ilungile - Ukuqinisekisa okuphelele kokuthi Okulandelayo &gt;</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>Ifomethi ibonakala ilungile - Ukuqinisekisa okuphelele kokuthi Okulandelayo &gt;</translation>
     </message>
     <message>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ Ibinzana lokubuyisela alivumelekile (kudingeka amagama e-BIP-39 avumelekile angu-12/15/18/21/24)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>Ibinzana lokubuyisela alivumelekile (kudingeka amagama e-BIP-39 avumelekile angu-12/15/18/21/24)</translation>
     </message>
     <message>
         <source>Wallet Name</source>
@@ -7746,8 +7861,8 @@ Hlola ukuthi ufake ibinzana lokubuyisela le-BIP-39 elivumelekile lamagama angu-1
         <translation>Ukubuyisela akuphelile</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ I-node isabuyisela isikhwama. Ikhasi lesikhwama libonisa inqubekela phambili. Hlola uhlu lwezikhwama ngemva kwesikhashana ngaphambi kokuzama futhi.</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>I-node isabuyisela isikhwama. Ikhasi lesikhwama libonisa inqubekela phambili. Hlola uhlu lwezikhwama ngemva kwesikhashana ngaphambi kokuzama futhi.</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -7817,16 +7932,16 @@ Ikhodi: %1</translation>
         <translation>Khetha okukodwa:</translation>
     </message>
     <message>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 Yakha isikhwama esisha</translation>
+        <source>Create a new wallet</source>
+        <translation>Yakha isikhwama esisha</translation>
     </message>
     <message>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ Buyisela ngebinzana esimweni esiphuthumayo</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>Buyisela ngebinzana esimweni esiphuthumayo</translation>
     </message>
     <message>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 Ngenisa incazelo ye-Taproot (okuthuthukile)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>Ngenisa incazelo ye-Taproot (okuthuthukile)</translation>
     </message>
     <message>
         <source>Wallet name</source>
@@ -7943,28 +8058,28 @@ Amakheli akho e-Taproot abuyiselwe. Ukuze ubuyise imali ye-P2MR, vula ikhasi les
         <translation>Isikhwama esithi '%1' sibuyiselwe kodwa ukuskena uchungechunge kabusha kuhlulekile%2, ngakho ibhalansi nomlando kungase kungapheleli. Vula Isikhwama bese uchofoza okuthi Skena isikhwama kabusha.</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ Ukubuyisela kuqediwe. Kuhlolwe umlando wesikhwama namakheli aso e-P2MR kuze kufike kwangu-20 alandelanayo angasetshenzisiwe.</translation>
+        <source>Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>Ukubuyisela kuqediwe. Kuhlolwe umlando wesikhwama namakheli aso e-P2MR kuze kufike kwangu-20 alandelanayo angasetshenzisiwe.</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 Ukubuyisela akukapheli. Vula lesi sikhwama ukuze sithole umlando waso nemali ye-P2MR. Amabhalansi angase angapheleli kuze kube yileso sikhathi.</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>Ukubuyisela akukapheli. Vula lesi sikhwama ukuze sithole umlando waso nemali ye-P2MR. Amabhalansi angase angapheleli kuze kube yileso sikhathi.</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ Ukubuyisela kusaqhubeka. Kufunwa umlando wesikhwama nemali ye-P2MR. Amabhalansi angase angapheleli kuze kuphele.</translation>
+        <source>Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>Ukubuyisela kusaqhubeka. Kufunwa umlando wesikhwama nemali ye-P2MR. Amabhalansi angase angapheleli kuze kuphele.</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ Ukubuyisela kumile kungakaqedwa ukufuna imali yalesi sikhwama. Sivule uma sikhiyiwe bese uchofoza okuthi Skena isikhwama kabusha ukuze uqede.</translation>
+        <source>The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>Ukubuyisela kumile kungakaqedwa ukufuna imali yalesi sikhwama. Sivule uma sikhiyiwe bese uchofoza okuthi Skena isikhwama kabusha ukuze uqede.</translation>
     </message>
     <message>
-        <source>⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ Imali ye-P2MR yalesi sikhwama ayikwazi ukubuyiselwa ngebinzana laso ngoba asinawo ukhiye oyinhloko we-P2MR. Ibuyisele ngesipele sesikhwama sakho.</translation>
+        <source>This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>Imali ye-P2MR yalesi sikhwama ayikwazi ukubuyiselwa ngebinzana laso ngoba asinawo ukhiye oyinhloko we-P2MR. Ibuyisele ngesipele sesikhwama sakho.</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ Akubuyiswanga konke%1. Vula isikhwama uma sikhiyiwe bese uchofoza okuthi Skena isikhwama kabusha.</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>Akubuyiswanga konke%1. Vula isikhwama uma sikhiyiwe bese uchofoza okuthi Skena isikhwama kabusha.</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -8934,6 +9049,26 @@ Okokugcina okweqiwe — inodi eyodwa yayingenalo ikheli elisebenzisekayo.</trans
         <source>Ban 24 hours</source>
         <translation>Vimbela amahora angu-24</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>Ikhwalithi</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Isiqondiso</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>Enye i-node</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Amabhulokhi</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>RecoveryWordsPolicy</name>
@@ -8993,8 +9128,8 @@ Okokugcina okweqiwe — inodi eyodwa yayingenalo ikheli elisebenzisekayo.</trans
         <translation>Kulindwe i-daemon iqede ukuqala…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ Kuxhunywe ku-daemon</translation>
+        <source>Connected to daemon</source>
+        <translation>Kuxhunywe ku-daemon</translation>
     </message>
 </context>
 <context>
@@ -9044,7 +9179,105 @@ Okokugcina okweqiwe — inodi eyodwa yayingenalo ikheli elisebenzisekayo.</trans
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>Amabhulokhi amasha</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Ibhulokhi %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>Ukuthengiselana: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>Leli bhulokhi likukhokhele %1</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>Elilandelayo</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>Kuyafunwa</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>Kuyavumelaniswa</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>OZAKWETHU</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>Inethiwekhi bukhoma</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>Isivinini senethiwekhi</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>Izinkokhelo ezilindile</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>Umklomelo webhulokhi</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>I-halving elandelayo</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>Kulindwe i-node yakho</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>Kuyavumelaniswa %1%, kusele amabhulokhi angu-%2</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>Kufunwa amabhulokhi amasha</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Kusesikhathini</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>UKUPHAKAMA KWEBHULOKHI</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 okungenayo</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 okuphumayo</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>Bonisa wonke amanye ama-node</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>I-node yakho</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Inethiwekhi</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>OZAKWETHU</translation>

@@ -194,6 +194,7 @@ private:
     std::optional<std::uintmax_t> storage_upgrade_available_bytes_;
     friend struct RuntimeDeliveryStartupTestAccess;
     void ClosePoolRuntime() noexcept;
+    bool StopRequestedWhileStarting() const;
     DaemonContext ctx_;
     std::vector<std::shared_ptr<IService>> services_;
     bool started_ = false;

@@ -15,6 +15,10 @@ namespace dinero {
 // object directly. atomic<Logger*> load is async-signal-safe.
 static std::atomic<Logger*> g_file_logger{nullptr};
 
+static thread_local int t_quiet_info = 0;
+QuietInfo::QuietInfo() { ++t_quiet_info; }
+QuietInfo::~QuietInfo() { --t_quiet_info; }
+
 Logger::Logger() : log_level_(LogLevel::INFO) {
 }
 
@@ -101,7 +105,7 @@ void Logger::log(LogLevel level, const std::string& message) {
         return;  // Logger is shut down, don't log
     }
     
-    if (level < log_level_) {
+    if (level < log_level_ || (t_quiet_info > 0 && level < LogLevel::WARNING)) {
         return;
     }
     

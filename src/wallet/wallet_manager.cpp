@@ -2085,6 +2085,14 @@ void WalletManager::createFromBip39(const std::string& name,
     secureClearBytes(seed);
 }
 
+std::optional<std::vector<uint8_t>> WalletManager::ReadOwnSeed(const std::string& password) {
+    return loadMasterSeed(isWalletEncrypted() ? password : "");
+}
+
+void WalletManager::createFromSeed(const std::string& name, const std::vector<uint8_t>& seed) {
+    createWithInitialSeed(name, seed, nullptr, "", InitialSeedKind::Recovered);
+}
+
 void WalletManager::createWithInitialSeed(
     const std::string& name,
     const std::vector<uint8_t>& initial_master_seed,
@@ -3690,6 +3698,42 @@ std::optional<uint32_t> WalletManager::PathIndex(const std::string& path, const 
     const auto [last, error] = std::from_chars(path.data() + chain.size(), end, index);
     if (error != std::errc{} || last != end || index >= 65536) return std::nullopt;
     return index;
+}
+
+std::map<std::string, uint64_t> WalletManager::AmountByScript() const {
+    std::lock_guard<std::recursive_mutex> ownership(database_lifecycle_mutex_);
+    if (!db_) throw std::runtime_error("No wallet is currently open");
+    IssuedStatement coins(db_, "SELECT lower(script_pubkey),SUM(CASE WHEN is_spent=0 THEN amount ELSE 0 END) FROM utxos GROUP BY 1");
+    std::map<std::string, uint64_t> found;
+    int rc;
+    while ((rc = sqlite3_step(coins.value.get())) == SQLITE_ROW)
+        if (const auto* script = sqlite3_column_text(coins.value.get(), 0))
+            found[reinterpret_cast<const char*>(script)] = uint64_t(sqlite3_column_int64(coins.value.get(), 1));
+    IssuanceCheck(db_, rc, SQLITE_DONE);
+    return found;
+}
+
+void WalletManager::EraseOwnScripts(std::map<std::string, uint64_t>& coins) {
+    for (const auto& script : AcquireDatabaseLease()->PublicScriptHexes()) coins.erase(script);
+    const auto quantum = [&] {
+        return std::any_of(coins.begin(), coins.end(), [](const auto& coin) { return coin.first.starts_with("5320"); });
+    };
+    // As many as the recovery of this wallet looks for.
+    NativeRestoreWindow window{0, 0, wallet::kRestoreP2mrGap};
+    for (int64_t index = 0; quantum(); ++index) {
+        if (index == window.rows) {
+            if (!window.Open()) return;
+            window.rows = window.Target();
+        }
+        auto key = DeriveV7Bip32Material(0, 0, uint32_t(index));
+        if (!key) return;
+        const auto pair = wallet::pq::DerivePQKeypair(key->private_key, key->chain_code, 0);
+        OPENSSL_cleanse(key->private_key.data(), key->private_key.size());
+        OPENSSL_cleanse(key->chain_code.data(), key->chain_code.size());
+        if (coins.erase(util::hex(wallet::BuildP2MRScriptPubKey(
+                wallet::pq::ComputeSingleLeafMerkleRoot(consensus::pq::SCHEME_ID_ML_DSA_65, pair.pubkey())))) != 0)
+            window.used = index + 1;
+    }
 }
 
 size_t WalletManager::ReissueTaprootAddresses(const std::map<std::vector<uint8_t>, std::string>& known) {
@@ -8904,7 +8948,7 @@ bool WalletManager::HasUnminedOutgoing(sqlite3* db, std::optional<int> wallet_id
     return false;
 }
 
-std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory(int limit, int offset) const {
+std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory(int limit, int offset, bool without_mined) const {
     std::vector<TransactionInfo> history;
     
     if (!db_ || current_wallet_id_ == -1) {
@@ -8928,8 +8972,10 @@ std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory
             t.height
         FROM transactions t
         LEFT JOIN addresses a ON t.address = a.address
+        WHERE ?3 = 0 OR (t.is_coinbase = 0 AND
+            lower(t.category) NOT IN ('generate', 'mining', 'coinbase', 'immature'))
         ORDER BY t.time DESC, t.confirmations DESC
-        LIMIT ? OFFSET ?
+        LIMIT ?1 OFFSET ?2
     )";
 
     const auto expired = ExpiredTransactions(db_);
@@ -8937,7 +8983,8 @@ std::vector<WalletManager::TransactionInfo> WalletManager::getTransactionHistory
         throw std::runtime_error("Transaction history query unavailable");
     std::unique_ptr<sqlite3_stmt, decltype(&sqlite3_finalize)> statement(stmt, sqlite3_finalize);
     if (sqlite3_bind_int(stmt, 1, limit) != SQLITE_OK ||
-        sqlite3_bind_int(stmt, 2, offset) != SQLITE_OK)
+        sqlite3_bind_int(stmt, 2, offset) != SQLITE_OK ||
+        sqlite3_bind_int(stmt, 3, without_mined ? 1 : 0) != SQLITE_OK)
         throw std::runtime_error("Transaction history query parameters unavailable");
 
     int rc;
@@ -12511,8 +12558,9 @@ bool WalletManager::storeAuthoritativeBip39Mnemonic(
 }
 
 std::optional<Bip39RecoveryMaterial> WalletManager::loadAuthoritativeBip39Mnemonic(
-    std::string* error_out) const {
+    std::string* error_out, const std::vector<uint8_t>* seed_of_locked_wallet) const {
     std::lock_guard<std::recursive_mutex> key_ownership(database_lifecycle_mutex_);
+    const auto& seed = seed_of_locked_wallet ? *seed_of_locked_wallet : master_seed_;
     if (!db_ || current_wallet_id_ < 0) {
         SetRecoveryError(error_out, "no active wallet");
         return std::nullopt;
@@ -12524,7 +12572,7 @@ std::optional<Bip39RecoveryMaterial> WalletManager::loadAuthoritativeBip39Mnemon
                          "no authoritative mnemonic exists for this wallet; it predates mnemonic-backed creation or was created from a raw seed");
         return std::nullopt;
     }
-    if (master_seed_.size() != 64) {
+    if (seed.size() != 64) {
         SetRecoveryError(error_out, "wallet is locked; unlock it before exporting recovery material");
         return std::nullopt;
     }
@@ -12545,7 +12593,7 @@ std::optional<Bip39RecoveryMaterial> WalletManager::loadAuthoritativeBip39Mnemon
                                    record.begin() + 1 + kBip39RecoveryNonceSize);
         std::vector<uint8_t> ciphertext(record.begin() + 1 + kBip39RecoveryNonceSize,
                                         record.end());
-        key = DeriveBip39RecoveryKey(master_seed_);
+        key = DeriveBip39RecoveryKey(seed);
         plaintext = crypto::decryptAesGcm(ciphertext, key, nonce);
         OPENSSL_cleanse(key.data(), key.size());
         secureClearBytes(record);
@@ -12574,7 +12622,7 @@ std::optional<Bip39RecoveryMaterial> WalletManager::loadAuthoritativeBip39Mnemon
         if (!passphrase_required) {
             std::vector<uint8_t> derived_seed;
             if (!bip39::MnemonicToSeed(mnemonic, "", derived_seed) ||
-                !ConstantTimeEqual(derived_seed, master_seed_)) {
+                !ConstantTimeEqual(derived_seed, seed)) {
                 SetRecoveryError(error_out, "authoritative mnemonic no longer matches the active wallet seed");
                 secureClearBytes(derived_seed);
                 return std::nullopt;

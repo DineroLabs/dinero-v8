@@ -367,6 +367,12 @@ void StateRetentionProvenance(const std::string& base) {
     Require(restored->Parent()==verified->Parent()&&restored->Next()==verified->Next());
     Require(restored->Nullifiers()==verified->Nullifiers()&&restored->Fees()==verified->Fees());
     LookupReject(Status::Corruption,[&]{(void)other.Capture(*verified);});
+    // Tens of thousands of blocks go through here after a start: each of the
+    // two statements is prepared once, not once per block.
+    Retention many;(void)many.Load(many.Capture(*verified));
+    const auto prepared=RuntimeReplayStateRetentionTestAccess::Spool(many).StatementsPrepared();
+    for(int i=0;i<20;++i)Require(many.Load(many.Capture(*verified))->Next()==verified->Next());
+    Require(RuntimeReplayStateRetentionTestAccess::Spool(many).StatementsPrepared()==prepared);
     std::cout<<"RuntimeReplayBranchViews StateRetentionProvenance PASS\n";
 }
 void StateRetentionFailures(const std::string& base) {
@@ -446,6 +452,11 @@ void AuthorizationRetentionProvenance(const std::string& base){
     other.Freeze();const auto restored=other.Load(foreign);Require(restored->size()==verified.size());
     for(size_t i=0;i<verified.size();++i)SameAuthorization((*restored)[i],verified[i]);
     LookupReject(Status::Corruption,[&]{(void)other.Capture(verified);});
+    // Prepared once here as well (see StateRetentionProvenance).
+    Retention many;(void)many.Load(many.Capture(verified));
+    const auto prepared=RuntimeReplayAuthorizationRetentionTestAccess::Spool(many).StatementsPrepared();
+    for(int i=0;i<20;++i)Require(many.Load(many.Capture(verified))->size()==verified.size());
+    Require(RuntimeReplayAuthorizationRetentionTestAccess::Spool(many).StatementsPrepared()==prepared);
     std::cout<<"RuntimeReplayBranchViews AuthorizationRetentionProvenance PASS\n";
 }
 void AuthorizationRetentionFailures(const std::string& base){

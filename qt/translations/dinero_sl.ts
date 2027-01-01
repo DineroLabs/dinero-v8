@@ -189,8 +189,8 @@
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1539" />
-            <source>✅ Your wallet setup has completed.</source>
-            <translation>✅ Nastavitev denarnice je končana.</translation>
+            <source>Your wallet setup has completed.</source>
+            <translation>Nastavitev denarnice je končana.</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1545" />
@@ -219,28 +219,28 @@
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1590" />
-            <source>❌ Error: Wizard not found</source>
-            <translation>❌ Napaka: čarovnik ni bil najden</translation>
+            <source>Error: Wizard not found</source>
+            <translation>Napaka: čarovnik ni bil najden</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1600" />
-            <source>❌ Error: Pages not found</source>
-            <translation>❌ Napaka: strani niso bile najdene</translation>
+            <source>Error: Pages not found</source>
+            <translation>Napaka: strani niso bile najdene</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1621" />
-            <source>❌ Wallet restore failed</source>
-            <translation>❌ Obnova denarnice ni uspela</translation>
+            <source>Wallet restore failed</source>
+            <translation>Obnova denarnice ni uspela</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1633" />
-            <source>❌ Wallet creation failed</source>
-            <translation>❌ Ustvarjanje denarnice ni uspelo</translation>
+            <source>Wallet creation failed</source>
+            <translation>Ustvarjanje denarnice ni uspelo</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1655" />
-            <source>❌ No password provided</source>
-            <translation>❌ Geslo ni bilo vneseno</translation>
+            <source>No password provided</source>
+            <translation>Geslo ni bilo vneseno</translation>
         </message>
         <message>
             <source>Taproot Address:</source>
@@ -327,33 +327,28 @@ Vrnite se in jo skrbno prepišite.</translation>
             <location filename="../src/walletwizard.cpp" line="800" />
             <location filename="../src/walletwizard.cpp" line="1024" />
             <location filename="../src/walletwizard.cpp" line="1035" />
-            <source>👁️ Reveal Seed</source>
-            <translation>👁️ Pokaži obnovitveno frazo</translation>
+            <source>Reveal Seed</source>
+            <translation>Pokaži obnovitveno frazo</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="749" />
-            <source>📱 Seed &amp; Address Compatibility</source>
-            <translation>📱 Združljivost obnovitvene fraze in naslovov</translation>
+            <source>Seed &amp; Address Compatibility</source>
+            <translation>Združljivost obnovitvene fraze in naslovov</translation>
         </message>
-        <message>
-            <location filename="../src/walletwizard.cpp" line="753" />
-            <source>&lt;b&gt;Your BIP39 seed phrase works across Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;Mobile restore uses the same seed for Taproot payments. P2MR keys derive from that same seed as mobile support expands.&lt;br&gt;&lt;br&gt;&lt;i&gt;One seed phrase, clear address lanes.&lt;/i&gt;</source>
-            <translation>&lt;b&gt;Vaša obnovitvena fraza BIP39 deluje v denarnicah Dinero.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; naslovi BIP86 &lt;code&gt;din1p...&lt;/code&gt; za plačila na telefonu&lt;br&gt;✅ &lt;b&gt;Kvantno varno:&lt;/b&gt; naslovi P2MR, namen 88, &lt;code&gt;din1r...&lt;/code&gt; s podpisi ML-DSA-65 v Qt&lt;br&gt;&lt;br&gt;Obnova na telefonu uporablja isto frazo za plačila Taproot. Ključi P2MR izhajajo iz iste fraze, ko se podpora na telefonu razširi.&lt;br&gt;&lt;br&gt;&lt;i&gt;Ena obnovitvena fraza, jasno ločene vrste naslovov.&lt;/i&gt;</translation>
-        </message>
-        <message>
+            <message>
             <location filename="../src/walletwizard.cpp" line="765" />
-            <source>✅ I have written down my seed phrase on paper</source>
-            <translation>✅ Obnovitveno frazo sem zapisal na papir</translation>
+            <source>I have written down my seed phrase on paper</source>
+            <translation>Obnovitveno frazo sem zapisal na papir</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="791" />
-            <source>❌ Error: Connection manager not available</source>
-            <translation>❌ Napaka: povezava ni na voljo</translation>
+            <source>Error: Connection manager not available</source>
+            <translation>Napaka: povezava ni na voljo</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="804" />
-            <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-            <translation>❌ Napaka: manjka ime denarnice. Vrnite se in najprej izberite ime.</translation>
+            <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+            <translation>Napaka: manjka ime denarnice. Vrnite se in najprej izberite ime.</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1023" />
@@ -362,8 +357,8 @@ Vrnite se in jo skrbno prepišite.</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1032" />
-            <source>🙈 Hide Seed</source>
-            <translation>🙈 Skrij obnovitveno frazo</translation>
+            <source>Hide Seed</source>
+            <translation>Skrij obnovitveno frazo</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1034" />
@@ -399,8 +394,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 Brez te kopije denarnice ne boste mogli obnoviti, če izgubite ali poškodujete računalnik.</translation>
         </message>
         <message>
-            <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-            <translation>&lt;b&gt;Vaša obnovitvena fraza BIP39 obnovi naslove Taproot v podprtih denarnicah Dinero.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Veja Taproot:&lt;/b&gt; naslovi BIP86 &lt;code&gt;din1p...&lt;/code&gt; za plačila, primerna za mobilne naprave&lt;br&gt;✅ &lt;b&gt;Kvantno varna veja:&lt;/b&gt; naslovi P2MR &lt;code&gt;din1r...&lt;/code&gt; s potjo 88 in ML-DSA-65 v Qt&lt;br&gt;&lt;br&gt;Ključi P2MR so izpeljani iz iste obnovitvene fraze, zato obnova fraze obnovi njih in sredstva na njih. Varnostno kopijo denarnice potrebujejo le ključi P2MR, uvoženi iz ločenega semena.</translation>
+            <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+            <translation>&lt;b&gt;Vaša obnovitvena fraza BIP39 obnovi naslove Taproot v podprtih denarnicah Dinero.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Veja Taproot:&lt;/b&gt; naslovi BIP86 &lt;code&gt;din1p...&lt;/code&gt; za plačila, primerna za mobilne naprave&lt;br&gt;&lt;b&gt;Kvantno varna veja:&lt;/b&gt; naslovi P2MR &lt;code&gt;din1r...&lt;/code&gt; s potjo 88 in ML-DSA-65 v Qt&lt;br&gt;&lt;br&gt;Ključi P2MR so izpeljani iz iste obnovitvene fraze, zato obnova fraze obnovi njih in sredstva na njih. Varnostno kopijo denarnice potrebujejo le ključi P2MR, uvoženi iz ločenega semena.</translation>
         </message>
         <message>
             <source>Still verifying Orchard history. Keep this window open; the wallet creation request is still running.</source>
@@ -463,8 +458,8 @@ Brez te kopije denarnice ne boste mogli obnoviti, če izgubite ali poškodujete 
             <translation>Ko bo vozlišče pripravljeno, pritisnite »Ponovi«.</translation>
         </message>
         <message>
-            <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-            <translation>❌ Napaka: Denarnica je bila ustvarjena, vendar ni vrnila obnovitvene fraze.</translation>
+            <source>Error: Wallet was created, but no seed phrase was returned.</source>
+            <translation>Napaka: Denarnica je bila ustvarjena, vendar ni vrnila obnovitvene fraze.</translation>
         </message>
         <message>
             <source>Mnemonic export fallback also returned no seed.</source>
@@ -1281,8 +1276,8 @@ Kliknite »Zaznaj naprave«, da preverite, ali ta različica demona vidi priklju
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1827" />
-            <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-            <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Napredna funkcija:&lt;/b&gt; Uporabite jo samo, če imate deskriptor Taproot (npr. iz rudarske nastavitve ali druge denarnice). Za večino uporabnikov priporočamo obnovo z obnovitveno frazo.&lt;/p&gt;</translation>
+            <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+            <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Napredna funkcija:&lt;/b&gt; Uporabite jo samo, če imate deskriptor Taproot (npr. iz rudarske nastavitve ali druge denarnice). Za večino uporabnikov priporočamo obnovo z obnovitveno frazo.&lt;/p&gt;</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1837" />
@@ -1525,8 +1520,8 @@ Počakajte — programa NE zapirajte in ga ne zaganjajte znova. Denarnica se odp
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="2126" />
-            <source>🔄 Retrying blockchain scan...</source>
-            <translation>🔄 Ponoven poskus pregleda verige blokov …</translation>
+            <source>Retrying blockchain scan...</source>
+            <translation>Ponoven poskus pregleda verige blokov …</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="2203" />
@@ -1633,12 +1628,7 @@ Počakajte — programa NE zapirajte in ga ne zaganjajte znova. Denarnica se odp
             <source>Encrypt Wallet</source>
             <translation>Šifriraj denarnico</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="2515" />
-            <source>Network Info</source>
-            <translation>Podatki o omrežju</translation>
-        </message>
-        <message>
+            <message>
             <location filename="../src/mainwindow.cpp" line="2519" />
             <source>Height: -</source>
             <translation>Višina: -</translation>
@@ -1674,12 +1664,7 @@ Počakajte — programa NE zapirajte in ga ne zaganjajte znova. Denarnica se odp
             <source>Next Reward: -</source>
             <translation>Naslednja nagrada: -</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="2544" />
-            <source>v7 Consensus Health</source>
-            <translation>Stanje konsenza v7</translation>
-        </message>
-        <message>
+            <message>
             <location filename="../src/mainwindow.cpp" line="2553" />
             <source>Utreexo Validation</source>
             <translation>Preverjanje Utreexo</translation>
@@ -1729,22 +1714,7 @@ Počakajte — programa NE zapirajte in ga ne zaganjajte znova. Denarnica se odp
             <source>Latest Blocks</source>
             <translation>Najnovejši bloki</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="2615" />
-            <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-            <translation>Najnovejši bloki vašega vozlišča. Dvokliknite blok, da ga odprete v raziskovalcu.</translation>
-        </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="2621" />
-            <source>Open Explorer</source>
-            <translation>Odpri raziskovalec</translation>
-        </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="2623" />
-            <source>Search blocks, transactions and addresses in a separate window.</source>
-            <translation>Išči bloke, transakcije in naslove v ločenem oknu.</translation>
-        </message>
-        <message>
+                    <message>
             <location filename="../src/mainwindow.cpp" line="2644" />
             <source>Node operation</source>
             <translation>Delovanje vozlišča</translation>
@@ -1807,12 +1777,7 @@ Počakajte — programa NE zapirajte in ga ne zaganjajte znova. Denarnica se odp
             <source>GPU Temp/Fan: --</source>
             <translation>Temperatura/ventilator GPU: --</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="2760" />
-            <source>📦 Mempool</source>
-            <translation>📦 Mempool</translation>
-        </message>
-        <message>
+            <message>
             <location filename="../src/mainwindow.cpp" line="2765" />
             <source>Loading…</source>
             <translation>Nalaganje …</translation>
@@ -1829,15 +1794,10 @@ Počakajte — programa NE zapirajte in ga ne zaganjajte znova. Denarnica se odp
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="2787" />
-            <source>🌐 Peers</source>
-            <translation>🌐 Vrstniki</translation>
+            <source>Peers</source>
+            <translation>Vrstniki</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="2789" />
-            <source>0 peers</source>
-            <translation>0 vrstnikov</translation>
-        </message>
-        <message>
+            <message>
             <location filename="../src/mainwindow.cpp" line="2791" />
             <location filename="../src/mainwindow.cpp" line="5201" />
             <location filename="../src/mainwindow.cpp" line="7318" />
@@ -1858,8 +1818,8 @@ Za preverjanje je potreben overjeni RPC oddaljenega vozlišča.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="2833" />
-            <source>⚠️ Recent Alerts</source>
-            <translation>⚠️ Nedavna opozorila</translation>
+            <source>Recent Alerts</source>
+            <translation>Nedavna opozorila</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="2841" />
@@ -1868,20 +1828,15 @@ Za preverjanje je potreben overjeni RPC oddaljenega vozlišča.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="2848" />
-            <source>📊 Export Metrics (JSON/CSV)</source>
-            <translation>📊 Izvozi meritve (JSON/CSV)</translation>
+            <source>Export Metrics (JSON/CSV)</source>
+            <translation>Izvozi meritve (JSON/CSV)</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="2860" />
             <source>Overview</source>
             <translation>Pregled</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="2869" />
-            <source>🔐 HD Wallet</source>
-            <translation>🔐 HD denarnica</translation>
-        </message>
-        <message>
+            <message>
             <location filename="../src/mainwindow.cpp" line="2877" />
             <source>Single wallet mode: use one default wallet. Restore is emergency-only.</source>
             <translation>Način ene denarnice: uporabite eno privzeto denarnico. Obnova je namenjena nujnim primerom.</translation>
@@ -1891,22 +1846,7 @@ Za preverjanje je potreben overjeni RPC oddaljenega vozlišča.</translation>
             <source>Create a secure BIP-39 HD wallet with Taproot and quantum-safe address support</source>
             <translation>Ustvarite varno HD denarnico BIP-39 s podporo za naslove Taproot in kvantno varne naslove</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="2881" />
-            <source>🆕 Create Wallet / Emergency Restore</source>
-            <translation>🆕 Ustvari denarnico / nujna obnova</translation>
-        </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="2882" />
-            <source>🆕 Create/Restore Wallet</source>
-            <translation>🆕 Ustvari/obnovi denarnico</translation>
-        </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="2885" />
-            <source>🔄 Rescan Wallet</source>
-            <translation>🔄 Ponovno preglej denarnico</translation>
-        </message>
-        <message>
+                    <message>
             <location filename="../src/mainwindow.cpp" line="2887" />
             <source>If balance/history looks wrong, rescan blockchain for this wallet.</source>
             <translation>Če stanje ali zgodovina ni pravilna, ponovno preglejte verigo blokov za to denarnico.</translation>
@@ -1918,30 +1858,15 @@ Za preverjanje je potreben overjeni RPC oddaljenega vozlišča.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="2909" />
-            <source>📱 Seed &amp; Address Compatibility</source>
-            <translation>📱 Združljivost obnovitvene fraze in naslovov</translation>
+            <source>Seed &amp; Address Compatibility</source>
+            <translation>Združljivost obnovitvene fraze in naslovov</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="2913" />
-            <source>&lt;b&gt;One seed, two address lanes.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores the same wallet across Dinero Qt and mobile. &lt;b&gt;BIP86 Taproot&lt;/b&gt; addresses (&lt;code&gt;din1p...&lt;/code&gt;) are the mobile-friendly payment lane. &lt;b&gt;Purpose 88 P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) are the quantum-safe lane using ML-DSA-65 signatures.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile (iOS Wallet) - seed-compatible Taproot payments; P2MR keys derive from the same seed as mobile support expands</source>
-            <translation>&lt;b&gt;Ena obnovitvena fraza, dve vrsti naslovov.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Fraza BIP39&lt;/b&gt; obnovi isto denarnico v Dinero Qt in na telefonu. Naslovi &lt;b&gt;BIP86 Taproot&lt;/b&gt; (&lt;code&gt;din1p...&lt;/code&gt;) so primerni za plačila na telefonu. Naslovi &lt;b&gt;P2MR, namen 88&lt;/b&gt; (&lt;code&gt;din1r...&lt;/code&gt;) so kvantno varni in uporabljajo podpise ML-DSA-65.&lt;br&gt;&lt;br&gt;✅ Namizna denarnica Qt – polno vozlišče, rudarjenje, Taproot, kvantno varno prejemanje in pošiljanje P2MR&lt;br&gt;✅ Denarnica iOS – združljiva plačila Taproot; ključi P2MR izhajajo iz iste fraze, ko se podpora širi</translation>
-        </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="2924" />
-            <source>🧾 Seed Backup / Mobile Restore</source>
-            <translation>🧾 Varnostna kopija fraze / obnova na telefonu</translation>
-        </message>
-        <message>
+                <message>
             <location filename="../src/mainwindow.cpp" line="2926" />
             <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
             <translation>Prikaži navodila za varnostno kopiranje obnovitvene fraze. Varnostno okrepljene denarnice morda ne dovolijo ponovnega izvoza fraze po nastavitvi.</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="2933" />
-            <source>💰 Balance</source>
-            <translation>💰 Stanje</translation>
-        </message>
-        <message>
+            <message>
             <location filename="../src/mainwindow.cpp" line="2940" />
             <source>Total wallet balance: public and shielded funds, including covenant-locked value. See Shielded for funds available for ordinary private payments.</source>
             <translation>Skupno stanje denarnice: javna in zasebna sredstva, tudi sredstva, zaklenjena v Covenants. Za sredstva, razpoložljiva za običajna zasebna plačila, glejte Zasebno.</translation>
@@ -2110,8 +2035,8 @@ Na zavihku Pošlji izberite zasebno ali javno plačilo.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="3201" />
-            <source>📤 Send / Convert</source>
-            <translation>📤 Pošlji / pretvori</translation>
+            <source>Send / Convert</source>
+            <translation>Pošlji / pretvori</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="3214" />
@@ -2221,13 +2146,7 @@ Zneski in prejemniki so javni. Za plačilo enemu ali dvema določenima zaščite
             <source>Enter Tapscript hex...</source>
             <translation>Vnesite Tapscript v šestnajstiškem zapisu …</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="3483" />
-            <location filename="../src/mainwindow.cpp" line="6434" />
-            <source>📤 Send Transaction</source>
-            <translation>📤 Pošlji transakcijo</translation>
-        </message>
-        <message>
+            <message>
             <location filename="../src/mainwindow.cpp" line="3485" />
             <source>Sign and broadcast with software wallet</source>
             <translation>Podpiši in oddaj s programsko denarnico</translation>
@@ -2248,12 +2167,7 @@ Zneski in prejemniki so javni. Za plačilo enemu ali dvema določenima zaščite
             <source>Send</source>
             <translation>Pošlji</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="3531" />
-            <source>📥 Receive</source>
-            <translation>📥 Prejmi</translation>
-        </message>
-        <message>
+            <message>
             <location filename="../src/mainwindow.cpp" line="3549" />
             <source>Derive a new address of the currently selected type</source>
             <translation>Izpelji nov naslov izbrane vrste</translation>
@@ -2263,25 +2177,12 @@ Zneski in prejemniki so javni. Za plačilo enemu ali dvema določenima zaščite
             <source>Receive</source>
             <translation>Prejmi</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="3593" />
-            <source>📜 Transaction History</source>
-            <translation>📜 Zgodovina transakcij</translation>
-        </message>
-        <message>
+            <message>
             <location filename="../src/mainwindow.cpp" line="3598" />
             <source>View:</source>
             <translation>Pogled:</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="3611" />
-            <location filename="../src/mainwindow.cpp" line="3649" />
-            <location filename="../src/mainwindow.cpp" line="4843" />
-            <location filename="../src/mainwindow.cpp" line="4939" />
-            <source>🔄 Refresh</source>
-            <translation>🔄 Osveži</translation>
-        </message>
-        <message>
+            <message>
             <location filename="../src/mainwindow.cpp" line="3634" />
             <source>Transactions</source>
             <translation>Transakcije</translation>
@@ -2371,9 +2272,9 @@ Zneski in prejemniki so javni. Za plačilo enemu ali dvema določenima zaščite
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="4077" />
-            <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+            <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-            <translation>&lt;h2&gt;⛏️ Rudarjenje&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Uporaba rudarja v ukazni vrstici:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Na zavihku Denarnica ustvarite naslov&lt;/p&gt;&lt;p&gt;2. V terminalu zaženite:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+            <translation>&lt;h2&gt;Rudarjenje&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Uporaba rudarja v ukazni vrstici:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Na zavihku Denarnica ustvarite naslov&lt;/p&gt;&lt;p&gt;2. V terminalu zaženite:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
         </message>
         <message>
@@ -2687,8 +2588,8 @@ Samostojne nagrade — rudar je lastnik nagrade coinbase, a ne prejme ničesar, 
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="4838" />
-            <source>🌐 Connected Peers</source>
-            <translation>🌐 Povezani vrstniki</translation>
+            <source>Connected Peers</source>
+            <translation>Povezani vrstniki</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="4844" />
@@ -2727,8 +2628,8 @@ Samostojne nagrade — rudar je lastnik nagrade coinbase, a ne prejme ničesar, 
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="4897" />
-            <source>❌ Disconnect</source>
-            <translation>❌ Prekini povezavo</translation>
+            <source>Disconnect</source>
+            <translation>Prekini povezavo</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="4898" />
@@ -2737,8 +2638,8 @@ Samostojne nagrade — rudar je lastnik nagrade coinbase, a ne prejme ničesar, 
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="4902" />
-            <source>🚫 Ban</source>
-            <translation>🚫 Blokiraj</translation>
+            <source>Ban</source>
+            <translation>Blokiraj</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="4903" />
@@ -2747,8 +2648,8 @@ Samostojne nagrade — rudar je lastnik nagrade coinbase, a ne prejme ničesar, 
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="4908" />
-            <source>🔄 Reconnect All</source>
-            <translation>🔄 Znova poveži vse</translation>
+            <source>Reconnect All</source>
+            <translation>Znova poveži vse</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="4909" />
@@ -2757,8 +2658,8 @@ Samostojne nagrade — rudar je lastnik nagrade coinbase, a ne prejme ničesar, 
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="4914" />
-            <source>📋 Copy Diagnostics</source>
-            <translation>📋 Kopiraj diagnostiko</translation>
+            <source>Copy Diagnostics</source>
+            <translation>Kopiraj diagnostiko</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="4915" />
@@ -2767,8 +2668,8 @@ Samostojne nagrade — rudar je lastnik nagrade coinbase, a ne prejme ničesar, 
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="4934" />
-            <source>📋 Block Template</source>
-            <translation>📋 Predloga bloka</translation>
+            <source>Block Template</source>
+            <translation>Predloga bloka</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="4940" />
@@ -2852,13 +2753,13 @@ Samostojne nagrade — rudar je lastnik nagrade coinbase, a ne prejme ničesar, 
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="5142" />
-            <source>⚙️ Settings &amp; Backup</source>
-            <translation>⚙️ Nastavitve in varnostne kopije</translation>
+            <source>Settings &amp; Backup</source>
+            <translation>Nastavitve in varnostne kopije</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="5149" />
-            <source>📁 Node Runtime</source>
-            <translation>📁 Delovanje vozlišča</translation>
+            <source>Node Runtime</source>
+            <translation>Delovanje vozlišča</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="5174" />
@@ -2918,13 +2819,13 @@ Samostojne nagrade — rudar je lastnik nagrade coinbase, a ne prejme ničesar, 
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="5249" />
-            <source>📂 Open Data Directory</source>
-            <translation>📂 Odpri mapo s podatki</translation>
+            <source>Open Data Directory</source>
+            <translation>Odpri mapo s podatki</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="5256" />
-            <source>⛓️ Open Chain Database</source>
-            <translation>⛓️ Odpri podatkovno zbirko verige</translation>
+            <source>Open Chain Database</source>
+            <translation>Odpri podatkovno zbirko verige</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="5264" />
@@ -2953,8 +2854,8 @@ Samostojne nagrade — rudar je lastnik nagrade coinbase, a ne prejme ničesar, 
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="5300" />
-            <source>🧪 Developer Menu</source>
-            <translation>🧪 Meni za razvijalce</translation>
+            <source>Developer Menu</source>
+            <translation>Meni za razvijalce</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="5304" />
@@ -2993,8 +2894,8 @@ Samostojne nagrade — rudar je lastnik nagrade coinbase, a ne prejme ničesar, 
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="5394" />
-            <source>💾 Backup</source>
-            <translation>💾 Varnostna kopija</translation>
+            <source>Backup</source>
+            <translation>Varnostna kopija</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="5398" />
@@ -3003,8 +2904,8 @@ Samostojne nagrade — rudar je lastnik nagrade coinbase, a ne prejme ničesar, 
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="5411" />
-            <source>💼 Backup Wallet Data</source>
-            <translation>💼 Varnostno kopiraj podatke denarnice</translation>
+            <source>Backup Wallet Data</source>
+            <translation>Varnostno kopiraj podatke denarnice</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="5413" />
@@ -3030,12 +2931,7 @@ Samostojne nagrade — rudar je lastnik nagrade coinbase, a ne prejme ničesar, 
             <source>Copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
             <translation>Kopira wallets/, hd_wallet/, register denarnic in lokalni ključ poola SV2.</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="5468" />
-            <source>⛓️ Backup Chain Data</source>
-            <translation>⛓️ Varnostno kopiraj podatke verige</translation>
-        </message>
-        <message>
+            <message>
             <location filename="../src/mainwindow.cpp" line="5470" />
             <source>Backup blockchain/, blocks/, and headers/ from the daemon data directory.</source>
             <translation>Varnostno kopiraj blockchain/, blocks/ in headers/ iz podatkovne mape vozlišča.</translation>
@@ -3235,18 +3131,18 @@ Naslovi za prejem, primerni za mobilne naprave, izhajajo iz iste fraze BIP39.</t
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="5986" />
-            <source>✅ New address generated successfully!</source>
-            <translation>✅ Nov naslov je uspešno ustvarjen!</translation>
+            <source>New address generated successfully!</source>
+            <translation>Nov naslov je uspešno ustvarjen!</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="5999" />
-            <source>⚠️ Address generation returned empty result</source>
-            <translation>⚠️ Ustvarjanje naslova je vrnilo prazen rezultat</translation>
+            <source>Address generation returned empty result</source>
+            <translation>Ustvarjanje naslova je vrnilo prazen rezultat</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="6028" />
-            <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-            <translation>🕶️ Zasebne naslove za prejem ustvari denarnica. Naslov lahko kopirate neposredno ali zgoraj preverite pripadajoče podatke Taproot.</translation>
+            <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+            <translation>Zasebne naslove za prejem ustvari denarnica. Naslov lahko kopirate neposredno ali zgoraj preverite pripadajoče podatke Taproot.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="6040" />
@@ -3270,8 +3166,8 @@ Naslovi za prejem, primerni za mobilne naprave, izhajajo iz iste fraze BIP39.</t
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="6396" />
-            <source>✅ Wallet scan complete</source>
-            <translation>✅ Pregled denarnice je končan</translation>
+            <source>Wallet scan complete</source>
+            <translation>Pregled denarnice je končan</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="6412" />
@@ -3281,13 +3177,13 @@ Naslovi za prejem, primerni za mobilne naprave, izhajajo iz iste fraze BIP39.</t
         <message>
             <location filename="../src/mainwindow.cpp" line="6502" />
             <location filename="../src/mainwindow.cpp" line="6614" />
-            <source>✅ Transaction sent successfully!</source>
-            <translation>✅ Transakcija je bila uspešno poslana!</translation>
+            <source>Transaction sent successfully!</source>
+            <translation>Transakcija je bila uspešno poslana!</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="6526" />
-            <source>✅ Transaction created and signed! Broadcasting...</source>
-            <translation>✅ Transakcija je ustvarjena in podpisana! Oddajanje …</translation>
+            <source>Transaction created and signed! Broadcasting...</source>
+            <translation>Transakcija je ustvarjena in podpisana! Oddajanje …</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="7182" />
@@ -3305,22 +3201,7 @@ Naslovi za prejem, primerni za mobilne naprave, izhajajo iz iste fraze BIP39.</t
             <source>Local node returned an invalid response</source>
             <translation>Lokalno vozlišče je vrnilo neveljaven odgovor</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="7321" />
-            <source>Poor connectivity</source>
-            <translation>Slaba povezljivost</translation>
-        </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="7324" />
-            <source>Good connectivity</source>
-            <translation>Dobra povezljivost</translation>
-        </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="7364" />
-            <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-            <translation>Dinero Core trenutno sporoča časovne oznake dejavnosti vrstnikov, ne zakasnitve pinga posameznega vrstnika.</translation>
-        </message>
-        <message>
+                    <message>
             <location filename="../src/mainwindow.cpp" line="7469" />
             <location filename="../src/mainwindow.cpp" line="7657" />
             <source>No wallet loaded</source>
@@ -3398,13 +3279,7 @@ Naslovi za prejem, primerni za mobilne naprave, izhajajo iz iste fraze BIP39.</t
             <source>Double-click to add a label</source>
             <translation>Dvokliknite za dodajanje oznake</translation>
         </message>
-        <message>
-            <location filename="../src/mainwindow.cpp" line="7942" />
-            <location filename="../src/mainwindow.cpp" line="8038" />
-            <source>📋 Copy</source>
-            <translation>📋 Kopiraj</translation>
-        </message>
-        <message>
+            <message>
             <location filename="../src/mainwindow.cpp" line="8086" />
             <source>Mempool: unavailable</source>
             <translation>Mempool: ni na voljo</translation>
@@ -3436,8 +3311,8 @@ Naslovi za prejem, primerni za mobilne naprave, izhajajo iz iste fraze BIP39.</t
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="8277" />
-            <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-            <translation>&lt;h2&gt;🚀 Dobrodošli v Dineru!&lt;/h2&gt;</translation>
+            <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+            <translation>&lt;h2&gt;Dobrodošli v Dineru!&lt;/h2&gt;</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="8373" />
@@ -3777,8 +3652,8 @@ Nagrade za rudarjenje bodo poslane na naslov Taproot vaše denarnice.</translati
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="11743" />
-            <source>⛏️ GPU Initializing...</source>
-            <translation>⛏️ Priprava GPU …</translation>
+            <source>GPU Initializing...</source>
+            <translation>Priprava GPU …</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="11815" />
@@ -3825,8 +3700,8 @@ Na zavihku Rudarjenje nastavite končno točko združenja, na primer:
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="11990" />
-            <source>⛏️ Initializing...</source>
-            <translation>⛏️ Priprava …</translation>
+            <source>Initializing...</source>
+            <translation>Priprava …</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="12094" />
@@ -3955,8 +3830,8 @@ Pregled lahko traja nekaj časa in začasno omeji dejanja v denarnici.</translat
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="12942" />
-            <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-            <translation>❌ Denarnica ni usklajena z verigo. Izbranih vhodov ni v aktivni množici UTXO. Znova preglejte denarnico in poskusite še enkrat.</translation>
+            <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+            <translation>Denarnica ni usklajena z verigo. Izbranih vhodov ni v aktivni množici UTXO. Znova preglejte denarnico in poskusite še enkrat.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="12957" />
@@ -4182,11 +4057,11 @@ Nadaljujem?</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="13766" />
-            <source>✅ All daemon processes stopped
+            <source>All daemon processes stopped
 
 Database files unlocked.
 Click 'Start Daemon' when ready to restart.</source>
-            <translation>✅ Vsi procesi demona so ustavljeni.
+            <translation>Vsi procesi demona so ustavljeni.
 
 Datoteke podatkovne zbirke so odklenjene.
 Za ponovni zagon kliknite »Zaženi demon«.</translation>
@@ -4224,11 +4099,11 @@ Za ponovni zagon kliknite »Zaženi demon«.</translation>
         <message>
             <location filename="../src/mainwindow.cpp" line="13923" />
             <location filename="../src/mainwindow.cpp" line="13981" />
-            <source>ℹ️ Wallet is not encrypted.
+            <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-            <translation>ℹ️ Denarnica ni šifrirana.
+            <translation>Denarnica ni šifrirana.
 
 Odklep ni potreben.
 Za zaščito zasebnih ključev izberite »Šifriraj denarnico«.</translation>
@@ -4267,12 +4142,12 @@ Za zaščito zasebnih ključev izberite »Šifriraj denarnico«.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14029" />
-            <source>🔒 Wallet locked successfully!
+            <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-            <translation>🔒 Denarnica je uspešno zaklenjena!
+            <translation>Denarnica je uspešno zaklenjena!
 
 • Podpisovanje s Taproot je izklopljeno.
 • Zasebni ključi so zaščiteni.
@@ -4312,8 +4187,8 @@ Za zaščito zasebnih ključev izberite »Šifriraj denarnico«.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14204" />
-            <source>ℹ️ Select or unlock a wallet to send transactions</source>
-            <translation>ℹ️ Za pošiljanje transakcij izberite ali odklenite denarnico</translation>
+            <source>Select or unlock a wallet to send transactions</source>
+            <translation>Za pošiljanje transakcij izberite ali odklenite denarnico</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14245" />
@@ -4417,23 +4292,23 @@ Za zaščito zasebnih ključev izberite »Šifriraj denarnico«.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14508" />
-            <source>ℹ️ Create or restore a wallet to send transactions</source>
-            <translation>ℹ️ Za pošiljanje transakcij ustvarite ali obnovite denarnico</translation>
+            <source>Create or restore a wallet to send transactions</source>
+            <translation>Za pošiljanje transakcij ustvarite ali obnovite denarnico</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14511" />
-            <source>🔄 Blockchain rescan in progress... Please wait.</source>
-            <translation>🔄 Poteka ponovni pregled verige blokov … Počakajte.</translation>
+            <source>Blockchain rescan in progress... Please wait.</source>
+            <translation>Poteka ponovni pregled verige blokov … Počakajte.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14514" />
-            <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-            <translation>🔒 Denarnica je zaklenjena. Za pošiljanje jo odklenite.</translation>
+            <source>Wallet is locked. Unlock to send transactions.</source>
+            <translation>Denarnica je zaklenjena. Za pošiljanje jo odklenite.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14525" />
-            <source>✅ Wallet unlocked. Ready to send transactions.</source>
-            <translation>✅ Denarnica je odklenjena in pripravljena za pošiljanje transakcij.</translation>
+            <source>Wallet unlocked. Ready to send transactions.</source>
+            <translation>Denarnica je odklenjena in pripravljena za pošiljanje transakcij.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14548" />
@@ -4442,7 +4317,7 @@ Za zaščito zasebnih ključev izberite »Šifriraj denarnico«.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14570" />
-            <source>⚠️  You are about to encrypt your wallet.
+            <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -4451,7 +4326,7 @@ Za zaščito zasebnih ključev izberite »Šifriraj denarnico«.</translation>
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-            <translation>⚠️  Šifrirali boste denarnico.
+            <translation>Šifrirali boste denarnico.
 
 • Za odklep in porabo sredstev boste potrebovali geslo.
 • Po šifriranju se bo denarnica zaklenila.
@@ -4490,20 +4365,20 @@ Razmislite o daljšem in močnejšem geslu.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14649" />
-            <source>✅ Wallet encrypted successfully!
+            <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-            <translation>✅ Denarnica je uspešno šifrirana!
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+            <translation>Denarnica je uspešno šifrirana!
 
 • Denarnica je zaklenjena in zaščitena.
 • Za podpisovanje s Taproot je treba vnesti geslo.
 • Geslo potrebujete tudi za porabo sredstev.
 
-🚨 POMEMBNO: Prepričajte se, da ste shranili obnovitveno frazo z 12 besedami!</translation>
+POMEMBNO: Prepričajte se, da ste shranili obnovitveno frazo z 12 besedami!</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14674" />
@@ -4519,10 +4394,10 @@ Razmislite o daljšem in močnejšem geslu.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14720" />
-            <source>❌ Address generation returned an empty address.
+            <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-            <translation>❌ Vrnjeni naslov je prazen.
+            <translation>Vrnjeni naslov je prazen.
 
 Preverite stanje denarnice in poskusite znova.</translation>
         </message>
@@ -4533,8 +4408,8 @@ Preverite stanje denarnice in poskusite znova.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14772" />
-            <source>❌ Error: Recipient address is required</source>
-            <translation>❌ Napaka: potreben je naslov prejemnika</translation>
+            <source>Error: Recipient address is required</source>
+            <translation>Napaka: potreben je naslov prejemnika</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14781" />
@@ -4543,20 +4418,20 @@ Preverite stanje denarnice in poskusite znova.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14786" />
-            <source>❌ Error: Amount must be greater than 0</source>
-            <translation>❌ Napaka: znesek mora biti večji od 0</translation>
+            <source>Error: Amount must be greater than 0</source>
+            <translation>Napaka: znesek mora biti večji od 0</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14830" />
-            <source>❌ Error: Shield destination must be a shielded dins1 address.
+            <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-            <translation>❌ Napaka: cilj mora biti zaščiten naslov dins1.
+            <translation>Napaka: cilj mora biti zaščiten naslov dins1.
 Za prenos na svoj zasebni naslov pustite polje prejemnika prazno.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14838" />
-            <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-            <translation>❌ Napaka: denarnica je zaklenjena. Najprej jo odklenite.</translation>
+            <source>Error: Wallet is locked. Please unlock it first.</source>
+            <translation>Napaka: denarnica je zaklenjena. Najprej jo odklenite.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14841" />
@@ -4565,23 +4440,23 @@ Za prenos na svoj zasebni naslov pustite polje prejemnika prazno.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14877" />
-            <source>🔄 Creating PSBT for hardware wallet...</source>
-            <translation>🔄 Priprava PSBT za strojno denarnico …</translation>
+            <source>Creating PSBT for hardware wallet...</source>
+            <translation>Priprava PSBT za strojno denarnico …</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14922" />
-            <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-            <translation>❌ Napaka: ni bilo mogoče pripraviti postopka podpisovanja s strojno denarnico</translation>
+            <source>Error: Failed to prepare hardware-wallet signing flow</source>
+            <translation>Napaka: ni bilo mogoče pripraviti postopka podpisovanja s strojno denarnico</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="14943" />
-            <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-            <translation>❌ PSBT strojne denarnice še ne more porabiti vhodov P2MR.</translation>
+            <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+            <translation>PSBT strojne denarnice še ne more porabiti vhodov P2MR.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="15031" />
-            <source>✅ Hardware-wallet transaction sent successfully!</source>
-            <translation>✅ Transakcija strojne denarnice je bila uspešno poslana!</translation>
+            <source>Hardware-wallet transaction sent successfully!</source>
+            <translation>Transakcija strojne denarnice je bila uspešno poslana!</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="15064" />
@@ -4590,8 +4465,8 @@ Za prenos na svoj zasebni naslov pustite polje prejemnika prazno.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="15076" />
-            <source>🔄 Processing transaction...</source>
-            <translation>🔄 Obdelava transakcije …</translation>
+            <source>Processing transaction...</source>
+            <translation>Obdelava transakcije …</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="15081" />
@@ -4606,8 +4481,8 @@ Za prenos na svoj zasebni naslov pustite polje prejemnika prazno.</translation>
         <message>
             <location filename="../src/mainwindow.cpp" line="15115" />
             <location filename="../src/mainwindow.cpp" line="15143" />
-            <source>❌ Contract amount is too small after the fixed spend fee.</source>
-            <translation>❌ Po odbitku stalne provizije za porabo je znesek pogodbe premajhen.</translation>
+            <source>Contract amount is too small after the fixed spend fee.</source>
+            <translation>Po odbitku stalne provizije za porabo je znesek pogodbe premajhen.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="15130" />
@@ -4616,13 +4491,13 @@ Za prenos na svoj zasebni naslov pustite polje prejemnika prazno.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="15138" />
-            <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-            <translation>❌ Relativni časovni zaklep mora trajati od 1 do 65 535 blokov.</translation>
+            <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+            <translation>Relativni časovni zaklep mora trajati od 1 do 65 535 blokov.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="15186" />
-            <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-            <translation>❌ Neznana predloga pogodbe. Nadomestni skript ne bo ustvarjen.</translation>
+            <source>Unknown contract template; refusing to create a fallback script.</source>
+            <translation>Neznana predloga pogodbe. Nadomestni skript ne bo ustvarjen.</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="15205" />
@@ -4825,8 +4700,8 @@ Label,Address</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="16078" />
-            <source>✅ Synced</source>
-            <translation>✅ Sinhronizirano</translation>
+            <source>Synced</source>
+            <translation>Sinhronizirano</translation>
         </message>
         <message>
             <location filename="../src/mainwindow.cpp" line="16120" />
@@ -4905,8 +4780,8 @@ Pri starejših različicah brez tega podatka je prikazan —.</translation>
             <translation>Združljivost obnovitvene fraze</translation>
         </message>
         <message>
-            <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-            <translation>&lt;b&gt;Shranite varnostno kopijo denarnice in obnovitveno frazo.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Fraza BIP39&lt;/b&gt; obnovi naslove BIP86 Taproot (&lt;code&gt;din1p...&lt;/code&gt;) v podprtih namiznih in mobilnih denarnicah. Naslovi &lt;b&gt;P2MR&lt;/b&gt; (&lt;code&gt;din1r...&lt;/code&gt;) uporabljajo kvantno odporne ključe. Ključi P2MR izvirajo iz iste fraze. Z njeno obnovitvijo povrnete tudi te ključe in sredstva. Obnovitev preverja naslove P2MR, dokler ne najde 20 zaporednih neuporabljenih naslovov. Ta fraza ne vključuje ključev P2MR, uvoženih iz druge fraze. Obnovite jih iz varnostne kopije denarnice.&lt;br&gt;&lt;br&gt;✅ Računalnik (Qt Wallet) — polno vozlišče, rudarjenje, Taproot, kvantno odporen prejem in poraba s P2MR&lt;br&gt;✅ Telefon — plačila Taproot z isto frazo v podprtih aplikacijah</translation>
+            <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+            <translation>&lt;b&gt;Shranite varnostno kopijo denarnice in obnovitveno frazo.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Fraza BIP39&lt;/b&gt; obnovi naslove BIP86 Taproot (&lt;code&gt;din1p...&lt;/code&gt;) v podprtih namiznih in mobilnih denarnicah. Naslovi &lt;b&gt;P2MR&lt;/b&gt; (&lt;code&gt;din1r...&lt;/code&gt;) uporabljajo kvantno odporne ključe. Ključi P2MR izvirajo iz iste fraze. Z njeno obnovitvijo povrnete tudi te ključe in sredstva. Obnovitev preverja naslove P2MR, dokler ne najde 20 zaporednih neuporabljenih naslovov. Ta fraza ne vključuje ključev P2MR, uvoženih iz druge fraze. Obnovite jih iz varnostne kopije denarnice.&lt;br&gt;&lt;br&gt;Računalnik (Qt Wallet) — polno vozlišče, rudarjenje, Taproot, kvantno odporen prejem in poraba s P2MR&lt;br&gt;Telefon — plačila Taproot z isto frazo v podprtih aplikacijah</translation>
         </message>
         <message>
             <source>Awaiting wallet</source>
@@ -5132,15 +5007,7 @@ Kmalu bodo na voljo obnovitveni ključ, časovni zaklep in skripti po meri</tran
             <source>Ready. Create Contract shows a final confirmation before anything is sent.</source>
             <translation>Pripravljeno. Po kliku na »Ustvari pogodbo« sledi končna potrditev pred pošiljanjem.</translation>
         </message>
-        <message>
-            <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-            <translation>Javno stanje obnovljeno · Javno pošiljanje je možno · Orchard in zasebna dejanja niso na voljo</translation>
-        </message>
-        <message>
-            <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-            <translation>Do zaključka vpisa v Orchard obnovljena denarnica uporablja obstoječe naslove.</translation>
-        </message>
-        <message>
+                <message>
             <source>Mining Address Unavailable</source>
             <translation>Naslov za rudarjenje ni na voljo</translation>
         </message>
@@ -5360,11 +5227,7 @@ Vnesite ciljni naslov:</translation>
             <source>&lt;b&gt;Wallet backup:&lt;/b&gt; stop the daemon first, then copy wallet databases, HD wallet state, and wallet registry. Back up P2MR keys imported from a separate seed. This wallet&apos;s recovery phrase does not restore those keys. &lt;b&gt;Chain backup:&lt;/b&gt; optional; it can be large and can always be rebuilt by syncing again.</source>
             <translation>&lt;b&gt;Varnostna kopija denarnice:&lt;/b&gt; najprej ustavite demon, nato kopirajte podatkovne zbirke denarnic, stanje denarnice HD in register denarnic. Ta fraza ne vključuje ključev P2MR, uvoženih iz druge fraze. Obnovite jih iz varnostne kopije denarnice. &lt;b&gt;Kopija verige:&lt;/b&gt; neobvezna in lahko velika. Verigo lahko obnovite s ponovno sinhronizacijo.</translation>
         </message>
-        <message>
-            <source>Activity</source>
-            <translation>Dejavnost</translation>
-        </message>
-        <message>
+            <message>
             <source>Live node participation status. Manage Tor and relay controls in Settings → Network &amp; Privacy.</source>
             <translation>Trenutno stanje sodelovanja vozlišča. Tor in posredovanje upravljate v Nastavitve → Omrežje in zasebnost.</translation>
         </message>
@@ -5408,11 +5271,7 @@ Vnesite ciljni naslov:</translation>
             <source>Location</source>
             <translation>Lokacija</translation>
         </message>
-        <message>
-            <source>Last Seen</source>
-            <translation>Nazadnje viden</translation>
-        </message>
-        <message>
+            <message>
             <source>Blocks Adv.</source>
             <translation>Najavljeni bloki</translation>
         </message>
@@ -5833,8 +5692,8 @@ Vnesite ciljni naslov:</translation>
             <translation>ure (ocena)</translation>
         </message>
         <message>
-            <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-            <translation>✅ Pošiljanje s strojno denarnico je pripravljeno. Nadaljujte na zavihku Strojna oprema.</translation>
+            <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+            <translation>Pošiljanje s strojno denarnico je pripravljeno. Nadaljujte na zavihku Strojna oprema.</translation>
         </message>
         <message>
             <source>Wallet setup stopped</source>
@@ -5980,15 +5839,194 @@ Vnesite ciljni naslov:</translation>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>Eno plačilo lahko zajame le del vaših kovancev. Preostanek pošljite z drugim plačilom.</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 od %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1 od %2 potrditev</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>Vsa plačila</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>Potrjeno</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>Kako to vozlišče preverja kovance vsakega bloka in kaj za to potrebuje.</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>Nič še ni bilo poslano ali prejeto.</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>Zadnje čase samo nagrade za rudarjenje. Starejša plačila so pod »Vsa plačila«.</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>Nedavna plačila</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>Delež kovancev te denarnice na kvantno odpornih naslovih (P2MR).</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>Čakanje na vašo denarnico</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>Kar ste nazadnje poslali in prejeli.</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>Kovanci in prepolovitev</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>Vsak od njih je bil izrudarjen. Nobeden ni bil narejen vnaprej.</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>Koliko blok izplača skozi leta. Zapolnjeni del so vsi do zdaj izrudarjeni kovanci.</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>Odpri rudarjenje</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>%1% poti. Blok zdaj izplača %2 DIN, potem pa %3 DIN.</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>Ta računalnik ne rudari.</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>%1% hitrosti omrežja.</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>V povprečju en blok na %1.</translation>
+    </message>
+    <message>
+            <source>Last Seen</source>
+            <translation>Nazadnje viden</translation>
+        </message>
+    <message>
+            <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+            <translation>Dinero Core trenutno sporoča časovne oznake dejavnosti vrstnikov, ne zakasnitve pinga posameznega vrstnika.</translation>
+        </message>
+    <message>
+            <source>Activity</source>
+            <translation>Dejavnost</translation>
+        </message>
+    <message>
+        <source>Peer details</source>
+        <translation>Podrobnosti o vrstnikih</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Ustvari novo denarnico z zasebnim naslovom…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Ta starejša denarnica lahko hrani in pošilja samo javne kovance.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Ta starejša denarnica obdrži naslove, ki jih ima. Za nove iz nje ustvarite novo denarnico z gumbom pod stanjem.</translation>
+    </message>
 </context>
 
 
     <context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Nova denarnica z zasebnim naslovom</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>»%1« je starejša denarnica in lahko hrani samo javne kovance. Dinero lahko iz istega ključa ustvari novo denarnico. Ta prikazuje iste javne kovance in ima tudi zasebni naslov.
+
+Nič se ne pošlje, stara denarnica pa ostane, kot je.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Ime nove denarnice</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Geslo stare denarnice</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Pustite prazno, če nima gesla</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Nova denarnica dobi isto geslo.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Ustvari novo denarnico</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Denarnica s tem imenom že obstaja. Izberite drugo ime.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Ustvarjanje nove denarnice…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Geslo je napačno. Nič se ni spremenilo.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Nova denarnica ni bila ustvarjena: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>»%1« je pripravljena in odprta. Vaše vozlišče zdaj bere verigo zanjo, kar lahko nekaj časa traja. Nato prikazuje iste javne kovance kot »%2« in vanjo lahko prejemate zasebne kovance.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Odslej uporabljajte samo novo denarnico: plačilo iz ene porabi tudi kovance druge. Staro denarnico obdržite, ne izbrišite je.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Obnovitvene besede stare denarnice veljajo tudi za novo.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Stara denarnica nima obnovitvenih besed, zato jih nima niti nova. Varnostno kopirajte njeno datoteko (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN ostane samo v stari denarnici: pripadajo ključem ali pogodbam, ki so ji bili dodani.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Prekliči</translation>
+    </message>
+</context>
+<context>
         <name>PoolPanel</name>
         <message>
             <location filename="../src/poolpanel.cpp" line="120" />
-            <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-            <translation>&lt;h2&gt;👥 Rudarsko združenje&lt;/h2&gt;</translation>
+            <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+            <translation>&lt;h2&gt;Rudarsko združenje&lt;/h2&gt;</translation>
         </message>
         <message>
             <location filename="../src/poolpanel.cpp" line="126" />
@@ -6359,7 +6397,19 @@ Vnesite ciljni naslov:</translation>
             <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
             <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Vozlišče ni vrnilo veljavnega potrjenega stanja neporabljenih sredstev.&lt;/span&gt;</translation>
         </message>
-    </context>
+        <message>
+        <source>Mine with the pool</source>
+        <translation>Rudarite s poolom</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>Rudarji v poolu skupaj iščejo bloke in si vsako nagrado razdelijo glede na opravljeno delo. Pogosto prejmete majhne zneske, neposredno iz bloka na svoj naslov. Pool Dinero zadrži 10% provizije.</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>Nastavi rudarjenje v poolu</translation>
+    </message>
+</context>
     <context>
         <name>PrivateCovenantWidget</name>
         <message>
@@ -6500,12 +6550,7 @@ Nadaljujte šele po preverjanju izida. S tem odpravite lokalno blokado, nič se 
             <source>Create a named wallet from an existing BIP-39 seed phrase</source>
             <translation>Ustvarite poimenovano denarnico iz obstoječe obnovitvene fraze BIP-39</translation>
         </message>
-        <message>
-            <location filename="../src/walletwizard.cpp" line="1165" />
-            <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Existing wallet names cannot be overwritten from this wizard.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-            <translation>⚠️ &lt;b&gt;Samo za obnovo:&lt;/b&gt; Obnova ustvari novo poimenovano denarnico iz obnovitvene fraze.&lt;br&gt;&lt;br&gt;Obstoječih imen denarnic v tem čarovniku ni mogoče prepisati.&lt;br&gt;&lt;br&gt;📱 Uvoz iz denarnice iOS: spodaj vnesite svojo 12-besedno frazo samo ob prenosu ali obnovi.</translation>
-        </message>
-        <message>
+            <message>
             <location filename="../src/walletwizard.cpp" line="1174" />
             <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
             <translation>Spodaj vnesite obnovitveno frazo (po eno besedo v vrstico ali vse besede v eni vrstici, ločene s presledki):</translation>
@@ -6556,13 +6601,13 @@ able
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1241" />
-            <source>✅ Format looks valid - Full validation on Next &gt;</source>
-            <translation>✅ Oblika je videti pravilna – popolno preverjanje sledi po kliku Naprej &gt;</translation>
+            <source>Format looks valid - Full validation on Next &gt;</source>
+            <translation>Oblika je videti pravilna – popolno preverjanje sledi po kliku Naprej &gt;</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1244" />
-            <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-            <translation>❌ Neveljavna obnovitvena fraza (vsebovati mora 12/15/18/21/24 veljavnih besed BIP-39)</translation>
+            <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+            <translation>Neveljavna obnovitvena fraza (vsebovati mora 12/15/18/21/24 veljavnih besed BIP-39)</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1281" />
@@ -6594,12 +6639,12 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
 Preverite, ali ste vnesli veljavno frazo BIP-39 z 12, 15, 18, 21 ali 24 besedami.</translation>
         </message>
         <message>
-            <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-            <translation>⚠️ &lt;b&gt;Samo za obnovitev:&lt;/b&gt; Obnovitev iz obnovitvene fraze ustvari novo poimenovano denarnico.&lt;br&gt;&lt;br&gt;Nova denarnica se ustvari poleg obstoječih. Nič se ne prepiše.&lt;br&gt;&lt;br&gt;📱 Uvoz iz denarnice iOS: spodaj vnesite svojo 12-besedno obnovitveno frazo le pri selitvi ali obnovitvi.</translation>
+            <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+            <translation>&lt;b&gt;Samo za obnovitev:&lt;/b&gt; Obnovitev iz obnovitvene fraze ustvari novo poimenovano denarnico.&lt;br&gt;&lt;br&gt;Nova denarnica se ustvari poleg obstoječih. Nič se ne prepiše.&lt;br&gt;&lt;br&gt;Uvoz iz denarnice iOS: spodaj vnesite svojo 12-besedno obnovitveno frazo le pri selitvi ali obnovitvi.</translation>
         </message>
         <message>
-            <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-            <translation>⏳ Vozlišče še obdeluje obnovitev. Napredek je prikazan na strani Denarnica; pred ponovnim poskusom čez trenutek preverite seznam denarnic.</translation>
+            <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+            <translation>Vozlišče še obdeluje obnovitev. Napredek je prikazan na strani Denarnica; pred ponovnim poskusom čez trenutek preverite seznam denarnic.</translation>
         </message>
         <message>
             <source>Choose Another Name</source>
@@ -6691,18 +6736,18 @@ Potrebovali ga boste za odklepanje denarnice in pošiljanje kovancev.</translati
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1432" />
-            <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; If you forget this password, you'll need your seed phrase to restore your wallet.</source>
-            <translation>⚠️ &lt;b&gt;Pomembno:&lt;/b&gt; Če pozabite geslo, boste za obnovo denarnice potrebovali obnovitveno frazo.</translation>
+            <source>&lt;b&gt;Important:&lt;/b&gt; If you forget this password, you'll need your seed phrase to restore your wallet.</source>
+            <translation>&lt;b&gt;Pomembno:&lt;/b&gt; Če pozabite geslo, boste za obnovo denarnice potrebovali obnovitveno frazo.</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1457" />
-            <source>✅ Passwords match</source>
-            <translation>✅ Gesli se ujemata</translation>
+            <source>Passwords match</source>
+            <translation>Gesli se ujemata</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1460" />
-            <source>❌ Passwords don't match</source>
-            <translation>❌ Gesli se ne ujemata</translation>
+            <source>Passwords don't match</source>
+            <translation>Gesli se ne ujemata</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="1507" />
@@ -6733,8 +6778,8 @@ Please try again.</source>
 Poskusite znova.</translation>
         </message>
         <message>
-            <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-            <translation>⚠️ &lt;b&gt;Pomembno:&lt;/b&gt; obnovitveno frazo hranite na varnem. Obnovi vaše naslove Taproot in P2MR; varnostno kopijo denarnice potrebujejo le še ključi P2MR, uvoženi iz ločenega semena.</translation>
+            <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+            <translation>&lt;b&gt;Pomembno:&lt;/b&gt; obnovitveno frazo hranite na varnem. Obnovi vaše naslove Taproot in P2MR; varnostno kopijo denarnice potrebujejo le še ključi P2MR, uvoženi iz ločenega semena.</translation>
         </message>
     </context>
     <context>
@@ -6908,13 +6953,13 @@ Poskusite znova.</translation>
         </message>
         <message>
             <location filename="../src/shieldedwidget.cpp" line="324" />
-            <source>✅ Private payments enabled by the daemon</source>
-            <translation>✅ Demon omogoča zasebna plačila</translation>
+            <source>Private payments enabled by the daemon</source>
+            <translation>Demon omogoča zasebna plačila</translation>
         </message>
         <message>
             <location filename="../src/shieldedwidget.cpp" line="329" />
-            <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-            <translation>🔒 Denarnica je zaklenjena. Za nadaljevanje zasebnih plačil jo odklenite.</translation>
+            <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+            <translation>Denarnica je zaklenjena. Za nadaljevanje zasebnih plačil jo odklenite.</translation>
         </message>
         <message>
             <location filename="../src/shieldedwidget.cpp" line="617" />
@@ -7091,13 +7136,13 @@ Poskusite znova.</translation>
         </message>
         <message>
             <location filename="../src/vaultpanel.cpp" line="214" />
-            <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-            <translation>&lt;h2&gt;🏦 Likvidnostni trezor&lt;/h2&gt;</translation>
+            <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+            <translation>&lt;h2&gt;Likvidnostni trezor&lt;/h2&gt;</translation>
         </message>
         <message>
             <location filename="../src/vaultpanel.cpp" line="215" />
-            <source>🔄 Refresh</source>
-            <translation>🔄 Osveži</translation>
+            <source>Refresh</source>
+            <translation>Osveži</translation>
         </message>
         <message>
             <location filename="../src/vaultpanel.cpp" line="222" />
@@ -7345,18 +7390,18 @@ Poskusite znova.</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="451" />
-            <source>🆕 Create a new wallet</source>
-            <translation>🆕 Ustvari novo denarnico</translation>
+            <source>Create a new wallet</source>
+            <translation>Ustvari novo denarnico</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="452" />
-            <source>♻️ Emergency restore from seed phrase</source>
-            <translation>♻️ Nujna obnova z obnovitveno frazo</translation>
+            <source>Emergency restore from seed phrase</source>
+            <translation>Nujna obnova z obnovitveno frazo</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="453" />
-            <source>🔑 Import Taproot descriptor (advanced)</source>
-            <translation>🔑 Uvozi deskriptor Taproot (napredno)</translation>
+            <source>Import Taproot descriptor (advanced)</source>
+            <translation>Uvozi deskriptor Taproot (napredno)</translation>
         </message>
         <message>
             <location filename="../src/walletwizard.cpp" line="465" />
@@ -8792,7 +8837,27 @@ Zadnja preskočena izmenjava — eno vozlišče ni imelo uporabnega naslova.</tr
             <source>Ban 24 hours</source>
             <translation>Blokiraj za 24 ur</translation>
         </message>
-    </context>
+        <message>
+        <source>Quality</source>
+        <translation>Kakovost</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Smer</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>Vrstnik</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Bloki</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
+</context>
     <context>
         <name>dinero::qt::dashboard::TopologySection</name>
         <message>
@@ -9246,11 +9311,7 @@ Koda: %1</translation>
             <source>Open a wallet to view your balance</source>
             <translation>Za prikaz stanja odprite denarnico</translation>
         </message>
-        <message>
-            <source>Open Activity to load transactions</source>
-            <translation>Za nalaganje transakcij odprite Dejavnost</translation>
-        </message>
-        <message>
+            <message>
             <source>Idle</source>
             <translation>Nedejavno</translation>
         </message>
@@ -9534,27 +9595,7 @@ Koda: %1</translation>
             <source>Customize</source>
             <translation>Prilagodi</translation>
         </message>
-        <message>
-            <source>Activity</source>
-            <translation>Dejavnost</translation>
-        </message>
-        <message>
-            <source>Recent activity</source>
-            <translation>Nedavna dejavnost</translation>
-        </message>
-        <message>
-            <source>Network and consensus</source>
-            <translation>Omrežje in soglasje</translation>
-        </message>
-        <message>
-            <source>Node and rewards</source>
-            <translation>Vozlišče in nagrade</translation>
-        </message>
-        <message>
-            <source>Blocks and resources</source>
-            <translation>Bloki in viri</translation>
-        </message>
-        <message>
+                            <message>
             <source>Recent alerts</source>
             <translation>Nedavna opozorila</translation>
         </message>
@@ -9746,11 +9787,7 @@ Koda: %1</translation>
             <source>Offline · Last checked %1  ·  May include locked funds</source>
             <translation>Brez povezave · Nazadnje preverjeno %1 · Lahko vključuje zaklenjena sredstva</translation>
         </message>
-        <message>
-            <source>Latest loaded   ·   %1</source>
-            <translation>Nazadnje naloženo · %1</translation>
-        </message>
-        <message>
+            <message>
             <source>Collapse navigation</source>
             <translation>Strni krmarjenje</translation>
         </message>
@@ -9766,7 +9803,31 @@ Koda: %1</translation>
             <source>Cancel</source>
             <translation>Prekliči</translation>
         </message>
-    </context>
+        <message>
+        <source>Payments and rewards</source>
+        <translation>Plačila in nagrade</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>Preverjanje</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>Omrežje v živo</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>Vrstniki in rudarjenje</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>Kovanci in mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>Delovanje vozlišča</translation>
+    </message>
+</context>
     <context>
         <name>MiningCinema</name>
         <message>
@@ -10491,28 +10552,28 @@ Naslovi Taproot so obnovljeni. Za sredstva P2MR odprite Denarnica, jo odklenite 
             <translation>Denarnica »%1« je obnovljena, ponovni pregled verige pa ni uspel%2. Stanje in zgodovina sta morda nepopolna. Odprite Denarnica in kliknite »Ponovno preglej denarnico«.</translation>
         </message>
         <message>
-            <source>✅ Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-            <translation>✅ Obnovitev je končana. Preverjeni so bili zgodovina in naslovi P2MR do 20 zaporednih neuporabljenih naslovov.</translation>
+            <source>Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+            <translation>Obnovitev je končana. Preverjeni so bili zgodovina in naslovi P2MR do 20 zaporednih neuporabljenih naslovov.</translation>
         </message>
         <message>
-            <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-            <translation>🔒 Obnovitev ni končana. Odklenite denarnico, da poišče zgodovino in sredstva P2MR. Do takrat je lahko stanje nepopolno.</translation>
+            <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+            <translation>Obnovitev ni končana. Odklenite denarnico, da poišče zgodovino in sredstva P2MR. Do takrat je lahko stanje nepopolno.</translation>
         </message>
         <message>
-            <source>⏳ Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
-            <translation>⏳ Obnovitev poteka. Iskanje zgodovine in sredstev P2MR. Do zaključka je lahko stanje nepopolno.</translation>
+            <source>Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
+            <translation>Obnovitev poteka. Iskanje zgodovine in sredstev P2MR. Do zaključka je lahko stanje nepopolno.</translation>
         </message>
         <message>
-            <source>⚠️ The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-            <translation>⚠️ Obnovitev se je ustavila pred koncem iskanja sredstev. Če je denarnica zaklenjena, jo odklenite in kliknite »Ponovno preglej denarnico«.</translation>
+            <source>The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+            <translation>Obnovitev se je ustavila pred koncem iskanja sredstev. Če je denarnica zaklenjena, jo odklenite in kliknite »Ponovno preglej denarnico«.</translation>
         </message>
         <message>
-            <source>⚠️ This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-            <translation>⚠️ Ta denarnica nima glavnega ključa P2MR. Teh sredstev P2MR ni mogoče obnoviti s frazo. Uporabite varnostno kopijo denarnice.</translation>
+            <source>This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+            <translation>Ta denarnica nima glavnega ključa P2MR. Teh sredstev P2MR ni mogoče obnoviti s frazo. Uporabite varnostno kopijo denarnice.</translation>
         </message>
         <message>
-            <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-            <translation>⚠️ Obnovitev ni bila popolna%1. Če je denarnica zaklenjena, jo odklenite in kliknite »Ponovno preglej denarnico«.</translation>
+            <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+            <translation>Obnovitev ni bila popolna%1. Če je denarnica zaklenjena, jo odklenite in kliknite »Ponovno preglej denarnico«.</translation>
         </message>
         <message>
             <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -10577,8 +10638,8 @@ Naslovi Taproot so obnovljeni. Za sredstva P2MR odprite Denarnica, jo odklenite 
             <translation>Čakanje na dokončanje zagona demona…</translation>
         </message>
         <message>
-            <source>✅ Connected to daemon</source>
-            <translation>✅ Povezava z demonom je vzpostavljena</translation>
+            <source>Connected to daemon</source>
+            <translation>Povezava z demonom je vzpostavljena</translation>
         </message>
     </context>
     <context>
@@ -10628,7 +10689,105 @@ Naslovi Taproot so obnovljeni. Za sredstva P2MR odprite Denarnica, jo odklenite 
         </message>
     </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>Najnovejši bloki</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Blok %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>Transakcije: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>Ta blok vam je izplačal %1</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>Naslednji blok</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>Iskanje</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>Sinhronizacija</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>VRSTNIKI</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>Omrežje v živo</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>Hitrost omrežja</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>Čakajoča plačila</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>Nagrada za blok</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Naslednja prepolovitev</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>Čakanje na vaše vozlišče</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>Sinhronizacija %1%, še %2 blokov</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>Iskanje novejših blokov</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Posodobljeno</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>VIŠINA BLOKA</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 dohodnih</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 odhodnih</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>Pokaži vse vrstnike</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>Vaše vozlišče</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Omrežje</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>VRSTNIKI</translation>

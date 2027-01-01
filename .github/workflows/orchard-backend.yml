@@ -3539,7 +3539,8 @@ jobs:
                     'PendingLegacyMigrationBalanceIsUnavailableAndNamed','PendingMigrationRefusesRawWalletRelayAndShieldedSpends',
                     'MarkedWalletCannotIssueUntrackedAddressesDirectly','HistoryQueryFailureCannotLookLikeEmptyHistory',
                     'MiningWalletShortcutCannotChangePendingScriptDomain','PendingLegacyMigrationCannotPublishHistoryCsv',
-                    'DpiInvoiceCannotIssueAddressDuringLegacyMigration','CovenantOwnerCannotIssueAddressInAnotherLegacyWallet']
+                    'DpiInvoiceCannotIssueAddressDuringLegacyMigration','CovenantOwnerCannotIssueAddressInAnotherLegacyWallet',
+                    'PaymentsAreListedWithoutThousandsOfBlockRewards']
           if sorted(re.findall(r'\[       OK \] WalletReservationBalance\.(\w+)',log))!=sorted(expected):
               raise SystemExit('Reservation balance cases did not complete exactly once')
           PYTEST

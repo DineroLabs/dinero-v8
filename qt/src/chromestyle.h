@@ -16,6 +16,16 @@ inline QString chromeButtonStyle() {
 inline QString appPageStyle() {
   return QStringLiteral(
     "QWidget { background: #181b20; color: #d6dde6; } "
+    // Text and plain containers show the card they are on, not a darker block.
+    "QLabel, QCheckBox, QRadioButton { background: transparent; } QGroupBox .QWidget, QGroupBox QStackedWidget { background: transparent; } "
+    // Boxes and dots that can be seen on a dark card on every system.
+    "QCheckBox::indicator, QRadioButton::indicator { width: 14px; height: 14px; border: 1px solid #7b8694; background: #181b20; } "
+    "QCheckBox::indicator { border-radius: 4px; } QRadioButton::indicator { border-radius: 8px; } "
+    "QCheckBox::indicator:hover, QRadioButton::indicator:hover { border-color: #c9701f; } "
+    "QCheckBox::indicator:checked { background: #c9701f; border-color: #c9701f; image: url(:/ui-icons/tick.png); } "
+    "QRadioButton::indicator:checked { width: 6px; height: 6px; border: 5px solid #c9701f; background: white; } "
+    "QCheckBox::indicator:disabled, QRadioButton::indicator:disabled { border-color: #3c434d; } "
+    "QCheckBox::indicator:checked:disabled { background: #5d6671; } QRadioButton::indicator:checked:disabled { border-color: #5d6671; } "
     "QTabWidget::pane { border: 1px solid #2f343c; background: #1a1d22; border-radius: 8px; margin-top: 6px; } "
     "QTabWidget#mainNavigationTabs::tab-bar { alignment: center; } "
     "QTabWidget#mainNavigationTabs > QTabBar::tab { border-color: #4a525e; border-bottom: 3px solid #dfe5ec; } "
@@ -44,7 +54,7 @@ inline QString appPageStyle() {
     "QGroupBox { border: 1px solid #30353d; border-radius: 10px; margin-top: 10px; padding-top: 8px; background: #20242a; font-weight: 600; } "
     "QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 6px; color: #cad2db; } "
     "QLineEdit, QComboBox, QSpinBox, QTextEdit, QPlainTextEdit { background: #1f2328; color: #d7dde5; "
-    "border: 1px solid #353b44; border-radius: 6px; padding: 6px; selection-background-color: #3e4550; } "
+    "border: 1px solid #353b44; border-radius: 6px; padding: 6px; selection-background-color: #3e4550; selection-color: #f1f4f7; } "
     "QPushButton { background: #2b3037; color: #e6ebf1; border: 1px solid #3c434d; border-radius: 7px; padding: 6px 12px; font-weight: 600; } "
     "QPushButton:hover { background: #333942; } "
     "QPushButton:pressed { background: #262b31; } "

@@ -5,6 +5,7 @@
 #include <openssl/params.h>
 #include <openssl/rand.h>
 #include <openssl/crypto.h>
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <limits>
@@ -14,6 +15,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <filesystem>
 #ifndef _WIN32
@@ -59,6 +61,11 @@ public:
         // scratch batch as though it were canonical durable state: interrupted
         // spools are discarded, and every value is MAC-checked before use.
         if(!work_directory.empty())Exec("PRAGMA synchronous=OFF");
+        // For the same reason the undo record of an open batch stays in memory.
+        // As a file it was created, written and deleted again for every block.
+        // It only holds pages that a batch changes, and a batch that builds a
+        // whole inventory starts from an empty table.
+        Exec("PRAGMA journal_mode=MEMORY");
         Exec("CREATE TABLE records(k BLOB PRIMARY KEY NOT NULL,v BLOB NOT NULL,tag BLOB NOT NULL) WITHOUT ROWID");
     }
     RuntimeReplaySpool(const RuntimeReplaySpool&)=delete;
@@ -184,8 +191,38 @@ public:
         Check(sqlite3_db_status(db_.get(),SQLITE_DBSTATUS_STMT_USED,&result.statement_bytes,&high,0)==SQLITE_OK);
         return result;
     }
+    // A process that is killed cannot remove its work folders. Removes them
+    // from `parent` and returns how many. Call it only when no spool can be
+    // open there: under the data folder's lock, before the first one is made.
+    // Only folders with exactly a spool's name that hold nothing but a spool's
+    // own files are touched.
+    static size_t RemoveLeftovers(const std::filesystem::path& parent) {
+        namespace fs=std::filesystem;
+        size_t removed=0;std::error_code error;std::vector<fs::path> found;
+        for(fs::directory_iterator it(parent,error),end;!error&&it!=end;it.increment(error)) {
+            const auto name=it->path().filename().string();std::error_code unknown;
+            if(name.size()!=Prefix.size()+32||name.compare(0,Prefix.size(),Prefix)!=0||
+                name.find_first_not_of("0123456789abcdef",Prefix.size())!=std::string::npos||
+                it->symlink_status(unknown).type()!=fs::file_type::directory)continue;
+            found.push_back(it->path());
+        }
+        for(const auto& folder:found) {
+            bool ours=true;std::error_code listed;
+            for(fs::directory_iterator it(folder,listed),end;!listed&&it!=end;it.increment(listed)) {
+                const auto name=it->path().filename().string();std::error_code unknown;
+                ours=ours&&std::find(Files.begin(),Files.end(),name)!=Files.end()&&
+                    it->symlink_status(unknown).type()==fs::file_type::regular;
+            }
+            if(listed||!ours)continue;
+            std::error_code ignored;for(const auto name:Files)fs::remove(folder/name,ignored);
+            if(fs::remove(folder,ignored)&&!ignored)++removed;
+        }
+        return removed;
+    }
 private:
     friend struct RuntimeReplaySpoolTestAccess;
+    static constexpr std::string_view Prefix="dno-spool-";
+    static constexpr std::array<std::string_view,4> Files{"records.sqlite","records.sqlite-journal","records.sqlite-wal","records.sqlite-shm"};
     // App-owned workspaces avoid Android's unwritable system /tmp. Only this
     // exclusively created child belongs to the spool, never its caller path.
     struct Temporary {
@@ -195,7 +232,7 @@ private:
             if(!std::filesystem::is_directory(parent))throw std::runtime_error("Spool workspace unavailable");
             std::array<uint8_t,16> nonce{};
             if(RAND_bytes(nonce.data(),int(nonce.size()))!=1)throw std::runtime_error("Spool nonce unavailable");
-            std::string name="dno-spool-";
+            std::string name(Prefix);
             for(auto b:nonce){name.push_back("0123456789abcdef"[b>>4]);name.push_back("0123456789abcdef"[b&15]);}
             const auto candidate=parent/name;
 #ifdef _WIN32
@@ -208,8 +245,7 @@ private:
         ~Temporary() {
             if(directory.empty())return;
             std::error_code ignored;
-            for(const auto* name:{"records.sqlite","records.sqlite-journal","records.sqlite-wal","records.sqlite-shm"})
-                std::filesystem::remove(directory/name,ignored);
+            for(const auto name:Files)std::filesystem::remove(directory/name,ignored);
             std::filesystem::remove(directory,ignored);
         }
     } temporary_;

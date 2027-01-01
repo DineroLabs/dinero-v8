@@ -291,10 +291,6 @@
         <translation>ウォレットを開いて残高を表示</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>「アクティビティ」を開いて取引を読み込む</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>待機中</translation>
     </message>
@@ -575,26 +571,6 @@
         <translation>カスタマイズ</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>アクティビティ</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>最近のアクティビティ</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>ネットワークとコンセンサス</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>ノードと報酬</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>ブロックとリソース</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>最近のアラート</translation>
     </message>
@@ -787,10 +763,6 @@
         <translation>オフライン · 最終確認 %1  ·  ロック中の資金が含まれる場合があります</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>最後の読み込み   ·   %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>ナビゲーションを折りたたむ</translation>
     </message>
@@ -801,6 +773,105 @@
     <message>
         <source>Close</source>
         <translation>閉じる</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>キャンセル</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>支払いと報酬</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>検証</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>ライブネットワーク</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>ピアとマイニング</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>コインと mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>ノードの稼働状況</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>プライベートアドレス付きの新しいウォレット</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>「%1」は古いウォレットで、公開コインしか保管できません。Dinero は同じ鍵から新しいウォレットを作成できます。新しいウォレットには同じ公開コインが表示され、プライベートアドレスもあります。
+
+何も送金されず、古いウォレットはそのまま残ります。</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>新しいウォレットの名前</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>古いウォレットのパスワード</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>パスワードがない場合は空欄にしてください</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>新しいウォレットには同じパスワードが設定されます。</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>新しいウォレットを作成</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>その名前のウォレットはすでにあります。別の名前を選んでください。</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>新しいウォレットを作成しています…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>パスワードが違います。何も変更されていません。</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>新しいウォレットは作成されませんでした: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>「%1」の準備ができ、開いています。ノードがこのウォレットのためにチェーンを読み込んでいます。しばらく時間がかかることがあります。その後は「%2」と同じ公開コインが表示され、プライベートコインを受け取れます。</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>今後は新しいウォレットだけを使ってください。どちらか一方から支払うと、もう一方のコインも使われます。古いウォレットは削除せずに保管してください。</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>古いウォレットの復元用の単語は、新しいウォレットでも使えます。</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>古いウォレットには復元用の単語がないため、新しいウォレットにもありません。ファイルをバックアップしてください（%1）。</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN は古いウォレットにだけ残ります。このウォレットに追加された鍵またはコントラクトのコインです。</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -988,8 +1059,8 @@
         <translation>接続中...</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 シードとアドレスの互換性</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>シードとアドレスの互換性</translation>
     </message>
     <message>
         <source>Connected</source>
@@ -1010,10 +1081,6 @@
     <message>
         <source>Receive</source>
         <translation>受取</translation>
-    </message>
-    <message>
-        <source>Activity</source>
-        <translation>アクティビティ</translation>
     </message>
     <message>
         <source>Close</source>
@@ -1056,8 +1123,8 @@
         <translation>接続の問題</translation>
     </message>
     <message>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 ブロックチェーンのスキャンを再試行中...</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>ブロックチェーンのスキャンを再試行中...</translation>
     </message>
     <message>
         <source>Daemon stopped</source>
@@ -1132,14 +1199,6 @@
         <translation>ウォレットを暗号化</translation>
     </message>
     <message>
-        <source>Network Info</source>
-        <translation>ネットワーク情報</translation>
-    </message>
-    <message>
-        <source>v7 Consensus Health</source>
-        <translation>v7 コンセンサスの状態</translation>
-    </message>
-    <message>
         <source>Utreexo Validation</source>
         <translation>Utreexo 検証</translation>
     </message>
@@ -1178,18 +1237,6 @@
     <message>
         <source>Latest Blocks</source>
         <translation>最新のブロック</translation>
-    </message>
-    <message>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>ノードの最新ブロックです。ダブルクリックでエクスプローラーに表示します。</translation>
-    </message>
-    <message>
-        <source>Open Explorer</source>
-        <translation>エクスプローラーを開く</translation>
-    </message>
-    <message>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>別ウィンドウでブロック、取引、アドレスを検索します。</translation>
     </message>
     <message>
         <source>Node operation</source>
@@ -1252,12 +1299,8 @@
         <translation>このローカルノードに保留中の取引はありません</translation>
     </message>
     <message>
-        <source>🌐 Peers</source>
-        <translation>🌐 ピア</translation>
-    </message>
-    <message>
-        <source>0 peers</source>
-        <translation>ピア 0 件</translation>
+        <source>Peers</source>
+        <translation>ピア</translation>
     </message>
     <message>
         <source>Observed through this local node's P2P connection.
@@ -1278,24 +1321,20 @@ Shows — for peers on older builds that do not report it.</source>
         <translation>自分のマイニング報酬</translation>
     </message>
     <message>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ 最近のアラート</translation>
+        <source>Recent Alerts</source>
+        <translation>最近のアラート</translation>
     </message>
     <message>
         <source>No recent alerts</source>
         <translation>最近のアラートなし</translation>
     </message>
     <message>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 指標をエクスポート（JSON/CSV）</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>指標をエクスポート（JSON/CSV）</translation>
     </message>
     <message>
         <source>Overview</source>
         <translation>概要</translation>
-    </message>
-    <message>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 ウォレットを再スキャン</translation>
     </message>
     <message>
         <source>If balance/history looks wrong, rescan blockchain for this wallet.</source>
@@ -1314,12 +1353,8 @@ Shows — for peers on older builds that do not report it.</source>
         <translation>シードの互換性について</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;ウォレットとシードフレーズのバックアップを保管してください。&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 シードフレーズ&lt;/b&gt;で対応するデスクトップおよびモバイルウォレットの BIP86 Taproot アドレス（&lt;code&gt;din1p...&lt;/code&gt;）を復元できます。&lt;b&gt;P2MR&lt;/b&gt; アドレス（&lt;code&gt;din1r...&lt;/code&gt;）は同じシードフレーズから導出した耐量子鍵を使うため、フレーズの復元時にアドレスと資金も復元されます。復元時には未使用の P2MR アドレスが 20 件連続で見つかるまで確認します。別のシードからインポートした P2MR 鍵だけはこのフレーズに含まれないため、ウォレットのバックアップを保管してください。&lt;br&gt;&lt;br&gt;✅ デスクトップ（Qt ウォレット）- フルノード、マイニング、Taproot、P2MR 耐量子受取・支払い&lt;br&gt;✅ モバイル - 対応アプリでのシード互換 Taproot 決済</translation>
-    </message>
-    <message>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 シードのバックアップ / モバイルでの復元</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;ウォレットとシードフレーズのバックアップを保管してください。&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 シードフレーズ&lt;/b&gt;で対応するデスクトップおよびモバイルウォレットの BIP86 Taproot アドレス（&lt;code&gt;din1p...&lt;/code&gt;）を復元できます。&lt;b&gt;P2MR&lt;/b&gt; アドレス（&lt;code&gt;din1r...&lt;/code&gt;）は同じシードフレーズから導出した耐量子鍵を使うため、フレーズの復元時にアドレスと資金も復元されます。復元時には未使用の P2MR アドレスが 20 件連続で見つかるまで確認します。別のシードからインポートした P2MR 鍵だけはこのフレーズに含まれないため、ウォレットのバックアップを保管してください。&lt;br&gt;&lt;br&gt;デスクトップ（Qt ウォレット）- フルノード、マイニング、Taproot、P2MR 耐量子受取・支払い&lt;br&gt;モバイル - 対応アプリでのシード互換 Taproot 決済</translation>
     </message>
     <message>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
@@ -1454,8 +1489,8 @@ Select private/transparent on the Send tab.</source>
         <translation>コントラクトは資金に設定するプログラム可能な使用ルールです。ボールトは特定のテンプレートに資金を固定し、タイムロックは一定期間後に解除されます。ここで公開コベナンツの作成、入金、追跡、使用ができます。公開コベナンツには一致する復元ディスクリプターが必要です。プライベートコベナンツは暗号化された入金ノートから復元され、ネットワークで別途有効化する必要があります。</translation>
     </message>
     <message>
-        <source>📤 Send / Convert</source>
-        <translation>📤 送金 / 変換</translation>
+        <source>Send / Convert</source>
+        <translation>送金 / 変換</translation>
     </message>
     <message>
         <source>Public payments use transparent funds. Private payments and conversions open the Shielded composer, subject to network activation. Covenants currently use public or private funds through their respective covenant controls.</source>
@@ -1698,9 +1733,9 @@ CTV テンプレートで出力の組み合わせを厳密に固定します。
         <translation>マイニング</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ マイニング&lt;/h2&gt;&lt;p&gt;&lt;b&gt;コマンドラインマイナーの使用方法:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. 「ウォレット」タブでアドレスを生成&lt;/p&gt;&lt;p&gt;2. ターミナルで実行:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;マイニング&lt;/h2&gt;&lt;p&gt;&lt;b&gt;コマンドラインマイナーの使用方法:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. 「ウォレット」タブでアドレスを生成&lt;/p&gt;&lt;p&gt;2. ターミナルで実行:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -1946,12 +1981,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>タスク:</translation>
     </message>
     <message>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 接続中のピア</translation>
-    </message>
-    <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 更新</translation>
+        <source>Connected Peers</source>
+        <translation>接続中のピア</translation>
     </message>
     <message>
         <source>Refresh peer list from daemon</source>
@@ -1986,40 +2017,40 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>到達性: 確認中</translation>
     </message>
     <message>
-        <source>❌ Disconnect</source>
-        <translation>❌ 切断</translation>
+        <source>Disconnect</source>
+        <translation>切断</translation>
     </message>
     <message>
         <source>Disconnect from selected peer</source>
         <translation>選択したピアから切断</translation>
     </message>
     <message>
-        <source>🚫 Ban</source>
-        <translation>🚫 ブロック</translation>
+        <source>Ban</source>
+        <translation>ブロック</translation>
     </message>
     <message>
         <source>Ban selected peer (blocks reconnection)</source>
         <translation>選択したピアを禁止（再接続をブロック）</translation>
     </message>
     <message>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 すべて再接続</translation>
+        <source>Reconnect All</source>
+        <translation>すべて再接続</translation>
     </message>
     <message>
         <source>Disconnect and reconnect all peers (refreshes peer heights)</source>
         <translation>すべてのピアを切断して再接続（ピアのブロック高を更新）</translation>
     </message>
     <message>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 診断情報をコピー</translation>
+        <source>Copy Diagnostics</source>
+        <translation>診断情報をコピー</translation>
     </message>
     <message>
         <source>Copy P2P status, port mapping, advertised addresses, and peers</source>
         <translation>P2P 状態、ポートマッピング、通知済みアドレス、ピアをコピー</translation>
     </message>
     <message>
-        <source>📋 Block Template</source>
-        <translation>📋 ブロックテンプレート</translation>
+        <source>Block Template</source>
+        <translation>ブロックテンプレート</translation>
     </message>
     <message>
         <source>Fetch latest block template from daemon</source>
@@ -2090,12 +2121,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>後で</translation>
     </message>
     <message>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ 設定とバックアップ</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>設定とバックアップ</translation>
     </message>
     <message>
-        <source>📁 Node Runtime</source>
-        <translation>📁 ノードの実行環境</translation>
+        <source>Node Runtime</source>
+        <translation>ノードの実行環境</translation>
     </message>
     <message>
         <source>Start Daemon</source>
@@ -2142,12 +2173,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>データベース: -</translation>
     </message>
     <message>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 データディレクトリを開く</translation>
+        <source>Open Data Directory</source>
+        <translation>データディレクトリを開く</translation>
     </message>
     <message>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ チェーンデータベースを開く</translation>
+        <source>Open Chain Database</source>
+        <translation>チェーンデータベースを開く</translation>
     </message>
     <message>
         <source>Reset Daemon Path</source>
@@ -2170,8 +2201,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>ネットワークとプライバシー</translation>
     </message>
     <message>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 開発者メニュー</translation>
+        <source>Developer Menu</source>
+        <translation>開発者メニュー</translation>
     </message>
     <message>
         <source>Advanced local daemon controls, reconnect tools, and runtime diagnostics. Hidden by default so the main wallet stays calm.</source>
@@ -2194,12 +2225,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>デーモンの起動、接続の復旧、ローカル実行環境の健全性をテストする際に使用してください。</translation>
     </message>
     <message>
-        <source>💾 Backup</source>
-        <translation>💾 バックアップ</translation>
+        <source>Backup</source>
+        <translation>バックアップ</translation>
     </message>
     <message>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 ウォレットデータをバックアップ</translation>
+        <source>Backup Wallet Data</source>
+        <translation>ウォレットデータをバックアップ</translation>
     </message>
     <message>
         <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
@@ -2248,10 +2279,6 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     <message>
         <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>デーモン停止後、wallets/、hd_wallet/、ウォレットレジストリ、ローカルの SV2 プール鍵をコピーします。</translation>
-    </message>
-    <message>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ チェーンデータをバックアップ</translation>
     </message>
     <message>
         <source>Backup blockchain/, blocks/, and headers/ from the daemon data directory.</source>
@@ -2442,32 +2469,24 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>準備完了。「コントラクトを作成」を選ぶと送信前に最終確認が表示されます。</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>復元済み透明残高 · 公開送金に対応 · Orchard とプライベート操作は利用不可</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>この復元済みウォレットは Orchard 登録が完了するまで既存のアドレスを使います。</translation>
     </message>
     <message>
         <source>Generating...</source>
         <translation>生成中...</translation>
     </message>
     <message>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ 新しいアドレスを生成しました！</translation>
+        <source>New address generated successfully!</source>
+        <translation>新しいアドレスを生成しました！</translation>
     </message>
     <message>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ アドレス生成の結果が空です</translation>
+        <source>Address generation returned empty result</source>
+        <translation>アドレス生成の結果が空です</translation>
     </message>
     <message>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ プライベート受取アドレスはウォレットが生成するプライベートアドレスです。アドレスを直接コピーするか、上の基になる Taproot 情報をご覧ください。</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>プライベート受取アドレスはウォレットが生成するプライベートアドレスです。アドレスを直接コピーするか、上の基になる Taproot 情報をご覧ください。</translation>
     </message>
     <message>
         <source>Address copied to clipboard!</source>
@@ -2502,20 +2521,20 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>ウォレット選択済み、残高は最新です</translation>
     </message>
     <message>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ ウォレットのスキャン完了</translation>
+        <source>Wallet scan complete</source>
+        <translation>ウォレットのスキャン完了</translation>
     </message>
     <message>
         <source>Wallet Scan Failed</source>
         <translation>ウォレットのスキャンに失敗しました</translation>
     </message>
     <message>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ 取引を送信しました！</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>取引を送信しました！</translation>
     </message>
     <message>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ 取引を作成して署名しました！ブロードキャスト中...</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>取引を作成して署名しました！ブロードキャスト中...</translation>
     </message>
     <message>
         <source>Average fee rate, una per virtual byte</source>
@@ -2532,18 +2551,6 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
     <message>
         <source>Local node returned an invalid response</source>
         <translation>ローカルノードから無効な応答が返されました</translation>
-    </message>
-    <message>
-        <source>Poor connectivity</source>
-        <translation>接続状態が不良です</translation>
-    </message>
-    <message>
-        <source>Good connectivity</source>
-        <translation>接続状態は良好です</translation>
-    </message>
-    <message>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>現在、Dinero Core が報告するのはピアの活動時刻で、各ピアの ping 遅延は含まれません。</translation>
     </message>
     <message>
         <source>No wallet loaded</source>
@@ -2610,10 +2617,6 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>ダブルクリックでラベルを追加</translation>
     </message>
     <message>
-        <source>📋 Copy</source>
-        <translation>📋 コピー</translation>
-    </message>
-    <message>
         <source>Addresses are unavailable. Reload to try again.</source>
         <translation>アドレスを利用できません。再読み込みして再試行してください。</translation>
     </message>
@@ -2654,8 +2657,8 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>Dinero へようこそ</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 Dinero へようこそ！&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Dinero へようこそ！&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Daemon start failed</source>
@@ -2928,8 +2931,8 @@ Mining rewards will be sent to your wallet's Taproot address.</source>
         <translation>0 ハッシュ</translation>
     </message>
     <message>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ GPU を初期化中...</translation>
+        <source>GPU Initializing...</source>
+        <translation>GPU を初期化中...</translation>
     </message>
     <message>
         <source>Pool Endpoint Required</source>
@@ -2966,8 +2969,8 @@ Set the Pool Endpoint in the Mining tab, for example:
         <translation>マイナーが見つかりません</translation>
     </message>
     <message>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ 初期化中...</translation>
+        <source>Initializing...</source>
+        <translation>初期化中...</translation>
     </message>
     <message>
         <source>Pool mode requires a Stratum endpoint.
@@ -3074,8 +3077,8 @@ This can take time and lock some wallet actions until complete.</source>
 時間がかかる場合があり、完了まで一部のウォレット操作が制限されます。</translation>
     </message>
     <message>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ ウォレットがチェーンと同期していません。選択した入力が現在の UTXO セットにありません。ウォレットを再スキャンして再試行してください。</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>ウォレットがチェーンと同期していません。選択した入力が現在の UTXO セットにありません。ウォレットを再スキャンして再試行してください。</translation>
     </message>
     <message>
         <source>Wallet Out Of Sync</source>
@@ -3268,11 +3271,11 @@ Continue?</source>
         <translation>デーモン停止済み</translation>
     </message>
     <message>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click 'Start Daemon' when ready to restart.</source>
-        <translation>✅ すべてのデーモンプロセスが停止しました
+        <translation>すべてのデーモンプロセスが停止しました
 
 データベースファイルのロックを解除しました。
 再起動するときは「デーモンを起動」をクリックしてください。</translation>
@@ -3298,11 +3301,11 @@ Click 'Start Daemon' when ready to restart.</source>
         <translation>ウォレット未暗号化</translation>
     </message>
     <message>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ ウォレットが暗号化されていません。
+        <translation>ウォレットが暗号化されていません。
 
 ロック解除は不要です。
 秘密鍵を保護するには「ウォレットを暗号化」を使用してください。</translation>
@@ -3332,12 +3335,12 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>ロック中</translation>
     </message>
     <message>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 ウォレットをロックしました！
+        <translation>ウォレットをロックしました！
 
 • Taproot 署名は無効になりました
 • 秘密鍵は保護されています
@@ -3364,8 +3367,8 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>ウォレットを切り替え</translation>
     </message>
     <message>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ 取引を送信するにはウォレットを選択またはロック解除してください</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>取引を送信するにはウォレットを選択またはロック解除してください</translation>
     </message>
     <message>
         <source>Wallet Switch Blocked</source>
@@ -3444,20 +3447,20 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>新しい Taproot 受取アドレス（din1p...）を生成</translation>
     </message>
     <message>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ 取引を送信するにはウォレットを作成または復元してください</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>取引を送信するにはウォレットを作成または復元してください</translation>
     </message>
     <message>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 ブロックチェーンを再スキャン中です... お待ちください。</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>ブロックチェーンを再スキャン中です... お待ちください。</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 ウォレットはロック中です。取引を送信するにはロックを解除してください。</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>ウォレットはロック中です。取引を送信するにはロックを解除してください。</translation>
     </message>
     <message>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ ウォレットのロックを解除しました。取引を送信できます。</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>ウォレットのロックを解除しました。取引を送信できます。</translation>
     </message>
     <message>
         <source>Unlock wallet to use your Taproot address</source>
@@ -3468,7 +3471,7 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>ウォレットの最初の Taproot 受取アドレスを使用</translation>
     </message>
     <message>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -3477,7 +3480,7 @@ Use Encrypt Wallet to protect private keys.</source>
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  ウォレットを暗号化しようとしています。
+        <translation>ウォレットを暗号化しようとしています。
 
 • ロック解除とコインの使用にはパスワードが必要になります
 • 暗号化後、ウォレットはロックされます
@@ -3510,20 +3513,20 @@ Consider using a longer, stronger password.</source>
         <translation>ウォレットは暗号化され、ロック中です。クリックでロックを解除し Taproot 署名を有効にします。</translation>
     </message>
     <message>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ ウォレットを暗号化しました！
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>ウォレットを暗号化しました！
 
 • ウォレットはロックされ、保護されています
 • Taproot 署名にはパスワードでのロック解除が必要です
 • 資金を使うにはパスワードが必要です
 
-🚨 重要: 12 語のシードフレーズを保管したことを確認してください！</translation>
+重要: 12 語のシードフレーズを保管したことを確認してください！</translation>
     </message>
     <message>
         <source>Address Derivation Unavailable</source>
@@ -3538,10 +3541,10 @@ Consider using a longer, stronger password.</source>
         <translation>アドレスの生成に失敗しました</translation>
     </message>
     <message>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ 生成されたアドレスが空です。
+        <translation>生成されたアドレスが空です。
 
 ウォレットの状態を確認して再試行してください。</translation>
     </message>
@@ -3550,46 +3553,46 @@ Please verify wallet state and try again.</source>
         <translation>新しい耐量子アドレス</translation>
     </message>
     <message>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ エラー: 受取人アドレスが必要です</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>エラー: 受取人アドレスが必要です</translation>
     </message>
     <message>
         <source>A public withdrawal destination is required for this covenant.</source>
         <translation>このコベナンツには公開出金先が必要です。</translation>
     </message>
     <message>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ エラー: 金額は 0 より大きい必要があります</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>エラー: 金額は 0 より大きい必要があります</translation>
     </message>
     <message>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ エラー: シールド先は dins1 シールドアドレスである必要があります。
+        <translation>エラー: シールド先は dins1 シールドアドレスである必要があります。
 自分のプライベート系列にシールドするには受取人を空欄にしてください。</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ エラー: ウォレットはロック中です。先にロックを解除してください。</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>エラー: ウォレットはロック中です。先にロックを解除してください。</translation>
     </message>
     <message>
         <source>Please unlock your wallet before sending transactions.</source>
         <translation>取引を送信する前にウォレットのロックを解除してください。</translation>
     </message>
     <message>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 ハードウェアウォレット用の PSBT を作成中...</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>ハードウェアウォレット用の PSBT を作成中...</translation>
     </message>
     <message>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ エラー: ハードウェアウォレットでの署名を準備できませんでした</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>エラー: ハードウェアウォレットでの署名を準備できませんでした</translation>
     </message>
     <message>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ ハードウェアウォレットの PSBT ではまだ P2MR 入力を使えません。</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>ハードウェアウォレットの PSBT ではまだ P2MR 入力を使えません。</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ ハードウェアウォレットの取引を送信しました！</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>ハードウェアウォレットの取引を送信しました！</translation>
     </message>
     <message>
         <source>This recovered wallet can send public transfers only.</source>
@@ -3614,8 +3617,8 @@ Estimated total  %3 DIN</source>
         <translation>ウォレット、支払い、または手数料が変更されました。もう一度支払いを確認してください。</translation>
     </message>
     <message>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 取引を処理中...</translation>
+        <source>Processing transaction...</source>
+        <translation>取引を処理中...</translation>
     </message>
     <message>
         <source>Processing...</source>
@@ -3626,20 +3629,20 @@ Estimated total  %3 DIN</source>
         <translation>取引を送信中...</translation>
     </message>
     <message>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ 固定の支払い手数料を差し引くとコントラクト金額が小さすぎます。</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>固定の支払い手数料を差し引くとコントラクト金額が小さすぎます。</translation>
     </message>
     <message>
         <source>Timelock funding requires an upgraded node with contextual lock enforcement active.</source>
         <translation>タイムロックへの入金には、状況に応じたロックの適用が有効なアップグレード済みノードが必要です。</translation>
     </message>
     <message>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ 相対タイムロックは 1～65,535 ブロックに設定してください。</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>相対タイムロックは 1～65,535 ブロックに設定してください。</translation>
     </message>
     <message>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ 不明なコントラクトテンプレートです。代替スクリプトの作成を拒否しました。</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>不明なコントラクトテンプレートです。代替スクリプトの作成を拒否しました。</translation>
     </message>
     <message>
         <source>Review Public Contract</source>
@@ -3808,8 +3811,8 @@ Label,Address</translation>
         <translation>ラベルエラー</translation>
     </message>
     <message>
-        <source>✅ Synced</source>
-        <translation>✅ 同期済み</translation>
+        <source>Synced</source>
+        <translation>同期済み</translation>
     </message>
     <message>
         <source>P2P disabled</source>
@@ -3988,10 +3991,6 @@ Enter destination address:</source>
     <message>
         <source>Location</source>
         <translation>場所</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>最終確認</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -4414,8 +4413,8 @@ Enter destination address:</source>
         <translation>時間（推定）</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ ハードウェアウォレットの送金準備ができました。「ハードウェア」タブで続行してください。</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>ハードウェアウォレットの送金準備ができました。「ハードウェア」タブで続行してください。</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -4565,6 +4564,110 @@ Enter destination address:</source>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>1回の支払いで送れるのはコインの一部だけです。残りは別の支払いで送ってください。</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1 / %2 承認</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>すべての支払い</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>承認済み</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>このノードが各ブロックのコインをどのように確認し、そのために何を必要とするか。</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>まだ送信も受取もありません。</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>最近はマイニング報酬のみです。以前の支払いは「すべての支払い」にあります。</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>最近の支払い</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>このウォレットのコインのうち、量子耐性（P2MR）アドレスにある割合。</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>ウォレットを待っています</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>直近の送信と受取です。</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>コインと半減期</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>すべてマイニングで生まれたコインです。事前に作られたものはありません。</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>年ごとのブロック報酬です。塗られた部分は、これまでにマイニングされたすべてのコインです。</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>マイニングを開く</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>%1% 経過。ブロック報酬は現在 %2 DIN、その後 %3 DIN です。</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>このコンピューターはマイニングしていません。</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>ネットワーク速度の %1%。</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>平均で %1 に 1 ブロック。</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>最終確認</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>現在、Dinero Core が報告するのはピアの活動時刻で、各ピアの ping 遅延は含まれません。</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>アクティビティ</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>ピアの詳細</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>プライベートアドレス付きの新しいウォレットを作成…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>この古いウォレットで保管・送金できるのは公開コインだけです。</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>この古いウォレットでは今あるアドレスをそのまま使います。新しいアドレスが必要な場合は、残高の下のボタンでこのウォレットから新しいウォレットを作成してください。</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4693,12 +4796,12 @@ Enter destination address:</source>
         <translation>シールドノート</translation>
     </message>
     <message>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ デーモンでプライベート決済が有効です</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>デーモンでプライベート決済が有効です</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 ウォレットはロック中です。プライベート決済を続けるにはロックを解除してください。</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>ウォレットはロック中です。プライベート決済を続けるにはロックを解除してください。</translation>
     </message>
     <message>
         <source>Wallet is locked — unlock wallet to continue.</source>
@@ -4831,8 +4934,8 @@ Enter destination address:</source>
         <translation>Dinero ウォレットを使用できます</translation>
     </message>
     <message>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ ウォレットの設定が完了しました。</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>ウォレットの設定が完了しました。</translation>
     </message>
     <message>
         <source>Wallet Name:</source>
@@ -4863,24 +4966,24 @@ Enter destination address:</source>
         <translation>ウォレットを作成中...</translation>
     </message>
     <message>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ エラー: ウィザードが見つかりません</translation>
+        <source>Error: Wizard not found</source>
+        <translation>エラー: ウィザードが見つかりません</translation>
     </message>
     <message>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ エラー: ページが見つかりません</translation>
+        <source>Error: Pages not found</source>
+        <translation>エラー: ページが見つかりません</translation>
     </message>
     <message>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ ウォレットの復元に失敗しました</translation>
+        <source>Wallet restore failed</source>
+        <translation>ウォレットの復元に失敗しました</translation>
     </message>
     <message>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ ウォレットの作成に失敗しました</translation>
+        <source>Wallet creation failed</source>
+        <translation>ウォレットの作成に失敗しました</translation>
     </message>
     <message>
-        <source>❌ No password provided</source>
-        <translation>❌ パスワードが入力されていません</translation>
+        <source>No password provided</source>
+        <translation>パスワードが入力されていません</translation>
     </message>
     <message>
         <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
@@ -4961,24 +5064,24 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>ウォレット作成前に Orchard の履歴を確認中...</translation>
     </message>
     <message>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ シードを表示</translation>
+        <source>Reveal Seed</source>
+        <translation>シードを表示</translation>
     </message>
     <message>
         <source>Retry wallet creation</source>
         <translation>ウォレットの作成を再試行</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 シードとアドレスの互換性</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>シードとアドレスの互換性</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;対応する Dinero ウォレットでは BIP39 シードフレーズで Taproot アドレスを復元できます。&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot 系列:&lt;/b&gt; モバイル決済に便利な BIP86 &lt;code&gt;din1p...&lt;/code&gt; アドレス&lt;br&gt;✅ &lt;b&gt;耐量子系列:&lt;/b&gt; Qt で ML-DSA-65 を使用する purpose 88 の P2MR &lt;code&gt;din1r...&lt;/code&gt; アドレス&lt;br&gt;&lt;br&gt;P2MR 鍵は同じシードフレーズから導出されるため、フレーズを復元すると鍵とその資金も復元されます。ウォレットのバックアップが必要なのは、別のシードからインポートした P2MR 鍵だけです。</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;対応する Dinero ウォレットでは BIP39 シードフレーズで Taproot アドレスを復元できます。&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot 系列:&lt;/b&gt; モバイル決済に便利な BIP86 &lt;code&gt;din1p...&lt;/code&gt; アドレス&lt;br&gt;&lt;b&gt;耐量子系列:&lt;/b&gt; Qt で ML-DSA-65 を使用する purpose 88 の P2MR &lt;code&gt;din1r...&lt;/code&gt; アドレス&lt;br&gt;&lt;br&gt;P2MR 鍵は同じシードフレーズから導出されるため、フレーズを復元すると鍵とその資金も復元されます。ウォレットのバックアップが必要なのは、別のシードからインポートした P2MR 鍵だけです。</translation>
     </message>
     <message>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ シードフレーズを紙に書き留めました</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>シードフレーズを紙に書き留めました</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet '%1'. Keep them safe and NEVER share them.</source>
@@ -5009,12 +5112,12 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>ノードの準備ができたら「再試行」を押してください。</translation>
     </message>
     <message>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ エラー: 接続マネージャーを利用できません</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>エラー: 接続マネージャーを利用できません</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ エラー: ウォレット名がありません。前に戻り、まずウォレット名を選択してください。</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>エラー: ウォレット名がありません。前に戻り、まずウォレット名を選択してください。</translation>
     </message>
     <message>
         <source>Preparing wallet '%1'. Orchard history may continue loading after your wallet is ready...</source>
@@ -5025,8 +5128,8 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>[シードフレーズを利用できません]</translation>
     </message>
     <message>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 シードを隠す</translation>
+        <source>Hide Seed</source>
+        <translation>シードを隠す</translation>
     </message>
     <message>
         <source>[Seed hidden. Click Reveal Seed]</source>
@@ -5057,8 +5160,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 このバックアップがないと、コンピューターの紛失時や故障時にウォレットを復元できません。</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ エラー: ウォレットは作成されましたが、シードフレーズが返されませんでした。</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>エラー: ウォレットは作成されましたが、シードフレーズが返されませんでした。</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -5098,8 +5201,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <translation>接続</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 プール&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;プール&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Hosting a pool</source>
@@ -5400,6 +5503,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
     <message>
         <source>&lt;span style='color:#ff6b6b;'&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style='color:#ff6b6b;'&gt;ノードが有効な承認済み未使用残高を返しませんでした。&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>プールでマイニング</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>プールのマイナーは協力してブロックを探し、それぞれの作業量に応じて報酬を分け合います。少額がこまめに、ブロックから自分のアドレスへ直接支払われます。Dinero プールの手数料は 10% です。</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>プールマイニングを設定</translation>
     </message>
 </context>
 <context>
@@ -6226,8 +6341,8 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
         <translation>ディスクリプター形式で Taproot 秘密鍵をインポート</translation>
     </message>
     <message>
-        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;上級者向け:&lt;/b&gt; マイニング設定や別のウォレットなどから取得した Taproot ディスクリプターがある場合のみ使用してください。通常はシードフレーズからの復元をお勧めします。&lt;/p&gt;</translation>
+        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;上級者向け:&lt;/b&gt; マイニング設定や別のウォレットなどから取得した Taproot ディスクリプターがある場合のみ使用してください。通常はシードフレーズからの復元をお勧めします。&lt;/p&gt;</translation>
     </message>
     <message>
         <source>&lt;b&gt;Taproot Descriptor:&lt;/b&gt;</source>
@@ -6679,8 +6794,8 @@ Code: %1</source>
 <context>
     <name>VaultPanel</name>
     <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 更新</translation>
+        <source>Refresh</source>
+        <translation>更新</translation>
     </message>
     <message>
         <source>–</source>
@@ -6699,8 +6814,8 @@ Code: %1</source>
         <translation>&lt;span style='color:#d8a37b;'&gt;現在のウォレットに再関連付け中…&lt;/span&gt;</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 流動性ボールト&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;流動性ボールト&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Custodial deposit / withdrawal ledger backed by the daemon's Track-C vault service. Distinct from on-chain script vaults (see Contracts tab). When the daemon starts with an active wallet and no vault address configured, it auto-binds to your wallet's primary address and tracks deposits there; credits open at K=10 confirmations, settle at K=20. This is a separate vault ledger—not your normal wallet balance. Only new payments received at the Vault Deposit Address after binding are credited; existing wallet funds are never imported automatically.</source>
@@ -6864,16 +6979,16 @@ You'll need this password to unlock your wallet and send coins.</source>
         <translation>パスワードを再入力</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;重要:&lt;/b&gt; シードフレーズを安全に保管してください。Taproot と P2MR のアドレスを復元できます。別のシードからインポートした P2MR 鍵に限り、ウォレットのバックアップも必要です。</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;重要:&lt;/b&gt; シードフレーズを安全に保管してください。Taproot と P2MR のアドレスを復元できます。別のシードからインポートした P2MR 鍵に限り、ウォレットのバックアップも必要です。</translation>
     </message>
     <message>
-        <source>✅ Passwords match</source>
-        <translation>✅ パスワードが一致しています</translation>
+        <source>Passwords match</source>
+        <translation>パスワードが一致しています</translation>
     </message>
     <message>
-        <source>❌ Passwords don't match</source>
-        <translation>❌ パスワードが一致しません</translation>
+        <source>Passwords don't match</source>
+        <translation>パスワードが一致しません</translation>
     </message>
     <message>
         <source>Password must be at least 8 characters long.
@@ -7664,8 +7779,8 @@ Only continue after checking its outcome. This clears the local hold; it does no
         <translation>既存の BIP-39 シードフレーズから名前付きウォレットを作成</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;復元専用:&lt;/b&gt; シードフレーズから名前付きの新しいウォレットを作成します。&lt;br&gt;&lt;br&gt;既存のウォレットとは別に新しいウォレットが作成されます。上書きされるものはありません。&lt;br&gt;&lt;br&gt;📱 iOS ウォレットからのインポート: 移行・復元時に限り、下に 12 語のシードフレーズを入力してください。</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;復元専用:&lt;/b&gt; シードフレーズから名前付きの新しいウォレットを作成します。&lt;br&gt;&lt;br&gt;既存のウォレットとは別に新しいウォレットが作成されます。上書きされるものはありません。&lt;br&gt;&lt;br&gt;iOS ウォレットからのインポート: 移行・復元時に限り、下に 12 語のシードフレーズを入力してください。</translation>
     </message>
     <message>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
@@ -7710,12 +7825,12 @@ able
         <translation>チェックサムに不具合の可能性がある古いバージョンの Dinero でシードフレーズを作成した場合に有効にしてください。</translation>
     </message>
     <message>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ 形式は有効なようです。「次へ &gt;」で完全に検証します</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>形式は有効なようです。「次へ &gt;」で完全に検証します</translation>
     </message>
     <message>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ 無効なシードフレーズです（有効な BIP-39 単語 12/15/18/21/24 語が必要）</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>無効なシードフレーズです（有効な BIP-39 単語 12/15/18/21/24 語が必要）</translation>
     </message>
     <message>
         <source>Wallet Name</source>
@@ -7746,8 +7861,8 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
         <translation>復元未完了</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ ノードはまだ復元中です。「ウォレット」ページに進捗が表示されます。少し待ってからウォレット一覧を確認し、必要なら再試行してください。</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>ノードはまだ復元中です。「ウォレット」ページに進捗が表示されます。少し待ってからウォレット一覧を確認し、必要なら再試行してください。</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -7817,16 +7932,16 @@ Code: %1</source>
         <translation>オプションを選択:</translation>
     </message>
     <message>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 新しいウォレットを作成</translation>
+        <source>Create a new wallet</source>
+        <translation>新しいウォレットを作成</translation>
     </message>
     <message>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ シードフレーズから緊急復元</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>シードフレーズから緊急復元</translation>
     </message>
     <message>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 Taproot ディスクリプターをインポート（上級者向け）</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>Taproot ディスクリプターをインポート（上級者向け）</translation>
     </message>
     <message>
         <source>Wallet name</source>
@@ -7943,28 +8058,28 @@ Taproot アドレスは復元済みです。P2MR 資金を復元するには「�
         <translation>ウォレット「%1」を復元しましたが、チェーンの再スキャンに失敗しました%2。残高と履歴が不完全な場合があります。「ウォレット」を開き「ウォレットを再スキャン」をクリックしてください。</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ 復元完了: ウォレットの履歴を確認し、P2MR アドレスは未使用が 20 件連続するまで確認しました。</translation>
+        <source>Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>復元完了: ウォレットの履歴を確認し、P2MR アドレスは未使用が 20 件連続するまで確認しました。</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 復元未完了: 履歴と P2MR 資金を検索できるよう、このウォレットのロックを解除してください。それまで残高が不完全な場合があります。</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>復元未完了: 履歴と P2MR 資金を検索できるよう、このウォレットのロックを解除してください。それまで残高が不完全な場合があります。</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ 復元中: ウォレットの履歴と P2MR 資金を検索しています。完了まで残高が不完全な場合があります。</translation>
+        <source>Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>復元中: ウォレットの履歴と P2MR 資金を検索しています。完了まで残高が不完全な場合があります。</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ このウォレットの資金の検索が終わる前に復元が停止しました。ロック中の場合は解除し、「ウォレットを再スキャン」をクリックして完了してください。</translation>
+        <source>The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>このウォレットの資金の検索が終わる前に復元が停止しました。ロック中の場合は解除し、「ウォレットを再スキャン」をクリックして完了してください。</translation>
     </message>
     <message>
-        <source>⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ このウォレットには P2MR マスター鍵がないため、フレーズから P2MR 資金を復元できません。ウォレットのバックアップから復元してください。</translation>
+        <source>This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>このウォレットには P2MR マスター鍵がないため、フレーズから P2MR 資金を復元できません。ウォレットのバックアップから復元してください。</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ 一部を復元できませんでした%1。ウォレットがロック中の場合は解除し、「ウォレットを再スキャン」をクリックしてください。</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>一部を復元できませんでした%1。ウォレットがロック中の場合は解除し、「ウォレットを再スキャン」をクリックしてください。</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -8934,6 +9049,26 @@ Last skip — one node had no usable address.</source>
         <source>Ban 24 hours</source>
         <translation>24 時間ブロック</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>品質</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>方向</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>ピア</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>ブロック</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>RecoveryWordsPolicy</name>
@@ -8993,8 +9128,8 @@ Last skip — one node had no usable address.</source>
         <translation>デーモンの起動完了を待機中…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ デーモンに接続しました</translation>
+        <source>Connected to daemon</source>
+        <translation>デーモンに接続しました</translation>
     </message>
 </context>
 <context>
@@ -9044,7 +9179,105 @@ Last skip — one node had no usable address.</source>
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>最新のブロック</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>ブロック %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>取引数: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>このブロックから %1 を受け取りました</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>次のブロック</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>探索中</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>同期中</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>ピア</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>ライブネットワーク</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>ネットワーク速度</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>待機中の支払い</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>ブロック報酬</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>次の半減期</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>ノードを待っています</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>同期中 %1%、残り %2 ブロック</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>新しいブロックを探しています</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>最新です</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>ブロック高</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>受信 %1</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>送信 %1</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>すべてのピアを表示</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>あなたのノード</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>ネットワーク</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>ピア</translation>

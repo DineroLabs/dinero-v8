@@ -291,10 +291,6 @@
         <translation>Abra uma carteira para ver o saldo</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>Abra Atividade para carregar transações</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>Inativo</translation>
     </message>
@@ -575,26 +571,6 @@
         <translation>Personalizar</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>Atividade</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>Atividade recente</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>Rede e consenso</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>Nó e recompensas</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>Blocos e funcionalidades</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>Alertas recentes</translation>
     </message>
@@ -787,10 +763,6 @@
         <translation>Offline · Última verificação %1 · Pode incluir fundos bloqueados</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>Última carga · %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>Recolher navegação</translation>
     </message>
@@ -801,6 +773,105 @@
     <message>
         <source>Close</source>
         <translation>Fechar</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>Cancelar</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>Pagamentos e recompensas</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>Validação</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>Rede em direto</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>Pares e mineração</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>Moedas e mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>Operação do nó</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Nova carteira com endereço privado</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>«%1» é uma carteira antiga e só pode guardar moedas públicas. O Dinero pode criar uma nova carteira a partir da mesma chave. Mostra as mesmas moedas públicas e tem também um endereço privado.
+
+Nada é enviado, e a sua carteira antiga fica como está.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Nome da nova carteira</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Palavra-passe da carteira antiga</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Deixe vazio se não tiver palavra-passe</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>A nova carteira recebe a mesma palavra-passe.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Criar nova carteira</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Já existe uma carteira com esse nome. Escolha outro nome.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>A criar a nova carteira…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>A palavra-passe está errada. Nada foi alterado.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>A nova carteira não foi criada: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>«%1» está pronta e aberta. O seu nó lê agora a cadeia para ela, o que pode demorar algum tempo. Depois mostra as mesmas moedas públicas que «%2», e pode receber nela moedas privadas.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>A partir de agora, use apenas a nova carteira: um pagamento de uma das duas gasta também as moedas da outra. Guarde a carteira antiga, não a elimine.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>As palavras de recuperação da carteira antiga servem também para a nova.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>A carteira antiga não tem palavras de recuperação, por isso a nova também não tem. Faça uma cópia do ficheiro dela (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN ficam apenas na carteira antiga: pertencem a chaves ou contratos que lhe foram adicionados.</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -988,8 +1059,8 @@
         <translation>A ligar …</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Compatibilidade de semente e endereços</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Compatibilidade de semente e endereços</translation>
     </message>
     <message>
         <source>Connected</source>
@@ -1010,10 +1081,6 @@
     <message>
         <source>Receive</source>
         <translation>Receber</translation>
-    </message>
-    <message>
-        <source>Activity</source>
-        <translation>Atividade</translation>
     </message>
     <message>
         <source>Close</source>
@@ -1056,8 +1123,8 @@
         <translation>Problema de ligação</translation>
     </message>
     <message>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 A repetir a análise da blockchain …</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>A repetir a análise da blockchain …</translation>
     </message>
     <message>
         <source>Daemon stopped</source>
@@ -1132,14 +1199,6 @@
         <translation>Cifrar a carteira</translation>
     </message>
     <message>
-        <source>Network Info</source>
-        <translation>Informações da rede</translation>
-    </message>
-    <message>
-        <source>v7 Consensus Health</source>
-        <translation>Saúde do consenso v7</translation>
-    </message>
-    <message>
         <source>Utreexo Validation</source>
         <translation>Validação Utreexo</translation>
     </message>
@@ -1178,18 +1237,6 @@
     <message>
         <source>Latest Blocks</source>
         <translation>Blocos mais recentes</translation>
-    </message>
-    <message>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>Os blocos mais recentes do seu nó. Dê um duplo clique num deles para abri-lo no explorador.</translation>
-    </message>
-    <message>
-        <source>Open Explorer</source>
-        <translation>Abrir o explorador</translation>
-    </message>
-    <message>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>Pesquise blocos, transações e endereços numa janela separada.</translation>
     </message>
     <message>
         <source>Node operation</source>
@@ -1252,12 +1299,8 @@
         <translation>Nenhuma transação pendente neste nó local</translation>
     </message>
     <message>
-        <source>🌐 Peers</source>
-        <translation>🌐 Pares</translation>
-    </message>
-    <message>
-        <source>0 peers</source>
-        <translation>0 pares</translation>
+        <source>Peers</source>
+        <translation>Pares</translation>
     </message>
     <message>
         <source>Observed through this local node's P2P connection.
@@ -1278,24 +1321,20 @@ Versões antigas que não a informam mostram —.</translation>
         <translation>Minhas recompensas de mineração</translation>
     </message>
     <message>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ Alertas recentes</translation>
+        <source>Recent Alerts</source>
+        <translation>Alertas recentes</translation>
     </message>
     <message>
         <source>No recent alerts</source>
         <translation>Sem alertas recentes</translation>
     </message>
     <message>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 Exportar métricas (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>Exportar métricas (JSON/CSV)</translation>
     </message>
     <message>
         <source>Overview</source>
         <translation>Visão geral</translation>
-    </message>
-    <message>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 Reanalisar a carteira</translation>
     </message>
     <message>
         <source>If balance/history looks wrong, rescan blockchain for this wallet.</source>
@@ -1314,12 +1353,8 @@ Versões antigas que não a informam mostram —.</translation>
         <translation>Compatibilidade da frase de recuperação</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;Guarde uma cópia de segurança da carteira e a sua frase de recuperação.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;A frase BIP39&lt;/b&gt; restaura endereços Taproot BIP86 (&lt;code&gt;din1p...&lt;/code&gt;) em carteiras compatíveis de computador e telemóvel. Os endereços &lt;b&gt;P2MR&lt;/b&gt; (&lt;code&gt;din1r...&lt;/code&gt;) usam chaves resistentes a ataques quânticos. As chaves P2MR derivam da mesma frase. Ao restaurá-la, recupera essas chaves e os fundos. O restauro verifica os endereços P2MR até encontrar 20 consecutivos sem uso. Esta frase não inclui chaves P2MR importadas de outra frase. Restaure-as a partir da cópia de segurança da carteira.&lt;br&gt;&lt;br&gt;✅ Computador (Qt Wallet) — nó completo, mineração, Taproot, receção e gasto com P2MR resistente a ataques quânticos&lt;br&gt;✅ Telemóvel — pagamentos Taproot com a mesma frase nas aplicações compatíveis</translation>
-    </message>
-    <message>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 Cópia da semente / restauro no telemóvel</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Guarde uma cópia de segurança da carteira e a sua frase de recuperação.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;A frase BIP39&lt;/b&gt; restaura endereços Taproot BIP86 (&lt;code&gt;din1p...&lt;/code&gt;) em carteiras compatíveis de computador e telemóvel. Os endereços &lt;b&gt;P2MR&lt;/b&gt; (&lt;code&gt;din1r...&lt;/code&gt;) usam chaves resistentes a ataques quânticos. As chaves P2MR derivam da mesma frase. Ao restaurá-la, recupera essas chaves e os fundos. O restauro verifica os endereços P2MR até encontrar 20 consecutivos sem uso. Esta frase não inclui chaves P2MR importadas de outra frase. Restaure-as a partir da cópia de segurança da carteira.&lt;br&gt;&lt;br&gt;Computador (Qt Wallet) — nó completo, mineração, Taproot, receção e gasto com P2MR resistente a ataques quânticos&lt;br&gt;Telemóvel — pagamentos Taproot com a mesma frase nas aplicações compatíveis</translation>
     </message>
     <message>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
@@ -1454,8 +1489,8 @@ Escolha privado ou transparente no separador Enviar.</translation>
         <translation>Contratos são regras de gasto programáveis ligadas aos seus fundos. Cofres travam fundos num modelo específico. Timelocks os liberam após um prazo. Aqui cria, financia, acompanha e gasta covenants públicos. Covenants públicos exigem um descritor de recuperação correspondente. Os privados se recuperam a partir de notas de financiamento cifradas e exigem ativação de rede à parte.</translation>
     </message>
     <message>
-        <source>📤 Send / Convert</source>
-        <translation>📤 Enviar / converter</translation>
+        <source>Send / Convert</source>
+        <translation>Enviar / converter</translation>
     </message>
     <message>
         <source>Public payments use transparent funds. Private payments and conversions open the Shielded composer, subject to network activation. Covenants currently use public or private funds through their respective covenant controls.</source>
@@ -1698,9 +1733,9 @@ Valores e destinatários são públicos. Para pagamentos a um ou dois destinatá
         <translation>Mineração</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ Mineração&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use o minerador de linha de comando:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Gere um endereço no separador Carteira&lt;/p&gt;&lt;p&gt;2. Execute no terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;Mineração&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use o minerador de linha de comando:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Gere um endereço no separador Carteira&lt;/p&gt;&lt;p&gt;2. Execute no terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -1946,12 +1981,8 @@ Pool solo = o minerador é dono do coinbase do bloco, mas não recebe nada a men
         <translation>Tarefas:</translation>
     </message>
     <message>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 Pares ligados</translation>
-    </message>
-    <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Atualizar</translation>
+        <source>Connected Peers</source>
+        <translation>Pares ligados</translation>
     </message>
     <message>
         <source>Refresh peer list from daemon</source>
@@ -1986,40 +2017,40 @@ Pool solo = o minerador é dono do coinbase do bloco, mas não recebe nada a men
         <translation>Alcançabilidade: a verificar</translation>
     </message>
     <message>
-        <source>❌ Disconnect</source>
-        <translation>❌ Desligar</translation>
+        <source>Disconnect</source>
+        <translation>Desligar</translation>
     </message>
     <message>
         <source>Disconnect from selected peer</source>
         <translation>Desligar do par selecionado</translation>
     </message>
     <message>
-        <source>🚫 Ban</source>
-        <translation>🚫 Banir</translation>
+        <source>Ban</source>
+        <translation>Banir</translation>
     </message>
     <message>
         <source>Ban selected peer (blocks reconnection)</source>
         <translation>Banir o par selecionado (impede a restabelecimento da ligação)</translation>
     </message>
     <message>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 Voltar a ligar todos</translation>
+        <source>Reconnect All</source>
+        <translation>Voltar a ligar todos</translation>
     </message>
     <message>
         <source>Disconnect and reconnect all peers (refreshes peer heights)</source>
         <translation>Desligar e voltar a ligar todos os pares (atualiza as alturas deles)</translation>
     </message>
     <message>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 Copiar o diagnóstico</translation>
+        <source>Copy Diagnostics</source>
+        <translation>Copiar o diagnóstico</translation>
     </message>
     <message>
         <source>Copy P2P status, port mapping, advertised addresses, and peers</source>
         <translation>Copiar situação P2P, mapeamento de portas, endereços anunciados e pares</translation>
     </message>
     <message>
-        <source>📋 Block Template</source>
-        <translation>📋 Modelo de bloco</translation>
+        <source>Block Template</source>
+        <translation>Modelo de bloco</translation>
     </message>
     <message>
         <source>Fetch latest block template from daemon</source>
@@ -2090,12 +2121,12 @@ Pool solo = o minerador é dono do coinbase do bloco, mas não recebe nada a men
         <translation>Mais tarde</translation>
     </message>
     <message>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ Definições e cópia de segurança</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>Definições e cópia de segurança</translation>
     </message>
     <message>
-        <source>📁 Node Runtime</source>
-        <translation>📁 Execução do nó</translation>
+        <source>Node Runtime</source>
+        <translation>Execução do nó</translation>
     </message>
     <message>
         <source>Start Daemon</source>
@@ -2142,12 +2173,12 @@ Pool solo = o minerador é dono do coinbase do bloco, mas não recebe nada a men
         <translation>BD: -</translation>
     </message>
     <message>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 Abrir o diretório de dados</translation>
+        <source>Open Data Directory</source>
+        <translation>Abrir o diretório de dados</translation>
     </message>
     <message>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ Abrir a base de dados da cadeia</translation>
+        <source>Open Chain Database</source>
+        <translation>Abrir a base de dados da cadeia</translation>
     </message>
     <message>
         <source>Reset Daemon Path</source>
@@ -2170,8 +2201,8 @@ Pool solo = o minerador é dono do coinbase do bloco, mas não recebe nada a men
         <translation>Rede e privacidade</translation>
     </message>
     <message>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 Menu do desenvolvedor</translation>
+        <source>Developer Menu</source>
+        <translation>Menu do desenvolvedor</translation>
     </message>
     <message>
         <source>Advanced local daemon controls, reconnect tools, and runtime diagnostics. Hidden by default so the main wallet stays calm.</source>
@@ -2194,12 +2225,12 @@ Pool solo = o minerador é dono do coinbase do bloco, mas não recebe nada a men
         <translation>Use estes controlos ao testar o início do daemon, a recuperação da ligação ou a saúde da execução local.</translation>
     </message>
     <message>
-        <source>💾 Backup</source>
-        <translation>💾 Cópia de segurança</translation>
+        <source>Backup</source>
+        <translation>Cópia de segurança</translation>
     </message>
     <message>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 Copiar os dados da carteira</translation>
+        <source>Backup Wallet Data</source>
+        <translation>Copiar os dados da carteira</translation>
     </message>
     <message>
         <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
@@ -2248,10 +2279,6 @@ Pool solo = o minerador é dono do coinbase do bloco, mas não recebe nada a men
     <message>
         <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>Depois que o daemon parar, copia wallets/, hd_wallet/, o registo de carteiras e a chave local do pool SV2.</translation>
-    </message>
-    <message>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ Copiar os dados da cadeia</translation>
     </message>
     <message>
         <source>Backup blockchain/, blocks/, and headers/ from the daemon data directory.</source>
@@ -2442,32 +2469,24 @@ Endereços de receção adequados ao telemóvel derivam da mesma semente BIP39.<
         <translation>Pronto. Ao criar o contrato, verá uma confirmação final antes do envio.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Saldo transparente recuperado · Envios públicos disponíveis · Orchard e operações privadas indisponíveis</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>A carteira restaurada usa os endereços atuais até concluir o cadastro no Orchard.</translation>
     </message>
     <message>
         <source>Generating...</source>
         <translation>A gerar …</translation>
     </message>
     <message>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ Novo endereço gerado com êxito.</translation>
+        <source>New address generated successfully!</source>
+        <translation>Novo endereço gerado com êxito.</translation>
     </message>
     <message>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ A geração do endereço devolveu um resultado vazio</translation>
+        <source>Address generation returned empty result</source>
+        <translation>A geração do endereço devolveu um resultado vazio</translation>
     </message>
     <message>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ Endereços privados de receção são endereços privados gerados pela carteira. Copie o endereço diretamente ou veja acima os detalhes Taproot subjacentes.</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>Endereços privados de receção são endereços privados gerados pela carteira. Copie o endereço diretamente ou veja acima os detalhes Taproot subjacentes.</translation>
     </message>
     <message>
         <source>Address copied to clipboard!</source>
@@ -2502,20 +2521,20 @@ Endereços de receção adequados ao telemóvel derivam da mesma semente BIP39.<
         <translation>Carteira selecionada · Saldo atualizado</translation>
     </message>
     <message>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ Análise da carteira concluída</translation>
+        <source>Wallet scan complete</source>
+        <translation>Análise da carteira concluída</translation>
     </message>
     <message>
         <source>Wallet Scan Failed</source>
         <translation>Falha na análise da carteira</translation>
     </message>
     <message>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ Transação enviada com êxito.</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>Transação enviada com êxito.</translation>
     </message>
     <message>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ Transação criada e assinada. A transmitir …</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>Transação criada e assinada. A transmitir …</translation>
     </message>
     <message>
         <source>Average fee rate, una per virtual byte</source>
@@ -2532,18 +2551,6 @@ Endereços de receção adequados ao telemóvel derivam da mesma semente BIP39.<
     <message>
         <source>Local node returned an invalid response</source>
         <translation>O nó local devolveu uma resposta inválida</translation>
-    </message>
-    <message>
-        <source>Poor connectivity</source>
-        <translation>Conectividade ruim</translation>
-    </message>
-    <message>
-        <source>Good connectivity</source>
-        <translation>Boa conectividade</translation>
-    </message>
-    <message>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>O Dinero Core informa hoje os horários de atividade dos pares, não a latência de ping por par.</translation>
     </message>
     <message>
         <source>No wallet loaded</source>
@@ -2610,10 +2617,6 @@ Endereços de receção adequados ao telemóvel derivam da mesma semente BIP39.<
         <translation>Dê um duplo clique para adicionar um rótulo</translation>
     </message>
     <message>
-        <source>📋 Copy</source>
-        <translation>📋 Copiar</translation>
-    </message>
-    <message>
         <source>Addresses are unavailable. Reload to try again.</source>
         <translation>Endereços indisponíveis. Recarregue para tentar novamente.</translation>
     </message>
@@ -2654,8 +2657,8 @@ Endereços de receção adequados ao telemóvel derivam da mesma semente BIP39.<
         <translation>Bem-vindo ao Dinero</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 Bem-vindo ao Dinero&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Bem-vindo ao Dinero&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Daemon start failed</source>
@@ -2928,8 +2931,8 @@ As recompensas de mineração irão para o endereço Taproot da sua carteira.</t
         <translation>0 hashes</translation>
     </message>
     <message>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ A inicializar a GPU …</translation>
+        <source>GPU Initializing...</source>
+        <translation>A inicializar a GPU …</translation>
     </message>
     <message>
         <source>Pool Endpoint Required</source>
@@ -2966,8 +2969,8 @@ Defina o endpoint do Pool no separador Mineração, por exemplo:
         <translation>Minerador não encontrado</translation>
     </message>
     <message>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ A inicializar …</translation>
+        <source>Initializing...</source>
+        <translation>A inicializar …</translation>
     </message>
     <message>
         <source>Pool mode requires a Stratum endpoint.
@@ -3074,8 +3077,8 @@ Utilize esta opção se faltarem dados do saldo ou do histórico.
 A análise pode demorar e bloquear temporariamente algumas ações da carteira.</translation>
     </message>
     <message>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ Carteira fora de sincronia com a cadeia: as entradas escolhidas não estão no conjunto UTXO ativo. Varra a carteira novamente e tente de novo.</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>Carteira fora de sincronia com a cadeia: as entradas escolhidas não estão no conjunto UTXO ativo. Varra a carteira novamente e tente de novo.</translation>
     </message>
     <message>
         <source>Wallet Out Of Sync</source>
@@ -3268,11 +3271,11 @@ Continuar?</translation>
         <translation>Daemon parado</translation>
     </message>
     <message>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click 'Start Daemon' when ready to restart.</source>
-        <translation>✅ Todos os processos do daemon foram parados
+        <translation>Todos os processos do daemon foram parados
 
 Os ficheiros da base de dados estão desbloqueados.
 Clique em «Iniciar o daemon» quando quiser reiniciar.</translation>
@@ -3298,11 +3301,11 @@ Clique em «Iniciar o daemon» quando quiser reiniciar.</translation>
         <translation>Carteira sem cifragem</translation>
     </message>
     <message>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ A carteira não está cifrada.
+        <translation>A carteira não está cifrada.
 
 Não é preciso desbloquear.
 Use Cifrar a carteira para proteger as chaves privadas.</translation>
@@ -3332,12 +3335,12 @@ Use Cifrar a carteira para proteger as chaves privadas.</translation>
         <translation>Bloqueada</translation>
     </message>
     <message>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 Carteira bloqueada com êxito.
+        <translation>Carteira bloqueada com êxito.
 
 • A assinatura Taproot está desabilitada
 • As chaves privadas estão protegidas
@@ -3364,8 +3367,8 @@ Use Cifrar a carteira para proteger as chaves privadas.</translation>
         <translation>Trocar de carteira</translation>
     </message>
     <message>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ Selecione ou desbloqueie uma carteira para enviar transações</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>Selecione ou desbloqueie uma carteira para enviar transações</translation>
     </message>
     <message>
         <source>Wallet Switch Blocked</source>
@@ -3444,20 +3447,20 @@ Use Cifrar a carteira para proteger as chaves privadas.</translation>
         <translation>Gerar um novo endereço de receção Taproot (din1p…)</translation>
     </message>
     <message>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ Crie ou restaure uma carteira para enviar transações</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>Crie ou restaure uma carteira para enviar transações</translation>
     </message>
     <message>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 Nova análise da blockchain em curso … Aguarde.</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>Nova análise da blockchain em curso … Aguarde.</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 A carteira está bloqueada. Desbloqueie-a para enviar transações.</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>A carteira está bloqueada. Desbloqueie-a para enviar transações.</translation>
     </message>
     <message>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ Carteira desbloqueada. Pronta para enviar transações.</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>Carteira desbloqueada. Pronta para enviar transações.</translation>
     </message>
     <message>
         <source>Unlock wallet to use your Taproot address</source>
@@ -3468,7 +3471,7 @@ Use Cifrar a carteira para proteger as chaves privadas.</translation>
         <translation>Usar o primeiro endereço de receção Taproot da carteira</translation>
     </message>
     <message>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -3477,7 +3480,7 @@ Use Cifrar a carteira para proteger as chaves privadas.</translation>
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  Está prestes a cifrar a sua carteira.
+        <translation>Está prestes a cifrar a sua carteira.
 
 • Precisará de uma palavra-passe para a desbloquear e gastar moedas
 • A carteira ficará bloqueada após a cifragem
@@ -3510,20 +3513,20 @@ Considere uma palavra-passe mais longa e forte.</translation>
         <translation>Carteira cifrada e bloqueada. Clique para desbloqueá-la e assinar com Taproot.</translation>
     </message>
     <message>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ Carteira cifrada com êxito.
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>Carteira cifrada com êxito.
 
 • A carteira está bloqueada e protegida
 • A assinatura Taproot exige o desbloqueio com a palavra-passe
 • Precisará da palavra-passe para gastar fundos
 
-🚨 IMPORTANTE: confirme que guardou a frase de recuperação de 12 palavras.</translation>
+IMPORTANTE: confirme que guardou a frase de recuperação de 12 palavras.</translation>
     </message>
     <message>
         <source>Address Derivation Unavailable</source>
@@ -3538,10 +3541,10 @@ Considere uma palavra-passe mais longa e forte.</translation>
         <translation>Falha ao gerar o endereço</translation>
     </message>
     <message>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ A geração do endereço devolveu um endereço vazio.
+        <translation>A geração do endereço devolveu um endereço vazio.
 
 Verifique o estado da carteira e tente de novo.</translation>
     </message>
@@ -3550,46 +3553,46 @@ Verifique o estado da carteira e tente de novo.</translation>
         <translation>Novo endereço resistente a ataques quânticos</translation>
     </message>
     <message>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ Erro: o endereço do destinatário é obrigatório</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>Erro: o endereço do destinatário é obrigatório</translation>
     </message>
     <message>
         <source>A public withdrawal destination is required for this covenant.</source>
         <translation>Este covenant exige um destino de levantamento público.</translation>
     </message>
     <message>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ Erro: o valor precisa ser maior que 0</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>Erro: o valor precisa ser maior que 0</translation>
     </message>
     <message>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ Erro: o destino do blindamento precisa ser um endereço blindado dins1.
+        <translation>Erro: o destino do blindamento precisa ser um endereço blindado dins1.
 Deixe o destinatário em branco para blindar na sua própria via privada.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ Erro: a carteira está bloqueada. Desbloqueie-a primeiro.</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>Erro: a carteira está bloqueada. Desbloqueie-a primeiro.</translation>
     </message>
     <message>
         <source>Please unlock your wallet before sending transactions.</source>
         <translation>Desbloqueie a sua carteira antes de enviar transações.</translation>
     </message>
     <message>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 A criar a PSBT para a carteira de hardware …</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>A criar a PSBT para a carteira de hardware …</translation>
     </message>
     <message>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ Erro: não foi possível preparar o fluxo de assinatura por carteira de hardware</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>Erro: não foi possível preparar o fluxo de assinatura por carteira de hardware</translation>
     </message>
     <message>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ A PSBT de carteira de hardware ainda não consegue gastar entradas P2MR.</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>A PSBT de carteira de hardware ainda não consegue gastar entradas P2MR.</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ Transação por carteira de hardware enviada com êxito.</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>Transação por carteira de hardware enviada com êxito.</translation>
     </message>
     <message>
         <source>This recovered wallet can send public transfers only.</source>
@@ -3614,8 +3617,8 @@ Total estimado %3 DIN</translation>
         <translation>A carteira, o pagamento ou a taxa mudou. Reveja o pagamento novamente.</translation>
     </message>
     <message>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 A processar a transação …</translation>
+        <source>Processing transaction...</source>
+        <translation>A processar a transação …</translation>
     </message>
     <message>
         <source>Processing...</source>
@@ -3626,20 +3629,20 @@ Total estimado %3 DIN</translation>
         <translation>A enviar a transação …</translation>
     </message>
     <message>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ O valor do contrato é pequeno demais depois da tarifa fixa de gasto.</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>O valor do contrato é pequeno demais depois da tarifa fixa de gasto.</translation>
     </message>
     <message>
         <source>Timelock funding requires an upgraded node with contextual lock enforcement active.</source>
         <translation>O financiamento com timelock exige um nó atualizado com a aplicação de travas contextuais ativa.</translation>
     </message>
     <message>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ O timelock relativo precisa estar entre 1 e 65.535 blocos.</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>O timelock relativo precisa estar entre 1 e 65.535 blocos.</translation>
     </message>
     <message>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ Modelo de contrato desconhecido; não será criado um script alternativo.</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>Modelo de contrato desconhecido; não será criado um script alternativo.</translation>
     </message>
     <message>
         <source>Review Public Contract</source>
@@ -3808,8 +3811,8 @@ Label,Address</translation>
         <translation>Erro no rótulo</translation>
     </message>
     <message>
-        <source>✅ Synced</source>
-        <translation>✅ Sincronizado</translation>
+        <source>Synced</source>
+        <translation>Sincronizado</translation>
     </message>
     <message>
         <source>P2P disabled</source>
@@ -3988,10 +3991,6 @@ Introduza o endereço de destino:</translation>
     <message>
         <source>Location</source>
         <translation>Localização</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>Visto por último</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -4414,8 +4413,8 @@ Introduza o endereço de destino:</translation>
         <translation>horas (estimativa)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ Envio com a carteira de hardware preparado. Continue no separador Hardware.</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>Envio com a carteira de hardware preparado. Continue no separador Hardware.</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -4565,6 +4564,110 @@ Introduza o endereço de destino:</translation>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>Um único pagamento só pode incluir parte das suas moedas. Envie o restante noutro pagamento.</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 de %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1 de %2 confirmações</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>Todos os pagamentos</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>Confirmado</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>Como este nó verifica as moedas de cada bloco e do que precisa para isso.</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>Ainda nada enviado ou recebido.</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>Ultimamente só recompensas de mineração. Os pagamentos mais antigos estão em «Todos os pagamentos».</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>Pagamentos recentes</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>A parte das moedas desta carteira em endereços resistentes à computação quântica (P2MR).</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>A aguardar a sua carteira</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>O que enviou e recebeu por último.</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>Moedas e halving</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>Cada uma delas foi minerada. Nenhuma foi criada antecipadamente.</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>Quanto paga um bloco ao longo dos anos. A parte preenchida são todas as moedas mineradas até agora.</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>Abrir Mineração</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>%1% do caminho. Um bloco paga %2 DIN agora e %3 DIN depois.</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>Este computador não está a minerar.</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>%1% da velocidade da rede.</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>Em média, um bloco a cada %1.</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Visto por último</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>O Dinero Core informa hoje os horários de atividade dos pares, não a latência de ping por par.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Atividade</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>Detalhes dos pares</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Criar uma nova carteira com endereço privado…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Esta carteira antiga só pode guardar e enviar moedas públicas.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Esta carteira antiga mantém os endereços que tem. Para ter novos, crie uma nova carteira a partir dela com o botão por baixo do saldo.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4693,12 +4796,12 @@ Introduza o endereço de destino:</translation>
         <translation>Notas blindadas</translation>
     </message>
     <message>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ Pagamentos privados habilitados pelo daemon</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>Pagamentos privados habilitados pelo daemon</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 A carteira está bloqueada — desbloqueie-a para continuar com pagamentos privados.</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>A carteira está bloqueada — desbloqueie-a para continuar com pagamentos privados.</translation>
     </message>
     <message>
         <source>Wallet is locked — unlock wallet to continue.</source>
@@ -4831,8 +4934,8 @@ Introduza o endereço de destino:</translation>
         <translation>A sua carteira Dinero está pronta para uso</translation>
     </message>
     <message>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ A configuração da sua carteira foi concluída.</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>A configuração da sua carteira foi concluída.</translation>
     </message>
     <message>
         <source>Wallet Name:</source>
@@ -4863,24 +4966,24 @@ Introduza o endereço de destino:</translation>
         <translation>A criar carteira…</translation>
     </message>
     <message>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ Erro: assistente não encontrado</translation>
+        <source>Error: Wizard not found</source>
+        <translation>Erro: assistente não encontrado</translation>
     </message>
     <message>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ Erro: páginas não encontradas</translation>
+        <source>Error: Pages not found</source>
+        <translation>Erro: páginas não encontradas</translation>
     </message>
     <message>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ Falha ao restaurar a carteira</translation>
+        <source>Wallet restore failed</source>
+        <translation>Falha ao restaurar a carteira</translation>
     </message>
     <message>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ Falha ao criar a carteira</translation>
+        <source>Wallet creation failed</source>
+        <translation>Falha ao criar a carteira</translation>
     </message>
     <message>
-        <source>❌ No password provided</source>
-        <translation>❌ Nenhuma palavra-passe indicada</translation>
+        <source>No password provided</source>
+        <translation>Nenhuma palavra-passe indicada</translation>
     </message>
     <message>
         <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
@@ -4961,24 +5064,24 @@ Volte e anote a sua frase de recuperação com cuidado.</translation>
         <translation>A verificar o histórico do Orchard antes de criar a carteira…</translation>
     </message>
     <message>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ Mostrar a semente</translation>
+        <source>Reveal Seed</source>
+        <translation>Mostrar a semente</translation>
     </message>
     <message>
         <source>Retry wallet creation</source>
         <translation>Tentar criar a carteira novamente</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Compatibilidade de semente e endereços</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Compatibilidade de semente e endereços</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;A sua frase BIP39 restaura endereços Taproot nas carteiras Dinero compatíveis.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — endereços para pagamentos móveis&lt;br&gt;✅ &lt;b&gt;Resistência quântica:&lt;/b&gt; finalidade 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — endereços com ML-DSA-65 no Qt&lt;br&gt;&lt;br&gt;As chaves P2MR derivam da mesma frase. Ao restaurá-la, recupera essas chaves e os fundos. Apenas as chaves P2MR importadas de outra frase também exigem uma cópia de segurança da carteira.</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;A sua frase BIP39 restaura endereços Taproot nas carteiras Dinero compatíveis.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — endereços para pagamentos móveis&lt;br&gt;&lt;b&gt;Resistência quântica:&lt;/b&gt; finalidade 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — endereços com ML-DSA-65 no Qt&lt;br&gt;&lt;br&gt;As chaves P2MR derivam da mesma frase. Ao restaurá-la, recupera essas chaves e os fundos. Apenas as chaves P2MR importadas de outra frase também exigem uma cópia de segurança da carteira.</translation>
     </message>
     <message>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ Anotei minha frase de recuperação em papel</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>Anotei minha frase de recuperação em papel</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet '%1'. Keep them safe and NEVER share them.</source>
@@ -5009,12 +5112,12 @@ Volte e anote a sua frase de recuperação com cuidado.</translation>
         <translation>Quando o nó estiver pronto, clique em Tentar novamente.</translation>
     </message>
     <message>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ Erro: o gestor de ligação não está disponível</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>Erro: o gestor de ligação não está disponível</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ Erro: falta o nome da carteira. Volte e escolha um nome primeiro.</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>Erro: falta o nome da carteira. Volte e escolha um nome primeiro.</translation>
     </message>
     <message>
         <source>Preparing wallet '%1'. Orchard history may continue loading after your wallet is ready...</source>
@@ -5025,8 +5128,8 @@ Volte e anote a sua frase de recuperação com cuidado.</translation>
         <translation>[Frase de recuperação indisponível]</translation>
     </message>
     <message>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 Ocultar a semente</translation>
+        <source>Hide Seed</source>
+        <translation>Ocultar a semente</translation>
     </message>
     <message>
         <source>[Seed hidden. Click Reveal Seed]</source>
@@ -5057,8 +5160,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 Sem esta cópia, poderá perder o acesso à carteira se perder o computador ou se este avariar.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ Erro: A carteira foi criada, mas a frase de recuperação não foi devolvida.</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>Erro: A carteira foi criada, mas a frase de recuperação não foi devolvida.</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -5098,8 +5201,8 @@ Sem esta cópia, poderá perder o acesso à carteira se perder o computador ou s
         <translation>Ligar</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 Pool&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Pool&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Hosting a pool</source>
@@ -5400,6 +5503,18 @@ Sem esta cópia, poderá perder o acesso à carteira se perder o computador ou s
     <message>
         <source>&lt;span style='color:#ff6b6b;'&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style='color:#ff6b6b;'&gt;O nó não devolveu um saldo confirmado não gasto válido.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>Minerar com o pool</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>Os mineiros de um pool procuram blocos em conjunto e dividem cada recompensa consoante o trabalho de cada um. Recebe pequenos montantes com frequência, diretamente do bloco para o seu próprio endereço. O pool da Dinero fica com uma taxa de 10%.</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>Configurar a mineração em pool</translation>
     </message>
 </context>
 <context>
@@ -6226,8 +6341,8 @@ Este é um dos seus pares de bootstrap configurados. Bana apenas se estiver a de
         <translation>Importe uma chave privada Taproot no formato de descritor</translation>
     </message>
     <message>
-        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Funcionalidade avançada:&lt;/b&gt; use isto apenas se tiver um descritor Taproot (por exemplo, de uma configuração de mineração ou de outra carteira). Para a maioria dos utilizadores, recomenda-se restaurar a partir de uma frase de recuperação.&lt;/p&gt;</translation>
+        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Funcionalidade avançada:&lt;/b&gt; use isto apenas se tiver um descritor Taproot (por exemplo, de uma configuração de mineração ou de outra carteira). Para a maioria dos utilizadores, recomenda-se restaurar a partir de uma frase de recuperação.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>&lt;b&gt;Taproot Descriptor:&lt;/b&gt;</source>
@@ -6679,8 +6794,8 @@ Código: %1</translation>
 <context>
     <name>VaultPanel</name>
     <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Atualizar</translation>
+        <source>Refresh</source>
+        <translation>Atualizar</translation>
     </message>
     <message>
         <source>–</source>
@@ -6699,8 +6814,8 @@ Código: %1</translation>
         <translation>&lt;span style='color:#d8a37b;'&gt;revinculando à carteira ativa…&lt;/span&gt;</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 Cofre de liquidez&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Cofre de liquidez&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Custodial deposit / withdrawal ledger backed by the daemon's Track-C vault service. Distinct from on-chain script vaults (see Contracts tab). When the daemon starts with an active wallet and no vault address configured, it auto-binds to your wallet's primary address and tracks deposits there; credits open at K=10 confirmations, settle at K=20. This is a separate vault ledger—not your normal wallet balance. Only new payments received at the Vault Deposit Address after binding are credited; existing wallet funds are never imported automatically.</source>
@@ -6864,16 +6979,16 @@ You'll need this password to unlock your wallet and send coins.</source>
         <translation>Introduza a palavra-passe novamente</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;Importante:&lt;/b&gt; Guarde a sua frase de recuperação em local seguro. A frase de recuperação restauraos seus endereços Taproot e P2MR e os fundos neles. Apenas as chaves P2MR importadas de outra frase também exigem uma cópia de segurança da carteira.</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;Importante:&lt;/b&gt; Guarde a sua frase de recuperação em local seguro. A frase de recuperação restauraos seus endereços Taproot e P2MR e os fundos neles. Apenas as chaves P2MR importadas de outra frase também exigem uma cópia de segurança da carteira.</translation>
     </message>
     <message>
-        <source>✅ Passwords match</source>
-        <translation>✅ As palavras-passe coincidem</translation>
+        <source>Passwords match</source>
+        <translation>As palavras-passe coincidem</translation>
     </message>
     <message>
-        <source>❌ Passwords don't match</source>
-        <translation>❌ As palavras-passe não coincidem</translation>
+        <source>Passwords don't match</source>
+        <translation>As palavras-passe não coincidem</translation>
     </message>
     <message>
         <source>Password must be at least 8 characters long.
@@ -7664,8 +7779,8 @@ Só continue depois de verificar o resultado. Isto libera a retenção local; n�
         <translation>Criar uma carteira nomeada a partir de uma frase de recuperação BIP-39 existente</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;Apenas para recuperação:&lt;/b&gt; a frase cria uma nova carteira com nome.&lt;br&gt;&lt;br&gt;Ela é adicionada ao lado das existentes. Nada é sobrescrito.&lt;br&gt;&lt;br&gt;📱 Importar da carteira iOS — só introduza as 12 palavras abaixo ao migrar ou recuperar.</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;Apenas para recuperação:&lt;/b&gt; a frase cria uma nova carteira com nome.&lt;br&gt;&lt;br&gt;Ela é adicionada ao lado das existentes. Nada é sobrescrito.&lt;br&gt;&lt;br&gt;Importar da carteira iOS — só introduza as 12 palavras abaixo ao migrar ou recuperar.</translation>
     </message>
     <message>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
@@ -7710,12 +7825,12 @@ able
         <translation>Ative isto se a sua frase de recuperação foi criada por uma versão mais antiga do Dinero que pode ter tido um erro na soma de verificação.</translation>
     </message>
     <message>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ O formato parece válido — validação completa em Avançar &gt;</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>O formato parece válido — validação completa em Avançar &gt;</translation>
     </message>
     <message>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ Frase de recuperação inválida (deve ter 12/15/18/21/24 palavras BIP-39 válidas)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>Frase de recuperação inválida (deve ter 12/15/18/21/24 palavras BIP-39 válidas)</translation>
     </message>
     <message>
         <source>Wallet Name</source>
@@ -7746,8 +7861,8 @@ Confirme que introduziu uma frase BIP-39 válida com 12/15/18/21/24 palavras.</t
         <translation>Restauro incompleto</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ O nó ainda está a restaurar. Veja o progresso em Carteira. Aguarde um momento e verifique a lista de carteiras antes de tentar novamente.</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>O nó ainda está a restaurar. Veja o progresso em Carteira. Aguarde um momento e verifique a lista de carteiras antes de tentar novamente.</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -7817,16 +7932,16 @@ Código: %1</translation>
         <translation>Escolha uma opção:</translation>
     </message>
     <message>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 Criar uma nova carteira</translation>
+        <source>Create a new wallet</source>
+        <translation>Criar uma nova carteira</translation>
     </message>
     <message>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ Restauro de emergência a partir da frase de recuperação</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>Restauro de emergência a partir da frase de recuperação</translation>
     </message>
     <message>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 Importar descritor Taproot (avançado)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>Importar descritor Taproot (avançado)</translation>
     </message>
     <message>
         <source>Wallet name</source>
@@ -7943,28 +8058,28 @@ Os endereços Taproot foram restaurados. Para recuperar fundos P2MR, abra Cartei
         <translation>A carteira “%1” foi restaurada, mas a nova análise da cadeia falhou%2. Saldo e histórico podem estar incompletos. Abra Carteira e clique em Reanalisar a carteira.</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ Restauro concluído. O histórico e os endereços P2MR foram verificados até encontrar 20 consecutivos sem uso.</translation>
+        <source>Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>Restauro concluído. O histórico e os endereços P2MR foram verificados até encontrar 20 consecutivos sem uso.</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 Restauro pendente. Desbloqueie a carteira para localizar o histórico e os fundos P2MR. Até lá, o saldo pode estar incompleto.</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>Restauro pendente. Desbloqueie a carteira para localizar o histórico e os fundos P2MR. Até lá, o saldo pode estar incompleto.</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ Restauro em curso. A procurar o histórico e os fundos P2MR. O saldo pode estar incompleto até o processo terminar.</translation>
+        <source>Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>Restauro em curso. A procurar o histórico e os fundos P2MR. O saldo pode estar incompleto até o processo terminar.</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ O restauro parou antes de localizar todos os fundos. Se estiver bloqueada, desbloqueie a carteira e clique em Reanalisar a carteira.</translation>
+        <source>The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>O restauro parou antes de localizar todos os fundos. Se estiver bloqueada, desbloqueie a carteira e clique em Reanalisar a carteira.</translation>
     </message>
     <message>
-        <source>⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ Esta carteira não tem uma chave mestra P2MR. A frase não recupera estes fundos P2MR. Recupere-os a partir da cópia de segurança da carteira.</translation>
+        <source>This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>Esta carteira não tem uma chave mestra P2MR. A frase não recupera estes fundos P2MR. Recupere-os a partir da cópia de segurança da carteira.</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ O restauro não recuperou tudo%1. Se estiver bloqueada, desbloqueie a carteira e clique em Reanalisar a carteira.</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>O restauro não recuperou tudo%1. Se estiver bloqueada, desbloqueie a carteira e clique em Reanalisar a carteira.</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -8934,6 +9049,26 @@ Last skip — one node had no usable address.</source>
         <source>Ban 24 hours</source>
         <translation>Banir por 24 horas</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>Qualidade</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Direção</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>Par</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Blocos</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>RecoveryWordsPolicy</name>
@@ -8993,8 +9128,8 @@ Last skip — one node had no usable address.</source>
         <translation>A aguardar a conclusão da inicialização do daemon…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ Ligado ao daemon</translation>
+        <source>Connected to daemon</source>
+        <translation>Ligado ao daemon</translation>
     </message>
 </context>
 <context>
@@ -9044,7 +9179,105 @@ Last skip — one node had no usable address.</source>
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>Blocos mais recentes</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Bloco %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>Transações: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>Este bloco pagou-lhe %1</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>Próximo bloco</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>A procurar</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>A sincronizar</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>PARES</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>Rede em direto</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>Velocidade da rede</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>Pagamentos em espera</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>Recompensa por bloco</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Próximo halving</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>A aguardar o seu nó</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>A sincronizar %1%, faltam %2 blocos</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>A procurar blocos mais recentes</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Atualizado</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>ALTURA DO BLOCO</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 de entrada</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 de saída</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>Mostrar todos os pares</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>O seu nó</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Rede</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>PARES</translation>

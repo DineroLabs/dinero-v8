@@ -442,6 +442,10 @@ bool ParseWalletTxTypeFilter(const din::Json& value, std::string& canonical_type
         canonical_type = "mined";
         return true;
     }
+    if (normalized == "payments") {  // everything but block rewards
+        canonical_type = "payments";
+        return true;
+    }
     if (normalized == "shield" || normalized == "shielded") {
         canonical_type = "shield";
         return true;
@@ -5772,7 +5776,7 @@ din::Json rpc_context_wallet_listtransactions(const ExecutionContext& ctx, const
         std::string type_filter = "all";
 
         if (params.isObject()) {
-            // Object params: {"count": N, "offset": M, "type": "all|mined|sent|received"}
+            // Object params: {"count": N, "offset": M, "type": "all|payments|mined|sent|received"}
             if (params.isMember("count") && params["count"].isInt())
                 limit = params["count"].asInt();
             if (params.isMember("limit") && params["limit"].isInt())
@@ -5788,12 +5792,12 @@ din::Json rpc_context_wallet_listtransactions(const ExecutionContext& ctx, const
 
             if (params.isMember("type")) {
                 if (!ParseWalletTxTypeFilter(params["type"], type_filter)) {
-                    result["error"] = "Invalid type. Expected one of: all, mined, sent, received, shield, unshield";
+                    result["error"] = "Invalid type. Expected one of: all, payments, mined, sent, received, shield, unshield";
                     return result;
                 }
             } else if (params.isMember("category")) {
                 if (!ParseWalletTxTypeFilter(params["category"], type_filter)) {
-                    result["error"] = "Invalid category/type. Expected one of: all, mined, sent, received, shield, unshield";
+                    result["error"] = "Invalid category/type. Expected one of: all, payments, mined, sent, received, shield, unshield";
                     return result;
                 }
             }
@@ -5805,7 +5809,7 @@ din::Json rpc_context_wallet_listtransactions(const ExecutionContext& ctx, const
                 offset = params[1].asInt();
             if (params.size() >= 3) {
                 if (!ParseWalletTxTypeFilter(params[2], type_filter)) {
-                    result["error"] = "Invalid type. Expected one of: all, mined, sent, received, shield, unshield";
+                    result["error"] = "Invalid type. Expected one of: all, payments, mined, sent, received, shield, unshield";
                     return result;
                 }
             }
@@ -5825,7 +5829,7 @@ din::Json rpc_context_wallet_listtransactions(const ExecutionContext& ctx, const
 
         std::vector<dinero::WalletManager::TransactionInfo> filtered_txs;
         while (static_cast<int>(filtered_txs.size()) < target && scanned_rows < kMaxScanRows) {
-            auto batch = wallet_service->get().getTransactionHistory(fetch_chunk, fetch_offset);
+            auto batch = wallet_service->get().getTransactionHistory(fetch_chunk, fetch_offset, type_filter == "payments");
             if (batch.empty()) {
                 break;
             }
@@ -5835,7 +5839,8 @@ din::Json rpc_context_wallet_listtransactions(const ExecutionContext& ctx, const
 
             for (const auto& tx : batch) {
                 const std::string normalized_type = NormalizeWalletTxType(tx);
-                if (type_filter != "all" && normalized_type != type_filter) {
+                if (type_filter == "payments" ? normalized_type == "mined"
+                                              : type_filter != "all" && normalized_type != type_filter) {
                     continue;
                 }
                 if (!address_filter.empty() && tx.address != address_filter) {
@@ -8917,6 +8922,8 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
     if (params.isObject() && params.isMember("rescan") && params["rescan"].isBool()) {
         rescan_requested = params["rescan"].asBool();
     }
+    const bool from_open_wallet = params.isObject() && params.isMember("from_open_wallet") &&
+                                  params["from_open_wallet"].isBool() && params["from_open_wallet"].asBool();
 
     // Same first-run window as wallet.createhd: while the node is still loading
     // its starting snapshot (or its height has not reached the base), refuse
@@ -8959,7 +8966,9 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
             std::string refusal = "Snapshot-aware wallet recovery is required; existing wallet was not changed";
             if (from_snapshot)
                 refusal += ". This node was started from a snapshot and does not have the older blocks that show this "
-                           "wallet's coins. The coins are safe. Restore the words on a node that was synced from the first block.";
+                           "wallet's coins. The coins are safe. " +
+                           std::string(from_open_wallet ? "Make the new wallet" : "Restore the words") +
+                           " on a node that was synced from the first block.";
             result["error"] = refusal;
             result["recovery_required"] = true;
             return result;
@@ -9008,6 +9017,9 @@ din::Json rpc_context_wallet_restore(const ExecutionContext& ctx, const din::Jso
             if (result.isMember("success") && result["success"].asBool() && !native_v3_recovery &&
                 rescan_requested)
                 RecoverRestoreP2MR(ctx, result, params, running_restore->name, nullptr);
+        } else if (from_open_wallet) {
+            // The wallet that was open may have been closed and opened again.
+            wallet_service->EnsureRuntimeWalletBindings();
         }
     }
 

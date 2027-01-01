@@ -247,11 +247,6 @@
         <translation>Dönüştürme başarısız</translation>
     </message>
     <message>
-        <location filename="../src/bridgewidget.cpp" line="357"/>
-        <source>❌ Conversion failed</source>
-        <translation>❌ Dönüşüm başarısız oldu</translation>
-    </message>
-    <message>
         <location filename="../src/bridgewidget.cpp" line="380"/>
         <source>Rate updated via WebSocket</source>
         <translation>Kur WebSocket üzerinden güncellendi</translation>
@@ -271,8 +266,8 @@
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1539"/>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ Cüzdan kurulumunuz tamamlandı.</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>Cüzdan kurulumunuz tamamlandı.</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1545"/>
@@ -301,28 +296,28 @@
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1590"/>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ Hata: Sihirbaz bulunamadı</translation>
+        <source>Error: Wizard not found</source>
+        <translation>Hata: Sihirbaz bulunamadı</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1600"/>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ Hata: Sayfalar bulunamadı</translation>
+        <source>Error: Pages not found</source>
+        <translation>Hata: Sayfalar bulunamadı</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1621"/>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ Cüzdan geri yükleme başarısız oldu</translation>
+        <source>Wallet restore failed</source>
+        <translation>Cüzdan geri yükleme başarısız oldu</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1633"/>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ Cüzdan oluşturma başarısız oldu</translation>
+        <source>Wallet creation failed</source>
+        <translation>Cüzdan oluşturma başarısız oldu</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1655"/>
-        <source>❌ No password provided</source>
-        <translation>❌ Parola girilmedi</translation>
+        <source>No password provided</source>
+        <translation>Parola girilmedi</translation>
     </message>
     <message>
         <source>Taproot Address:</source>
@@ -395,11 +390,6 @@ Lütfen geri dönüp tohum ifadenizi dikkatle yazın.</translation>
         <translation>Bu 12 sözcüğü sırayla yazın. Güvenle saklayın ve ASLA paylaşmayın.</translation>
     </message>
     <message>
-        <location filename="../src/walletwizard.cpp" line="716"/>
-        <source>⚠️ &lt;b&gt;CRITICAL:&lt;/b&gt; Anyone with these words can access your funds. Write them on paper and store securely. Never take screenshots or save digitally.</source>
-        <translation>⚠️ &lt;b&gt;KRİTİK:&lt;/b&gt; Bu sözcüklere sahip olan herkes paranıza erişebilir. Bunları kâğıda yazın ve güvenli bir yerde saklayın. Asla ekran görüntüsü almayın ve dijital olarak kaydetmeyin.</translation>
-    </message>
-    <message>
         <location filename="../src/walletwizard.cpp" line="725"/>
         <source>[Seed phrase will appear here]</source>
         <translation>[Tohum ifadesi burada görünecek]</translation>
@@ -409,50 +399,28 @@ Lütfen geri dönüp tohum ifadenizi dikkatle yazın.</translation>
         <location filename="../src/walletwizard.cpp" line="800"/>
         <location filename="../src/walletwizard.cpp" line="1024"/>
         <location filename="../src/walletwizard.cpp" line="1035"/>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ Tohum ifadesini göster</translation>
+        <source>Reveal Seed</source>
+        <translation>Tohum ifadesini göster</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="749"/>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Tohum ifadesi ve adres uyumluluğu</translation>
-    </message>
-    <message>
-        <location filename="../src/walletwizard.cpp" line="753"/>
-        <source>&lt;b&gt;Your BIP39 seed phrase works across Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;Mobile restore uses the same seed for Taproot payments. P2MR keys derive from that same seed as mobile support expands.&lt;br&gt;&lt;br&gt;&lt;i&gt;One seed phrase, clear address lanes.&lt;/i&gt;</source>
-        <translation>&lt;b&gt;BIP39 tohum ifadeniz tüm Dinero cüzdanlarında çalışır.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot hattı:&lt;/b&gt; mobil uyumlu ödemeler için BIP86 &lt;code&gt;din1p...&lt;/code&gt; adresleri&lt;br&gt;✅ &lt;b&gt;Kuantuma dayanıklı hat:&lt;/b&gt; Qt&apos;de ML-DSA-65 kullanan, amaç 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; adresleri&lt;br&gt;&lt;br&gt;Mobilde geri yükleme, Taproot ödemeleri için aynı tohum ifadesini kullanır. Mobil destek genişledikçe P2MR anahtarları da aynı tohumdan türetilir.&lt;br&gt;&lt;br&gt;&lt;i&gt;Tek tohum ifadesi, net adres hatları.&lt;/i&gt;</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Tohum ifadesi ve adres uyumluluğu</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="765"/>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ Tohum ifademi kâğıda yazdım</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>Tohum ifademi kâğıda yazdım</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="791"/>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ Hata: Bağlantı yöneticisi kullanılamıyor</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>Hata: Bağlantı yöneticisi kullanılamıyor</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="804"/>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ Hata: Cüzdan adı eksik. Geri dönün ve önce bir cüzdan adı seçin.</translation>
-    </message>
-    <message>
-        <location filename="../src/walletwizard.cpp" line="836"/>
-        <source>⏱️ Request timed out after 30 seconds.
-
-Please check that:
-• Daemon is running
-• ConnectionManager is connected
-
-Click &apos;Generate Seed&apos; to try again.</source>
-        <translation>⏱️ İstek 30 saniye sonra zaman aşımına uğradı.
-
-Lütfen şunları denetleyin:
-• Arka plan süreci çalışıyor mu
-• ConnectionManager bağlı mı
-
-Yeniden denemek için &apos;Tohum oluştur&apos;a tıklayın.</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>Hata: Cüzdan adı eksik. Geri dönün ve önce bir cüzdan adı seçin.</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1023"/>
@@ -461,8 +429,8 @@ Yeniden denemek için &apos;Tohum oluştur&apos;a tıklayın.</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1032"/>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 Tohum ifadesini gizle</translation>
+        <source>Hide Seed</source>
+        <translation>Tohum ifadesini gizle</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1034"/>
@@ -530,8 +498,8 @@ Bu yedek olmadan, bilgisayarınız kaybolur veya zarar görürse cüzdanınızı
         <translation>Cüzdan oluşturmayı yeniden dene</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;BIP39 ifadeniz desteklenen Dinero cüzdanlarında Taproot adreslerini geri yükler.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — mobil ödemelere uygun adresler&lt;br&gt;✅ &lt;b&gt;Kuantuma dayanıklı:&lt;/b&gt; amaç 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — Qt’de ML-DSA-65 kullanan adresler&lt;br&gt;&lt;br&gt;P2MR anahtarları aynı ifadeden türetilir. İfadeyi geri yüklemek bu anahtarları ve fonları da geri getirir. Yalnızca başka bir kurtarma ifadesinden içe aktarılan P2MR anahtarları için ayrıca cüzdan yedeği gerekir.</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;BIP39 ifadeniz desteklenen Dinero cüzdanlarında Taproot adreslerini geri yükler.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; — mobil ödemelere uygun adresler&lt;br&gt;&lt;b&gt;Kuantuma dayanıklı:&lt;/b&gt; amaç 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; — Qt’de ML-DSA-65 kullanan adresler&lt;br&gt;&lt;br&gt;P2MR anahtarları aynı ifadeden türetilir. İfadeyi geri yüklemek bu anahtarları ve fonları da geri getirir. Yalnızca başka bir kurtarma ifadesinden içe aktarılan P2MR anahtarları için ayrıca cüzdan yedeği gerekir.</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet &apos;%1&apos;. Keep them safe and NEVER share them.</source>
@@ -566,8 +534,8 @@ Bu yedek olmadan, bilgisayarınız kaybolur veya zarar görürse cüzdanınızı
         <translation>“%1” cüzdanı hazırlanıyor. Cüzdan hazır olduktan sonra Orchard geçmişi yüklenmeye devam edebilir…</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ Hata: Cüzdan oluşturuldu ancak kurtarma ifadesi alınamadı.</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>Hata: Cüzdan oluşturuldu ancak kurtarma ifadesi alınamadı.</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -924,29 +892,9 @@ Faturayı DineroDPI mobil uygulamasından veya başka bir Dinero cüzdanından �
 <context>
     <name>EscrowWidget</name>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="55"/>
-        <source>&lt;h2&gt;⚖️ Smart Contract Escrow&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;⚖️ Akıllı sözleşme emaneti&lt;/h2&gt;</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="56"/>
         <source>0 active contracts</source>
         <translation>0 etkin sözleşme</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="59"/>
-        <source>➕ Create New Escrow</source>
-        <translation>➕ Yeni emanet oluştur</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="62"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Yenile</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="63"/>
-        <source>📥 Export CSV</source>
-        <translation>📥 CSV dışa aktar</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="76"/>
@@ -957,26 +905,6 @@ Faturayı DineroDPI mobil uygulamasından veya başka bir Dinero cüzdanından �
         <location filename="../src/escrowwidget.cpp" line="125"/>
         <source>Selected Contract Details</source>
         <translation>Seçili sözleşmenin ayrıntıları</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="140"/>
-        <source>📋 Copy P2SH</source>
-        <translation>📋 P2SH&apos;yi kopyala</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="142"/>
-        <source>📱 Show QR</source>
-        <translation>📱 QR kodunu göster</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="145"/>
-        <source>📜 View Script</source>
-        <translation>📜 Betiği görüntüle</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="147"/>
-        <source>💾 Export Sighash</source>
-        <translation>💾 Sighash&apos;i dışa aktar</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="155"/>
@@ -1041,26 +969,6 @@ Faturayı DineroDPI mobil uygulamasından veya başka bir Dinero cüzdanından �
         <translation>&lt;b&gt;Zaman kilidi ilerlemesi:&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="204"/>
-        <source>✅ Release Funds to Seller</source>
-        <translation>✅ Parayı satıcıya serbest bırak</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="208"/>
-        <source>↩️ Refund to Buyer</source>
-        <translation>↩️ Alıcıya iade et</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="212"/>
-        <source>🔍 View Full Details</source>
-        <translation>🔍 Tüm ayrıntıları görüntüle</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="215"/>
-        <source>📥 Import Signatures</source>
-        <translation>📥 İmzaları içe aktar</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="227"/>
         <source>&lt;b&gt;Event Log:&lt;/b&gt;</source>
         <translation>&lt;b&gt;Olay günlüğü:&lt;/b&gt;</translation>
@@ -1096,11 +1004,6 @@ Faturayı DineroDPI mobil uygulamasından veya başka bir Dinero cüzdanından �
         <location filename="../src/escrowwidget.cpp" line="337"/>
         <source>Refund to Buyer</source>
         <translation>Alıcıya iade et</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="378"/>
-        <source>✅ Copied!</source>
-        <translation>✅ Kopyalandı!</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="398"/>
@@ -1306,11 +1209,6 @@ Köprü dönüşümü kilitli döviz kurunu kullanır.</translation>
         <translation>&lt;b&gt;Çözümlenmiş betik:&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="1225"/>
-        <source>📋 Copy Script</source>
-        <translation>📋 Betiği kopyala</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="1252"/>
         <source>No Address</source>
         <translation>Adres yok</translation>
@@ -1330,17 +1228,6 @@ Köprü dönüşümü kilitli döviz kurunu kullanır.</translation>
         <location filename="../src/escrowwidget.cpp" line="1296"/>
         <source>Failed to generate QR code.</source>
         <translation>QR kodu oluşturulamadı.</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1310"/>
-        <source>📋 Copy to Clipboard</source>
-        <translation>📋 Panoya kopyala</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1318"/>
-        <location filename="../src/escrowwidget.cpp" line="1447"/>
-        <source>💾 Save QR Image</source>
-        <translation>💾 QR görüntüsünü kaydet</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="1329"/>
@@ -1364,11 +1251,6 @@ Köprü dönüşümü kilitli döviz kurunu kullanır.</translation>
         <location filename="../src/escrowwidget.cpp" line="1351"/>
         <source>Sighash QR Code - Offline Signing</source>
         <translation>Sighash QR kodu — çevrimdışı imzalama</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1357"/>
-        <source>&lt;h3&gt;📱 Sighash QR Code&lt;/h3&gt;</source>
-        <translation>&lt;h3&gt;📱 Sighash QR kodu&lt;/h3&gt;</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="1362"/>
@@ -1400,39 +1282,14 @@ Please use the JSON file export method instead.</source>
 Lütfen bunun yerine JSON dosyası dışa aktarma yöntemini kullanın.</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="1425"/>
-        <source>&lt;b&gt;Instructions for Offline Signing:&lt;/b&gt;&lt;br&gt;1. Scan this QR code with your offline signing device&lt;br&gt;2. Sign the sighash with your private key(s)&lt;br&gt;3. The signed transaction can be returned via QR or JSON file&lt;br&gt;4. Use &apos;📥 Import Signatures&apos; to complete the transaction</source>
-        <translation>&lt;b&gt;Çevrimdışı imzalama yönergeleri:&lt;/b&gt;&lt;br&gt;1. Bu QR kodunu çevrimdışı imzalama cihazınızla tarayın&lt;br&gt;2. Sighash&apos;i özel anahtarlarınızla imzalayın&lt;br&gt;3. İmzalanan işlem QR kodu veya JSON dosyası ile geri gönderilebilir&lt;br&gt;4. İşlemi tamamlamak için &apos;📥 İmzaları içe aktar&apos;ı kullanın</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1440"/>
-        <source>📋 Copy JSON</source>
-        <translation>📋 JSON&apos;u kopyala</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="1479"/>
         <source>Import Signed Transaction from QR</source>
         <translation>İmzalanan işlemi QR kodundan içe aktar</translation>
     </message>
     <message>
-        <location filename="../src/escrowwidget.cpp" line="1485"/>
-        <source>&lt;h3&gt;📱 Import Signed Transaction&lt;/h3&gt;</source>
-        <translation>&lt;h3&gt;📱 İmzalanan işlemi içe aktar&lt;/h3&gt;</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1490"/>
-        <source>&lt;b&gt;Import Methods:&lt;/b&gt;&lt;br&gt;&lt;br&gt;1. &lt;b&gt;Paste JSON Data:&lt;/b&gt; Copy signed transaction JSON and paste below&lt;br&gt;2. &lt;b&gt;Load from File:&lt;/b&gt; Use the &apos;📥 Import Signatures&apos; button instead&lt;br&gt;3. &lt;b&gt;Scan QR (Future):&lt;/b&gt; Camera-based QR scanning coming soon</source>
-        <translation>&lt;b&gt;İçe aktarma yöntemleri:&lt;/b&gt;&lt;br&gt;&lt;br&gt;1. &lt;b&gt;JSON verisini yapıştır:&lt;/b&gt; imzalanan işlemin JSON&apos;unu kopyalayıp aşağıya yapıştırın&lt;br&gt;2. &lt;b&gt;Dosyadan yükle:&lt;/b&gt; bunun yerine &apos;📥 İmzaları içe aktar&apos; düğmesini kullanın&lt;br&gt;3. &lt;b&gt;QR tarama (ileride):&lt;/b&gt; kamerayla QR tarama yakında geliyor</translation>
-    </message>
-    <message>
         <location filename="../src/escrowwidget.cpp" line="1501"/>
         <source>Paste signed transaction JSON here...</source>
         <translation>İmzalanan işlemin JSON&apos;unu buraya yapıştırın...</translation>
-    </message>
-    <message>
-        <location filename="../src/escrowwidget.cpp" line="1509"/>
-        <source>✅ Import and Broadcast</source>
-        <translation>✅ İçe aktar ve yayınla</translation>
     </message>
     <message>
         <location filename="../src/escrowwidget.cpp" line="1515"/>
@@ -1472,21 +1329,11 @@ Lütfen işlemin imzalandığından emin olun.</translation>
 <context>
     <name>HardwareWalletWidget</name>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="200"/>
-        <source>🔐 Hardware Wallet Integration</source>
-        <translation>🔐 Donanım cüzdanı tümleştirmesi</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="205"/>
         <source>Sign transactions using hardware wallets (Coldcard, Ledger, Trezor, Keystone, etc.)
 PSBT here means Partially Signed Dinero Transaction. It is a binary signing container shown as Base64 for copy/paste, files, and QR transfer.</source>
         <translation>İşlemleri donanım cüzdanlarıyla imzalayın (Coldcard, Ledger, Trezor, Keystone vb.)
 PSBT burada Kısmen İmzalanmış Dinero İşlemi anlamına gelir. Kopyala/yapıştır, dosya ve QR aktarımı için Base64 olarak gösterilen ikili bir imzalama kabıdır.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="234"/>
-        <source>📋 How it works</source>
-        <translation>📋 Nasıl çalışır</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="236"/>
@@ -1518,11 +1365,6 @@ PSBT burada Kısmen İmzalanmış Dinero İşlemi anlamına gelir. Kopyala/yapı
         <translation>Kısmen imzalanmış Dinero işlemini buraya yapıştırın ya da Gönder sekmesinden bir tane oluşturun...</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="273"/>
-        <source>📤 Export to Hardware Wallet</source>
-        <translation>📤 Donanım cüzdanına aktar</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="276"/>
         <source>Export Path:</source>
         <translation>Dışa aktarma yolu:</translation>
@@ -1544,11 +1386,6 @@ PSBT burada Kısmen İmzalanmış Dinero İşlemi anlamına gelir. Kopyala/yapı
         <translation>Dinero PSBT&apos;yi dosyaya aktar</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="307"/>
-        <source>📥 Import from Hardware Wallet</source>
-        <translation>📥 Donanım cüzdanından içe aktar</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="310"/>
         <source>Import Path:</source>
         <translation>İçe aktarma yolu:</translation>
@@ -1564,34 +1401,14 @@ PSBT burada Kısmen İmzalanmış Dinero İşlemi anlamına gelir. Kopyala/yapı
         <translation>İmzalanan Dinero PSBT&apos;yi içe aktar</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="340"/>
-        <source>🔍 Analyze Dinero PSBT</source>
-        <translation>🔍 Dinero PSBT&apos;yi çözümle</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="347"/>
-        <source>🔌 Sign via Connected USB</source>
-        <translation>🔌 Bağlı USB ile imzala</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="349"/>
         <source>Connect a USB device with direct PSBT-signing support in the USB tab, then sign the PSBT currently loaded here.</source>
         <translation>USB sekmesinde doğrudan PSBT imzalamayı destekleyen bir USB cihazı bağlayın, ardından burada yüklü olan PSBT&apos;yi imzalayın.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="352"/>
-        <source>✅ Finalize Dinero PSBT</source>
-        <translation>✅ Dinero PSBT&apos;yi sonlandır</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="354"/>
         <source>Attempt to finalize the current Partially Signed Dinero Transaction and extract a broadcastable transaction.</source>
         <translation>Geçerli kısmen imzalanmış Dinero işlemini sonlandırmayı ve yayınlanabilir bir işlem çıkarmayı dene.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="357"/>
-        <source>📡 Broadcast Transaction</source>
-        <translation>📡 İşlemi yayınla</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="359"/>
@@ -1603,11 +1420,6 @@ PSBT burada Kısmen İmzalanmış Dinero İşlemi anlamına gelir. Kopyala/yapı
         <location filename="../src/hardwarewalletwidget.cpp" line="457"/>
         <source>Ready</source>
         <translation>Hazır</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="385"/>
-        <source>📋 QR Code Workflow</source>
-        <translation>📋 QR kodu iş akışı</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="387"/>
@@ -1636,24 +1448,9 @@ PSBT burada Kısmen İmzalanmış Dinero İşlemi anlamına gelir. Kopyala/yapı
         <translation>Kısmen imzalanmış Dinero işlemini buraya yapıştırın...</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="421"/>
-        <source>📱 QR Code Display</source>
-        <translation>📱 QR kodu görüntüsü</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="429"/>
         <source>QR code will appear here</source>
         <translation>QR kodu burada görünecek</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="441"/>
-        <source>📤 Show QR Code</source>
-        <translation>📤 QR kodunu göster</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="447"/>
-        <source>📥 Scan Signed QR</source>
-        <translation>📥 İmzalı QR&apos;ı tara</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="450"/>
@@ -1697,11 +1494,6 @@ PSBT burada Kısmen İmzalanmış Dinero İşlemi anlamına gelir. Kopyala/yapı
         <translation>QR kodu gösterilmeden önce Dinero PSBT çözümleniyor...</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="595"/>
-        <source>🔌 USB Hardware Wallets</source>
-        <translation>🔌 USB donanım cüzdanları</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="597"/>
         <source>Current USB status:
 • Device detection is experimental and depends on backend USB support
@@ -1723,25 +1515,9 @@ Click &apos;Detect Devices&apos; to check whether this daemon build can see conn
 Bu arka plan süreci derlemesinin bağlı USB cüzdanlarını görüp göremediğini denetlemek için &apos;Cihazları algıla&apos;ya tıklayın.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="612"/>
-        <source>🔍 Device Detection</source>
-        <translation>🔍 Cihaz algılama</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="615"/>
         <source>Connected Devices:</source>
         <translation>Bağlı cihazlar:</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="621"/>
-        <source>🔄 Detect Devices</source>
-        <translation>🔄 Cihazları algıla</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="625"/>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1582"/>
-        <source>🔌 Connect</source>
-        <translation>🔌 Bağlan</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="628"/>
@@ -1749,29 +1525,14 @@ Bu arka plan süreci derlemesinin bağlı USB cüzdanlarını görüp göremedi�
         <translation>Algılamadan sonra desteklenen bir USB cihaz oturumu açın. Doğrudan imzalamanın kullanılabilirliği cihaz ailesine bağlıdır.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="651"/>
-        <source>🏷️ Address Verification</source>
-        <translation>🏷️ Adres doğrulama</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="654"/>
         <source>Derivation Path:</source>
         <translation>Türetme yolu:</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="661"/>
-        <source>📥 Get Address</source>
-        <translation>📥 Adresi al</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="663"/>
         <source>Fetch the address for the derivation path from the active USB session.</source>
         <translation>Türetme yolu için adresi etkin USB oturumundan al.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="666"/>
-        <source>👁️ Verify on Device</source>
-        <translation>👁️ Cihazda doğrula</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="668"/>
@@ -1785,11 +1546,6 @@ Bu arka plan süreci derlemesinin bağlı USB cüzdanlarını görüp göremedi�
         <translation>Henüz adres alınmadı.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="682"/>
-        <source>🧾 Watch-Only Descriptor Export</source>
-        <translation>🧾 Yalnızca izleme tanımlayıcısı dışa aktarma</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="685"/>
         <source>Account Path:</source>
         <translation>Hesap yolu:</translation>
@@ -1800,19 +1556,9 @@ Bu arka plan süreci derlemesinin bağlı USB cüzdanlarını görüp göremedi�
         <translation>Tanımlayıcı ilkesi:</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="699"/>
-        <source>🧾 Export Account Descriptors</source>
-        <translation>🧾 Hesap tanımlayıcılarını dışa aktar</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="701"/>
         <source>Export receive/change descriptors and the account xpub from the active USB session.</source>
         <translation>Alma/para üstü tanımlayıcılarını ve hesabın xpub&apos;ını etkin USB oturumundan dışa aktar.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="704"/>
-        <source>📥 Import Into Active Wallet</source>
-        <translation>📥 Etkin cüzdana içe aktar</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="706"/>
@@ -1828,11 +1574,6 @@ Bu arka plan süreci derlemesinin bağlı USB cüzdanlarını görüp göremedi�
         <location filename="../src/hardwarewalletwidget.cpp" line="724"/>
         <source>USB capability unknown until detection runs</source>
         <translation>Algılama çalıştırılana dek USB yetenekleri bilinmiyor</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="729"/>
-        <source>📝 Activity Log</source>
-        <translation>📝 Etkinlik günlüğü</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="761"/>
@@ -1865,36 +1606,6 @@ Bu arka plan süreci derlemesinin bağlı USB cüzdanlarını görüp göremedi�
         <translation>Son işlem yayınlanıyor...</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="891"/>
-        <source>🔍 Detecting USB hardware wallets...</source>
-        <translation>🔍 USB donanım cüzdanları algılanıyor...</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="902"/>
-        <source>🔌 Disconnecting active USB session...</source>
-        <translation>🔌 Etkin USB oturumu kapatılıyor...</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="925"/>
-        <source>🔌 Opening USB session...</source>
-        <translation>🔌 USB oturumu açılıyor...</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="952"/>
-        <source>📥 Fetching address from active USB session...</source>
-        <translation>📥 Etkin USB oturumundan adres alınıyor...</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="982"/>
-        <source>👁️ Waiting for device address confirmation...</source>
-        <translation>👁️ Cihazda adres onayı bekleniyor...</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1008"/>
-        <source>🧾 Exporting account descriptors...</source>
-        <translation>🧾 Hesap tanımlayıcıları dışa aktarılıyor...</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1025"/>
         <source>Import Watch-Only Descriptors</source>
         <translation>Yalnızca izleme tanımlayıcılarını içe aktar</translation>
@@ -1905,156 +1616,14 @@ Bu arka plan süreci derlemesinin bağlı USB cüzdanlarını görüp göremedi�
         <translation>Dışa aktarılan alma/para üstü tanımlayıcıları, yüklü cüzdana yalnızca izleme tanımlayıcıları olarak içe aktarılsın mı?</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1033"/>
-        <source>📥 Importing watch-only descriptors into the active wallet...</source>
-        <translation>📥 Yalnızca izleme tanımlayıcıları etkin cüzdana içe aktarılıyor...</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1116"/>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1196"/>
-        <source>❌ PSBT analysis failed; QR was not displayed.</source>
-        <translation>❌ PSBT çözümlemesi başarısız oldu; QR kodu gösterilmedi.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1128"/>
-        <source>❌ USB operation failed</source>
-        <translation>❌ USB işlemi başarısız oldu</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1131"/>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1249"/>
-        <source>❌ USB signing failed</source>
-        <translation>❌ USB imzalama başarısız oldu</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1135"/>
-        <source>❌ Operation failed</source>
-        <translation>❌ İşlem başarısız oldu</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1153"/>
-        <source>✅ Export complete</source>
-        <translation>✅ Dışa aktarma tamamlandı</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1157"/>
-        <source>❌ Export failed</source>
-        <translation>❌ Dışa aktarma başarısız oldu</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1167"/>
-        <source>❌ Import failed</source>
-        <translation>❌ İçe aktarma başarısız oldu</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1184"/>
-        <source>✅ Analysis complete; QR ready</source>
-        <translation>✅ Çözümleme tamamlandı; QR kodu hazır</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1189"/>
-        <source>✅ Analysis complete</source>
-        <translation>✅ Çözümleme tamamlandı</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1194"/>
-        <source>❌ Analysis failed</source>
-        <translation>❌ Çözümleme başarısız oldu</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1266"/>
-        <source>⚠️ No address returned</source>
-        <translation>⚠️ Adres döndürülmedi</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1267"/>
         <source>No address returned.</source>
         <translation>Adres döndürülmedi.</translation>
     </message>
     <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1314"/>
-        <source>✅ Account descriptors exported</source>
-        <translation>✅ Hesap tanımlayıcıları dışa aktarıldı</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1322"/>
-        <source>⚠️ Descriptor import returned an unexpected response</source>
-        <translation>⚠️ Tanımlayıcı içe aktarma beklenmeyen bir yanıt döndürdü</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1328"/>
-        <source>⚠️ Descriptor import returned incomplete results</source>
-        <translation>⚠️ Tanımlayıcı içe aktarma eksik sonuçlar döndürdü</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1352"/>
-        <source>❌ Watch-only descriptor import failed</source>
-        <translation>❌ Yalnızca izleme tanımlayıcılarını içe aktarma başarısız oldu</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1357"/>
-        <source>✅ Watch-only descriptors imported into the active wallet</source>
-        <translation>✅ Yalnızca izleme tanımlayıcıları etkin cüzdana içe aktarıldı</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1373"/>
-        <source>❌ Finalize failed</source>
-        <translation>❌ Sonlandırma başarısız oldu</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1392"/>
-        <source>✅ Finalized. Ready to broadcast</source>
-        <translation>✅ Sonlandırıldı. Yayınlanmaya hazır</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1395"/>
-        <source>⚠️ Finalization incomplete</source>
-        <translation>⚠️ Sonlandırma eksik</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1406"/>
-        <source>❌ Broadcast failed</source>
-        <translation>❌ Yayınlama başarısız oldu</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1436"/>
-        <source>⚠️ No USB hardware wallets found</source>
-        <translation>⚠️ USB donanım cüzdanı bulunamadı</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1492"/>
-        <source>❌ Device detection failed</source>
-        <translation>❌ Cihaz algılama başarısız oldu</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1561"/>
-        <source>ℹ️ USB session closed</source>
-        <translation>ℹ️ USB oturumu kapatıldı</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1575"/>
-        <source>🔌 Disconnect</source>
-        <translation>🔌 Bağlantıyı kes</translation>
-    </message>
-    <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1576"/>
         <source>Close the active USB hardware-wallet session.</source>
         <translation>Etkin USB donanım cüzdanı oturumunu kapat.</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1631"/>
-        <source>✅ Signed Dinero PSBT ready to broadcast</source>
-        <translation>✅ İmzalanan Dinero PSBT yayınlanmaya hazır</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1637"/>
-        <source>✅ Signed Dinero PSBT imported</source>
-        <translation>✅ İmzalanan Dinero PSBT içe aktarıldı</translation>
-    </message>
-    <message>
-        <location filename="../src/hardwarewalletwidget.cpp" line="1640"/>
-        <source>⚠️ Dinero PSBT still needs more signatures</source>
-        <translation>⚠️ Dinero PSBT hâlâ daha fazla imzaya gereksinim duyuyor</translation>
     </message>
     <message>
         <location filename="../src/hardwarewalletwidget.cpp" line="1656"/>
@@ -2329,8 +1898,8 @@ Bu arka plan süreci derlemesinin bağlı USB cüzdanlarını görüp göremedi�
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1827"/>
-        <source>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;⚠️ &lt;b&gt;Gelişmiş özellik:&lt;/b&gt; Bunu yalnızca elinizde bir Taproot tanımlayıcısı varsa kullanın (örneğin madencilik kurulumundan ya da başka bir cüzdandan). Çoğu kullanıcı için tohum ifadesinden geri yükleme önerilir.&lt;/p&gt;</translation>
+        <source>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style=&apos;background: #ff922b; color: white; padding: 8px; border-radius: 4px;&apos;&gt;&lt;b&gt;Gelişmiş özellik:&lt;/b&gt; Bunu yalnızca elinizde bir Taproot tanımlayıcısı varsa kullanın (örneğin madencilik kurulumundan ya da başka bir cüzdandan). Çoğu kullanıcı için tohum ifadesinden geri yükleme önerilir.&lt;/p&gt;</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1837"/>
@@ -2482,8 +2051,8 @@ Lütfen bekleyin — kapatmayın ve yeniden başlatmayın. Düğüm hazır oldu�
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2126"/>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 Blok zinciri taraması yeniden deneniyor...</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>Blok zinciri taraması yeniden deneniyor...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2203"/>
@@ -2591,11 +2160,6 @@ Lütfen bekleyin — kapatmayın ve yeniden başlatmayın. Düğüm hazır oldu�
         <translation>Cüzdanı şifrele</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2515"/>
-        <source>Network Info</source>
-        <translation>Ağ bilgileri</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2519"/>
         <source>Height: -</source>
         <translation>Yükseklik: -</translation>
@@ -2630,11 +2194,6 @@ Lütfen bekleyin — kapatmayın ve yeniden başlatmayın. Düğüm hazır oldu�
         <location filename="../src/mainwindow.cpp" line="2525"/>
         <source>Next Reward: -</source>
         <translation>Sonraki ödül: -</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2544"/>
-        <source>v7 Consensus Health</source>
-        <translation>v7 uzlaşı sağlığı</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2553"/>
@@ -2685,21 +2244,6 @@ Lütfen bekleyin — kapatmayın ve yeniden başlatmayın. Düğüm hazır oldu�
         <location filename="../src/mainwindow.cpp" line="2606"/>
         <source>Latest Blocks</source>
         <translation>Son bloklar</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2615"/>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>Düğümünüzden gelen en yeni bloklar. Bir bloğu gezginde açmak için çift tıklayın.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2621"/>
-        <source>Open Explorer</source>
-        <translation>Gezgini aç</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2623"/>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>Blokları, işlemleri ve adresleri ayrı bir pencerede arayın.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2644"/>
@@ -2765,11 +2309,6 @@ Lütfen bekleyin — kapatmayın ve yeniden başlatmayın. Düğüm hazır oldu�
         <translation>GPU sıcaklığı/fanı: --</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="2760"/>
-        <source>📦 Mempool</source>
-        <translation>📦 Bellek havuzu</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="2765"/>
         <source>Loading…</source>
         <translation>Yükleniyor…</translation>
@@ -2783,16 +2322,6 @@ Lütfen bekleyin — kapatmayın ve yeniden başlatmayın. Düğüm hazır oldu�
         <location filename="../src/mainwindow.cpp" line="2782"/>
         <source>Transactions currently held by this local node</source>
         <translation>Bu yerel düğümün şu anda tuttuğu işlemler</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2787"/>
-        <source>🌐 Peers</source>
-        <translation>🌐 Eşler</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2789"/>
-        <source>0 peers</source>
-        <translation>0 eş</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2791"/>
@@ -2815,8 +2344,8 @@ Doğrulama, o düğümün kimliği doğrulanmış blok zinciri RPC&apos;sini ger
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2833"/>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ Son uyarılar</translation>
+        <source>Recent Alerts</source>
+        <translation>Son uyarılar</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2841"/>
@@ -2825,18 +2354,13 @@ Doğrulama, o düğümün kimliği doğrulanmış blok zinciri RPC&apos;sini ger
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2848"/>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 Ölçümleri dışa aktar (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>Ölçümleri dışa aktar (JSON/CSV)</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2860"/>
         <source>Overview</source>
         <translation>Genel Bakış</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2869"/>
-        <source>🔐 HD Wallet</source>
-        <translation>🔐 HD cüzdan</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2877"/>
@@ -2847,21 +2371,6 @@ Doğrulama, o düğümün kimliği doğrulanmış blok zinciri RPC&apos;sini ger
         <location filename="../src/mainwindow.cpp" line="2878"/>
         <source>Create a secure BIP-39 HD wallet with Taproot and quantum-safe address support</source>
         <translation>Taproot ve kuantuma dayanıklı adres desteğiyle güvenli bir BIP-39 HD cüzdanı oluşturun</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2881"/>
-        <source>🆕 Create Wallet / Emergency Restore</source>
-        <translation>🆕 Cüzdan oluştur / acil geri yükleme</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2882"/>
-        <source>🆕 Create/Restore Wallet</source>
-        <translation>🆕 Cüzdan oluştur/geri yükle</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2885"/>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 Cüzdanı yeniden tara</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2887"/>
@@ -2875,28 +2384,13 @@ Doğrulama, o düğümün kimliği doğrulanmış blok zinciri RPC&apos;sini ger
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2909"/>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 Tohum ifadesi ve adres uyumluluğu</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2913"/>
-        <source>&lt;b&gt;One seed, two address lanes.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores the same wallet across Dinero Qt and mobile. &lt;b&gt;BIP86 Taproot&lt;/b&gt; addresses (&lt;code&gt;din1p...&lt;/code&gt;) are the mobile-friendly payment lane. &lt;b&gt;Purpose 88 P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) are the quantum-safe lane using ML-DSA-65 signatures.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile (iOS Wallet) - seed-compatible Taproot payments; P2MR keys derive from the same seed as mobile support expands</source>
-        <translation>&lt;b&gt;Tek tohum, iki adres hattı.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 tohum ifadesi&lt;/b&gt; aynı cüzdanı Dinero Qt&apos;de ve mobilde geri yükler. &lt;b&gt;BIP86 Taproot&lt;/b&gt; adresleri (&lt;code&gt;din1p...&lt;/code&gt;) mobil uyumlu ödeme hattıdır. &lt;b&gt;Amaç 88 P2MR&lt;/b&gt; adresleri (&lt;code&gt;din1r...&lt;/code&gt;) ML-DSA-65 imzalarını kullanan kuantuma dayanıklı hattır.&lt;br&gt;&lt;br&gt;✅ Masaüstü (Qt cüzdanı) — tam düğüm, madencilik, Taproot, P2MR kuantuma dayanıklı alma/harcama&lt;br&gt;✅ Mobil (iOS cüzdanı) — tohumla uyumlu Taproot ödemeleri; mobil destek genişledikçe P2MR anahtarları da aynı tohumdan türetilir</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2924"/>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 Tohum yedeği / mobilde geri yükleme</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>Tohum ifadesi ve adres uyumluluğu</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2926"/>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
         <translation>Tohum yedekleme yönergelerini göster. Sıkılaştırılmış cüzdanlar, kurulumdan sonra tohum ifadesinin yeniden dışa aktarılmasına izin vermeyebilir.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="2933"/>
-        <source>💰 Balance</source>
-        <translation>💰 Bakiye</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="2940"/>
@@ -3072,8 +2566,8 @@ Gizlilik bir gönderme kipidir, adres türü değildir.
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3201"/>
-        <source>📤 Send / Convert</source>
-        <translation>📤 Gönder / dönüştür</translation>
+        <source>Send / Convert</source>
+        <translation>Gönder / dönüştür</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3214"/>
@@ -3205,20 +2699,9 @@ Tutarlar ve alıcılar kamuya açıktır. Bir ya da iki sabit korumalı alıcıy
         <translation>Tapscript&apos;i onaltılık olarak girin...</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3483"/>
-        <location filename="../src/mainwindow.cpp" line="6434"/>
-        <source>📤 Send Transaction</source>
-        <translation>📤 İşlemi gönder</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3485"/>
         <source>Sign and broadcast with software wallet</source>
         <translation>Yazılım cüzdanıyla imzala ve yayınla</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3490"/>
-        <source>🔐 Hardware Wallet PSBT</source>
-        <translation>🔐 Donanım cüzdanı PSBT&apos;si</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3507"/>
@@ -3237,19 +2720,9 @@ Tutarlar ve alıcılar kamuya açıktır. Bir ya da iki sabit korumalı alıcıy
         <translation>Gönder</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3531"/>
-        <source>📥 Receive</source>
-        <translation>📥 Al</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3549"/>
         <source>Derive a new address of the currently selected type</source>
         <translation>Seçili türde yeni bir adres türet</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3577"/>
-        <source>📋 Reload</source>
-        <translation>📋 Yeniden yükle</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3584"/>
@@ -3257,32 +2730,14 @@ Tutarlar ve alıcılar kamuya açıktır. Bir ya da iki sabit korumalı alıcıy
         <translation>Al</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3593"/>
-        <source>📜 Transaction History</source>
-        <translation>📜 İşlem geçmişi</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3598"/>
         <source>View:</source>
         <translation>Görünüm:</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="3611"/>
-        <location filename="../src/mainwindow.cpp" line="3649"/>
-        <location filename="../src/mainwindow.cpp" line="4843"/>
-        <location filename="../src/mainwindow.cpp" line="4939"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Yenile</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="3634"/>
         <source>Transactions</source>
         <translation>İşlemler</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="3644"/>
-        <source>🔗 Unspent Outputs (UTXOs)</source>
-        <translation>🔗 Harcanmamış çıktılar (UTXO&apos;lar)</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="3670"/>
@@ -3394,9 +2849,9 @@ Tutarlar ve alıcılar kamuya açıktır. Bir ya da iki sabit korumalı alıcıy
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4077"/>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ Madencilik&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Komut satırı madencisini kullanın:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Cüzdan sekmesinde adres oluşturun&lt;/p&gt;&lt;p&gt;2. Uçbirimde çalıştırın:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;Madencilik&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Komut satırı madencisini kullanın:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Cüzdan sekmesinde adres oluşturun&lt;/p&gt;&lt;p&gt;2. Uçbirimde çalıştırın:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -3732,8 +3187,8 @@ Havuz solo = blok coinbase&apos;i madenciye aittir, ancak bir blok bulmadıkça 
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4838"/>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 Bağlı eşler</translation>
+        <source>Connected Peers</source>
+        <translation>Bağlı eşler</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4844"/>
@@ -3772,8 +3227,8 @@ Havuz solo = blok coinbase&apos;i madenciye aittir, ancak bir blok bulmadıkça 
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4897"/>
-        <source>❌ Disconnect</source>
-        <translation>❌ Bağlantıyı kes</translation>
+        <source>Disconnect</source>
+        <translation>Bağlantıyı kes</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4898"/>
@@ -3782,8 +3237,8 @@ Havuz solo = blok coinbase&apos;i madenciye aittir, ancak bir blok bulmadıkça 
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4902"/>
-        <source>🚫 Ban</source>
-        <translation>🚫 Yasakla</translation>
+        <source>Ban</source>
+        <translation>Yasakla</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4903"/>
@@ -3792,8 +3247,8 @@ Havuz solo = blok coinbase&apos;i madenciye aittir, ancak bir blok bulmadıkça 
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4908"/>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 Tümünü yeniden bağla</translation>
+        <source>Reconnect All</source>
+        <translation>Tümünü yeniden bağla</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4909"/>
@@ -3802,8 +3257,8 @@ Havuz solo = blok coinbase&apos;i madenciye aittir, ancak bir blok bulmadıkça 
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4914"/>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 Tanılamayı kopyala</translation>
+        <source>Copy Diagnostics</source>
+        <translation>Tanılamayı kopyala</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4915"/>
@@ -3817,8 +3272,8 @@ Havuz solo = blok coinbase&apos;i madenciye aittir, ancak bir blok bulmadıkça 
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4934"/>
-        <source>📋 Block Template</source>
-        <translation>📋 Blok şablonu</translation>
+        <source>Block Template</source>
+        <translation>Blok şablonu</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="4940"/>
@@ -3907,13 +3362,13 @@ Havuz solo = blok coinbase&apos;i madenciye aittir, ancak bir blok bulmadıkça 
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5142"/>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ Ayarlar ve yedekleme</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>Ayarlar ve yedekleme</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5149"/>
-        <source>📁 Node Runtime</source>
-        <translation>📁 Düğüm çalışma ortamı</translation>
+        <source>Node Runtime</source>
+        <translation>Düğüm çalışma ortamı</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5174"/>
@@ -3973,13 +3428,13 @@ Havuz solo = blok coinbase&apos;i madenciye aittir, ancak bir blok bulmadıkça 
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5249"/>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 Veri dizinini aç</translation>
+        <source>Open Data Directory</source>
+        <translation>Veri dizinini aç</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5256"/>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ Zincir veritabanını aç</translation>
+        <source>Open Chain Database</source>
+        <translation>Zincir veritabanını aç</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5264"/>
@@ -4008,8 +3463,8 @@ Havuz solo = blok coinbase&apos;i madenciye aittir, ancak bir blok bulmadıkça 
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5300"/>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 Geliştirici menüsü</translation>
+        <source>Developer Menu</source>
+        <translation>Geliştirici menüsü</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5304"/>
@@ -4048,8 +3503,8 @@ Havuz solo = blok coinbase&apos;i madenciye aittir, ancak bir blok bulmadıkça 
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5394"/>
-        <source>💾 Backup</source>
-        <translation>💾 Yedekleme</translation>
+        <source>Backup</source>
+        <translation>Yedekleme</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5398"/>
@@ -4058,8 +3513,8 @@ Havuz solo = blok coinbase&apos;i madenciye aittir, ancak bir blok bulmadıkça 
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5411"/>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 Cüzdan verilerini yedekle</translation>
+        <source>Backup Wallet Data</source>
+        <translation>Cüzdan verilerini yedekle</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5413"/>
@@ -4084,11 +3539,6 @@ Havuz solo = blok coinbase&apos;i madenciye aittir, ancak bir blok bulmadıkça 
         <location filename="../src/mainwindow.cpp" line="5463"/>
         <source>Copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>wallets/, hd_wallet/, cüzdan kaydı ve yerel SV2 havuz anahtarını kopyalar.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="5468"/>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ Zincir verilerini yedekle</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5470"/>
@@ -4290,18 +3740,18 @@ Mobil uyumlu alma adresleri aynı BIP39 tohumundan türetilir.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5986"/>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ Yeni adres başarıyla oluşturuldu!</translation>
+        <source>New address generated successfully!</source>
+        <translation>Yeni adres başarıyla oluşturuldu!</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="5999"/>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ Adres oluşturma boş sonuç döndürdü</translation>
+        <source>Address generation returned empty result</source>
+        <translation>Adres oluşturma boş sonuç döndürdü</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6028"/>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ Özel alma adresleri, cüzdanın oluşturduğu özel adreslerdir. Adresi doğrudan kopyalayın ya da yukarıda temelindeki Taproot ayrıntılarını görüntüleyin.</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>Özel alma adresleri, cüzdanın oluşturduğu özel adreslerdir. Adresi doğrudan kopyalayın ya da yukarıda temelindeki Taproot ayrıntılarını görüntüleyin.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6040"/>
@@ -4325,8 +3775,8 @@ Mobil uyumlu alma adresleri aynı BIP39 tohumundan türetilir.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6396"/>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ Cüzdan taraması tamamlandı</translation>
+        <source>Wallet scan complete</source>
+        <translation>Cüzdan taraması tamamlandı</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6412"/>
@@ -4336,13 +3786,13 @@ Mobil uyumlu alma adresleri aynı BIP39 tohumundan türetilir.</translation>
     <message>
         <location filename="../src/mainwindow.cpp" line="6502"/>
         <location filename="../src/mainwindow.cpp" line="6614"/>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ İşlem başarıyla gönderildi!</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>İşlem başarıyla gönderildi!</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="6526"/>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ İşlem oluşturuldu ve imzalandı! Yayınlanıyor...</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>İşlem oluşturuldu ve imzalandı! Yayınlanıyor...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="7182"/>
@@ -4359,28 +3809,6 @@ Mobil uyumlu alma adresleri aynı BIP39 tohumundan türetilir.</translation>
         <location filename="../src/mainwindow.cpp" line="7188"/>
         <source>Local node returned an invalid response</source>
         <translation>Yerel düğüm geçersiz bir yanıt döndürdü</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7321"/>
-        <source>Poor connectivity</source>
-        <translation>Zayıf bağlantı</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7324"/>
-        <source>Good connectivity</source>
-        <translation>İyi bağlantı</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7364"/>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>Dinero Core şu anda eş başına ping gecikmesini değil, eş etkinlik zaman damgalarını bildiriyor.</translation>
-    </message>
-    <message>
-        <location filename="../src/mainwindow.cpp" line="7454"/>
-        <location filename="../src/mainwindow.cpp" line="8480"/>
-        <location filename="../src/mainwindow.cpp" line="16928"/>
-        <source>✅ Fully synced!</source>
-        <translation>✅ Tümüyle eşitlendi!</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="7469"/>
@@ -4461,12 +3889,6 @@ Mobil uyumlu alma adresleri aynı BIP39 tohumundan türetilir.</translation>
         <translation>Etiket eklemek için çift tıklayın</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="7942"/>
-        <location filename="../src/mainwindow.cpp" line="8038"/>
-        <source>📋 Copy</source>
-        <translation>📋 Kopyala</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="8086"/>
         <source>Mempool: unavailable</source>
         <translation>Bellek havuzu: kullanılamıyor</translation>
@@ -4498,8 +3920,8 @@ Mobil uyumlu alma adresleri aynı BIP39 tohumundan türetilir.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="8277"/>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 Dinero&apos;ya hoş geldiniz!&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Dinero&apos;ya hoş geldiniz!&lt;/h2&gt;</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="8373"/>
@@ -4854,8 +4276,8 @@ Madencilik ödülleri cüzdanınızın Taproot adresine gönderilecek.</translat
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11743"/>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ GPU başlatılıyor...</translation>
+        <source>GPU Initializing...</source>
+        <translation>GPU başlatılıyor...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11815"/>
@@ -4902,8 +4324,8 @@ Madencilik sekmesinde havuz uç noktasını ayarlayın, örneğin:
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="11990"/>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ Başlatılıyor...</translation>
+        <source>Initializing...</source>
+        <translation>Başlatılıyor...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="12094"/>
@@ -5032,8 +4454,8 @@ Bu işlem zaman alabilir ve tamamlanana dek bazı cüzdan eylemlerini kilitleyeb
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="12942"/>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ Cüzdan zincirle eşitlenmemiş: seçili girdiler etkin UTXO kümesinde yok. Cüzdanı yeniden tarayıp yeniden deneyin.</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>Cüzdan zincirle eşitlenmemiş: seçili girdiler etkin UTXO kümesinde yok. Cüzdanı yeniden tarayıp yeniden deneyin.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="12957"/>
@@ -5274,11 +4696,11 @@ Devam edilsin mi?</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="13766"/>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click &apos;Start Daemon&apos; when ready to restart.</source>
-        <translation>✅ Tüm arka plan süreçleri durduruldu
+        <translation>Tüm arka plan süreçleri durduruldu
 
 Veritabanı dosyalarının kilidi açıldı.
 Yeniden başlatmaya hazır olduğunuzda &apos;Arka plan sürecini başlat&apos;a tıklayın.</translation>
@@ -5316,11 +4738,11 @@ Yeniden başlatmaya hazır olduğunuzda &apos;Arka plan sürecini başlat&apos;a
     <message>
         <location filename="../src/mainwindow.cpp" line="13923"/>
         <location filename="../src/mainwindow.cpp" line="13981"/>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ Cüzdan şifreli değil.
+        <translation>Cüzdan şifreli değil.
 
 Kilit açma gerekmiyor.
 Özel anahtarları korumak için Cüzdanı şifrele&apos;yi kullanın.</translation>
@@ -5345,19 +4767,6 @@ Kilit açma gerekmiyor.
         <translation>Başarılı</translation>
     </message>
     <message>
-        <location filename="../src/mainwindow.cpp" line="13956"/>
-        <source>✅ Wallet unlocked successfully!
-
-• Taproot signing is now enabled
-• Wallet will auto-lock in 1 hour
-• You can now spend P2TR outputs and sign transactions</source>
-        <translation>✅ Cüzdanın kilidi başarıyla açıldı!
-
-• Taproot imzalama artık etkin
-• Cüzdan 1 saat içinde kendiliğinden kilitlenecek
-• Artık P2TR çıktılarını harcayabilir ve işlemleri imzalayabilirsiniz</translation>
-    </message>
-    <message>
         <location filename="../src/mainwindow.cpp" line="13991"/>
         <location filename="../src/mainwindow.cpp" line="14022"/>
         <location filename="../src/mainwindow.cpp" line="14341"/>
@@ -5372,12 +4781,12 @@ Kilit açma gerekmiyor.
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14029"/>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 Cüzdan başarıyla kilitlendi!
+        <translation>Cüzdan başarıyla kilitlendi!
 
 • Taproot imzalama artık devre dışı
 • Özel anahtarlar güvende
@@ -5417,8 +4826,8 @@ Kilit açma gerekmiyor.
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14204"/>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ İşlem göndermek için bir cüzdan seçin ya da kilidini açın</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>İşlem göndermek için bir cüzdan seçin ya da kilidini açın</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14245"/>
@@ -5522,23 +4931,23 @@ Kilit açma gerekmiyor.
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14508"/>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ İşlem göndermek için bir cüzdan oluşturun ya da geri yükleyin</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>İşlem göndermek için bir cüzdan oluşturun ya da geri yükleyin</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14511"/>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 Blok zinciri yeniden taraması sürüyor... Lütfen bekleyin.</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>Blok zinciri yeniden taraması sürüyor... Lütfen bekleyin.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14514"/>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 Cüzdan kilitli. İşlem göndermek için kilidini açın.</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>Cüzdan kilitli. İşlem göndermek için kilidini açın.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14525"/>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ Cüzdanın kilidi açıldı. İşlem göndermeye hazır.</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>Cüzdanın kilidi açıldı. İşlem göndermeye hazır.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14548"/>
@@ -5552,7 +4961,7 @@ Kilit açma gerekmiyor.
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14570"/>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -5561,7 +4970,7 @@ Kilit açma gerekmiyor.
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  Cüzdanınızı şifrelemek üzeresiniz.
+        <translation>Cüzdanınızı şifrelemek üzeresiniz.
 
 • Kilidi açmak ve para harcamak için bir parolaya gereksinim duyacaksınız
 • Şifrelemeden sonra cüzdanınız kilitlenecek
@@ -5600,20 +5009,20 @@ Daha uzun ve güçlü bir parola kullanmayı düşünün.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14649"/>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ Cüzdan başarıyla şifrelendi!
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>Cüzdan başarıyla şifrelendi!
 
 • Cüzdanınız artık kilitli ve korumalı
 • Taproot imzalama parolayla kilit açmayı gerektirir
 • Fon harcamak için parolanıza gereksinim duyacaksınız
 
-🚨 ÖNEMLİ: 12 sözcüklük tohum ifadenizi kaydettiğinizden emin olun!</translation>
+ÖNEMLİ: 12 sözcüklük tohum ifadenizi kaydettiğinizden emin olun!</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14674"/>
@@ -5629,10 +5038,10 @@ Daha uzun ve güçlü bir parola kullanmayı düşünün.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14720"/>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ Adres oluşturma boş bir adres döndürdü.
+        <translation>Adres oluşturma boş bir adres döndürdü.
 
 Lütfen cüzdan durumunu doğrulayıp yeniden deneyin.</translation>
     </message>
@@ -5643,8 +5052,8 @@ Lütfen cüzdan durumunu doğrulayıp yeniden deneyin.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14772"/>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ Hata: Alıcı adresi gereklidir</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>Hata: Alıcı adresi gereklidir</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14781"/>
@@ -5653,20 +5062,20 @@ Lütfen cüzdan durumunu doğrulayıp yeniden deneyin.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14786"/>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ Hata: Tutar 0&apos;dan büyük olmalıdır</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>Hata: Tutar 0&apos;dan büyük olmalıdır</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14830"/>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ Hata: Koruma hedefi korumalı bir dins1 adresi olmalıdır.
+        <translation>Hata: Koruma hedefi korumalı bir dins1 adresi olmalıdır.
 Fonları kendi özel hattınıza korumak için alıcı alanını boş bırakın.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14838"/>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ Hata: Cüzdan kilitli. Lütfen önce kilidini açın.</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>Hata: Cüzdan kilitli. Lütfen önce kilidini açın.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14841"/>
@@ -5675,23 +5084,23 @@ Fonları kendi özel hattınıza korumak için alıcı alanını boş bırakın.
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14877"/>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 Donanım cüzdanı için PSBT oluşturuluyor...</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>Donanım cüzdanı için PSBT oluşturuluyor...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14922"/>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ Hata: Donanım cüzdanı imzalama akışı hazırlanamadı</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>Hata: Donanım cüzdanı imzalama akışı hazırlanamadı</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="14943"/>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ Donanım cüzdanı PSBT&apos;si henüz P2MR girdilerini harcayamıyor.</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>Donanım cüzdanı PSBT&apos;si henüz P2MR girdilerini harcayamıyor.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15031"/>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ Donanım cüzdanı işlemi başarıyla gönderildi!</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>Donanım cüzdanı işlemi başarıyla gönderildi!</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15064"/>
@@ -5700,8 +5109,8 @@ Fonları kendi özel hattınıza korumak için alıcı alanını boş bırakın.
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15076"/>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 İşlem işleniyor...</translation>
+        <source>Processing transaction...</source>
+        <translation>İşlem işleniyor...</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15081"/>
@@ -5716,8 +5125,8 @@ Fonları kendi özel hattınıza korumak için alıcı alanını boş bırakın.
     <message>
         <location filename="../src/mainwindow.cpp" line="15115"/>
         <location filename="../src/mainwindow.cpp" line="15143"/>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ Sabit harcama ücretinden sonra sözleşme tutarı çok küçük.</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>Sabit harcama ücretinden sonra sözleşme tutarı çok küçük.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15130"/>
@@ -5726,13 +5135,13 @@ Fonları kendi özel hattınıza korumak için alıcı alanını boş bırakın.
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15138"/>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ Göreli zaman kilidi 1 ile 65.535 blok arasında olmalıdır.</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>Göreli zaman kilidi 1 ile 65.535 blok arasında olmalıdır.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15186"/>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ Bilinmeyen sözleşme şablonu; yedek betik oluşturma reddedildi.</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>Bilinmeyen sözleşme şablonu; yedek betik oluşturma reddedildi.</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="15205"/>
@@ -5935,8 +5344,8 @@ Label,Address</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="16078"/>
-        <source>✅ Synced</source>
-        <translation>✅ Eşitlendi</translation>
+        <source>Synced</source>
+        <translation>Eşitlendi</translation>
     </message>
     <message>
         <location filename="../src/mainwindow.cpp" line="16120"/>
@@ -6020,8 +5429,8 @@ Bunu bildirmeyen eski sürümlerde — görünür.</translation>
         <translation>Kurtarma ifadesi uyumluluğu</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;Cüzdan yedeğinizi ve kurtarma ifadenizi saklayın.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 ifadesi&lt;/b&gt; BIP86 Taproot adreslerini (&lt;code&gt;din1p...&lt;/code&gt;) desteklenen masaüstü ve mobil cüzdanlarda geri yükler. &lt;b&gt;P2MR&lt;/b&gt; adresleri (&lt;code&gt;din1r...&lt;/code&gt;) kuantuma dayanıklı anahtarlar kullanır. P2MR anahtarları aynı ifadeden türetilir. İfadeyi geri yüklemek bu anahtarları ve fonları da geri getirir. Kurtarma işlemi art arda 20 kullanılmamış P2MR adresi bulana kadar adresleri kontrol eder. Başka bir ifadeden içe aktarılan P2MR anahtarları bu ifadede yoktur. Bunları cüzdan yedeğinden geri yükleyin.&lt;br&gt;&lt;br&gt;✅ Masaüstü (Qt Wallet) — tam düğüm, madencilik, Taproot, kuantuma dayanıklı P2MR ile alma ve harcama&lt;br&gt;✅ Mobil — desteklenen uygulamalarda aynı ifadeyle Taproot ödemeleri</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;Cüzdan yedeğinizi ve kurtarma ifadenizi saklayın.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 ifadesi&lt;/b&gt; BIP86 Taproot adreslerini (&lt;code&gt;din1p...&lt;/code&gt;) desteklenen masaüstü ve mobil cüzdanlarda geri yükler. &lt;b&gt;P2MR&lt;/b&gt; adresleri (&lt;code&gt;din1r...&lt;/code&gt;) kuantuma dayanıklı anahtarlar kullanır. P2MR anahtarları aynı ifadeden türetilir. İfadeyi geri yüklemek bu anahtarları ve fonları da geri getirir. Kurtarma işlemi art arda 20 kullanılmamış P2MR adresi bulana kadar adresleri kontrol eder. Başka bir ifadeden içe aktarılan P2MR anahtarları bu ifadede yoktur. Bunları cüzdan yedeğinden geri yükleyin.&lt;br&gt;&lt;br&gt;Masaüstü (Qt Wallet) — tam düğüm, madencilik, Taproot, kuantuma dayanıklı P2MR ile alma ve harcama&lt;br&gt;Mobil — desteklenen uygulamalarda aynı ifadeyle Taproot ödemeleri</translation>
     </message>
     <message>
         <source>Awaiting wallet</source>
@@ -6248,14 +5657,6 @@ Kurtarma anahtarı, zaman kilidi ve özel betikler yakında</translation>
         <translation>Hazır. Sözleşme oluştur seçeneği gönderimden önce son bir onay gösterir.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>Açık bakiye kurtarıldı · Açık gönderim destekleniyor · Orchard ve gizli işlemler kullanılamıyor</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>Kurtarılan cüzdan, Orchard kaydı tamamlanana kadar mevcut adresleri kullanır.</translation>
-    </message>
-    <message>
         <source>Mining Address Unavailable</source>
         <translation>Madencilik adresi kullanılamıyor</translation>
     </message>
@@ -6476,10 +5877,6 @@ Hedef adresi girin:</translation>
         <translation>&lt;b&gt;Cüzdan yedeği:&lt;/b&gt; önce arka plan hizmetini durdurun, ardından cüzdan veritabanlarını, HD cüzdan durumunu ve cüzdan kayıt dizinini kopyalayın. Başka bir ifadeden içe aktarılan P2MR anahtarları bu ifadede yoktur. Bunları cüzdan yedeğinden geri yükleyin. &lt;b&gt;Zincir yedeği:&lt;/b&gt; isteğe bağlıdır ve büyük olabilir. Yeniden eşitleyerek zinciri her zaman oluşturabilirsiniz.</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>Etkinlik</translation>
-    </message>
-    <message>
         <source>Live node participation status. Manage Tor and relay controls in Settings → Network &amp; Privacy.</source>
         <translation>Düğümün anlık katılım durumu. Tor ve aktarma seçeneklerini Ayarlar → Ağ ve Gizlilik bölümünden yönetin.</translation>
     </message>
@@ -6522,10 +5919,6 @@ Hedef adresi girin:</translation>
     <message>
         <source>Location</source>
         <translation>Konum</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>Son görülme</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -6948,8 +6341,8 @@ Hedef adresi girin:</translation>
         <translation>saat (tahmini)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ Donanım cüzdanıyla gönderim hazırlandı. Donanım sekmesinde devam edin.</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>Donanım cüzdanıyla gönderim hazırlandı. Donanım sekmesinde devam edin.</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -7095,38 +6488,117 @@ Hedef adresi girin:</translation>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>Tek bir ödeme coinlerinizin yalnızca bir bölümünü alabilir. Kalanını başka bir ödemeyle gönderin.</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1 / %2 onay</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>Tüm ödemeler</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>Onaylandı</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>Bu düğümün her bloktaki coinleri nasıl denetlediği ve bunun için neye ihtiyaç duyduğu.</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>Henüz bir şey gönderilmedi veya alınmadı.</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>Son zamanlarda yalnızca madencilik ödülleri var. Eski ödemeler “Tüm ödemeler” altındadır.</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>Son ödemeler</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>Bu cüzdandaki coinlerin kuantuma dayanıklı (P2MR) adreslerdeki payı.</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>Cüzdanınız bekleniyor</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>Son gönderdikleriniz ve aldıklarınız.</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>Coinler ve yarılanma</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>Her biri kazılarak üretildi. Hiçbiri önceden oluşturulmadı.</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>Bir bloğun yıllar içinde ödediği tutar. Dolu kısım, bugüne kadar kazılan tüm coinlerdir.</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>Madenciliği aç</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>Yolun %1% kadarı. Bir blok şimdi %2 DIN, sonrasında %3 DIN öder.</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>Bu bilgisayar madencilik yapmıyor.</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>Ağ hızının %1% kadarı.</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>Ortalama %1 içinde bir blok.</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>Son görülme</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>Dinero Core şu anda eş başına ping gecikmesini değil, eş etkinlik zaman damgalarını bildiriyor.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>Etkinlik</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>Eş ayrıntıları</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>Gizli adresli yeni bir cüzdan oluştur…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>Bu eski cüzdan yalnızca herkese açık coinleri tutabilir ve gönderebilir.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>Bu eski cüzdan mevcut adreslerini korur. Yenileri için bakiyesinin altındaki düğmeyle ondan yeni bir cüzdan oluşturun.</translation>
+    </message>
 </context>
 <context>
     <name>MarketplaceWidget</name>
     <message>
-        <location filename="../src/marketplacewidget.cpp" line="47"/>
-        <source>&lt;h2&gt;🛒 P2P Marketplace&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🛒 P2P pazar yeri&lt;/h2&gt;</translation>
-    </message>
-    <message>
         <location filename="../src/marketplacewidget.cpp" line="48"/>
         <source>Loading...</source>
         <translation>Yükleniyor...</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="51"/>
-        <source>➕ Create Offer</source>
-        <translation>➕ Teklif oluştur</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="54"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Yenile</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="55"/>
-        <source>📋 My Offers</source>
-        <translation>📋 Tekliflerim</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="56"/>
-        <source>🤝 My Trades</source>
-        <translation>🤝 Alım satımlarım</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="79"/>
@@ -7137,11 +6609,6 @@ Hedef adresi girin:</translation>
         <location filename="../src/marketplacewidget.cpp" line="100"/>
         <source>Search offers by keyword...</source>
         <translation>Teklifleri anahtar sözcükle ara...</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="102"/>
-        <source>🔍 Search</source>
-        <translation>🔍 Ara</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="131"/>
@@ -7162,11 +6629,6 @@ Hedef adresi girin:</translation>
         <location filename="../src/marketplacewidget.cpp" line="182"/>
         <source>Selected Offer Details</source>
         <translation>Seçili teklifin ayrıntıları</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="195"/>
-        <source>📊 View Seller Reputation</source>
-        <translation>📊 Satıcı itibarını görüntüle</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="200"/>
@@ -7209,50 +6671,15 @@ Hedef adresi girin:</translation>
         <translation>&lt;b&gt;Satıcı itibarı:&lt;/b&gt;</translation>
     </message>
     <message>
-        <location filename="../src/marketplacewidget.cpp" line="229"/>
-        <source>✅ Accept Offer</source>
-        <translation>✅ Teklifi kabul et</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="233"/>
-        <source>🔍 View Full Details</source>
-        <translation>🔍 Tüm ayrıntıları görüntüle</translation>
-    </message>
-    <message>
         <location filename="../src/marketplacewidget.cpp" line="252"/>
         <location filename="../src/marketplacewidget.cpp" line="325"/>
         <source>Status:</source>
         <translation>Durum:</translation>
     </message>
     <message>
-        <location filename="../src/marketplacewidget.cpp" line="293"/>
-        <source>❌ Cancel Offer</source>
-        <translation>❌ Teklifi iptal et</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="297"/>
-        <source>✏️ Update Offer</source>
-        <translation>✏️ Teklifi güncelle</translation>
-    </message>
-    <message>
         <location filename="../src/marketplacewidget.cpp" line="318"/>
         <source>Role:</source>
         <translation>Rol:</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="364"/>
-        <source>✅ Complete Trade</source>
-        <translation>✅ Alım satımı tamamla</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="368"/>
-        <source>⚠️ Open Dispute</source>
-        <translation>⚠️ Anlaşmazlık aç</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="372"/>
-        <source>🔍 View Details</source>
-        <translation>🔍 Ayrıntıları görüntüle</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="390"/>
@@ -7293,11 +6720,6 @@ Hedef adresi girin:</translation>
         <location filename="../src/marketplacewidget.cpp" line="409"/>
         <source>&lt;b&gt;Rating Distribution:&lt;/b&gt;</source>
         <translation>&lt;b&gt;Değerlendirme dağılımı:&lt;/b&gt;</translation>
-    </message>
-    <message>
-        <location filename="../src/marketplacewidget.cpp" line="415"/>
-        <source>🔍 View Other User&apos;s Reputation</source>
-        <translation>🔍 Başka bir kullanıcının itibarını görüntüle</translation>
     </message>
     <message>
         <location filename="../src/marketplacewidget.cpp" line="529"/>
@@ -7409,6 +6831,81 @@ Hedef adresi girin:</translation>
         <location filename="../src/marketplacewidget.cpp" line="946"/>
         <source>Accept Offer</source>
         <translation>Teklifi kabul et</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>Gizli adresli yeni cüzdan</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” daha eski bir cüzdan ve yalnızca herkese açık coinleri tutabilir. Dinero aynı anahtardan yeni bir cüzdan oluşturabilir. Bu cüzdan aynı herkese açık coinleri gösterir ve ayrıca gizli bir adresi vardır.
+
+Hiçbir şey gönderilmez ve eski cüzdanınız olduğu gibi kalır.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>Yeni cüzdanın adı</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>Eski cüzdanın parolası</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>Parolası yoksa boş bırakın</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>Yeni cüzdan aynı parolayı alır.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>Yeni cüzdan oluştur</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>Bu adda bir cüzdan zaten var. Başka bir ad seçin.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>Yeni cüzdan oluşturuluyor…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>Parola yanlış. Hiçbir şey değiştirilmedi.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>Yeni cüzdan oluşturulmadı: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” hazır ve açık. Düğümünüz şimdi onun için zinciri okuyor, bu biraz sürebilir. Ardından “%2” ile aynı herkese açık coinleri gösterir ve içinde gizli coin alabilirsiniz.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>Bundan sonra yalnızca yeni cüzdanı kullanın: ikisinden birinden yapılan ödeme diğerinin coinlerini de harcar. Eski cüzdanı saklayın, silmeyin.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>Eski cüzdanın kurtarma kelimeleri yenisi için de geçerlidir.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>Eski cüzdanın kurtarma kelimeleri yok, bu yüzden yenisinin de yok. Dosyasını yedekleyin (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN yalnızca eski cüzdanda kalır: ona eklenen anahtarlara veya sözleşmelere aittir.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
     </message>
 </context>
 <context>
@@ -7530,42 +7027,22 @@ Hedef adresi girin:</translation>
         <translation>Fatura oluşturma başarısız oldu</translation>
     </message>
     <message>
-        <location filename="../src/paymentswidget.cpp" line="505"/>
-        <source>❌ Failed to create invoice</source>
-        <translation>❌ Fatura oluşturulamadı</translation>
-    </message>
-    <message>
         <location filename="../src/paymentswidget.cpp" line="540"/>
         <source>100% ARP</source>
         <translation>%&#xa0;100 ÇRF</translation>
-    </message>
-    <message>
-        <location filename="../src/paymentswidget.cpp" line="542"/>
-        <source>📌 Pure ARP (pre-launch)</source>
-        <translation>📌 Saf çapa referans fiyatı (lansman öncesi)</translation>
     </message>
     <message>
         <location filename="../src/paymentswidget.cpp" line="544"/>
         <source>100% Market</source>
         <translation>%&#xa0;100 piyasa</translation>
     </message>
-    <message>
-        <location filename="../src/paymentswidget.cpp" line="546"/>
-        <source>📈 Market-driven pricing</source>
-        <translation>📈 Piyasa güdümlü fiyatlandırma</translation>
-    </message>
-    <message>
-        <location filename="../src/paymentswidget.cpp" line="553"/>
-        <source>🔄 Blended pricing (transitioning)</source>
-        <translation>🔄 Karma fiyatlandırma (geçiş aşamasında)</translation>
-    </message>
 </context>
 <context>
     <name>PoolPanel</name>
     <message>
         <location filename="../src/poolpanel.cpp" line="120"/>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 Havuz&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Havuz&lt;/h2&gt;</translation>
     </message>
     <message>
         <location filename="../src/poolpanel.cpp" line="126"/>
@@ -8016,6 +7493,18 @@ Hedef adresi girin:</translation>
         <source>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style=&apos;color:#ff6b6b;&apos;&gt;Düğüm geçerli bir onaylanmış harcanmamış bakiye döndürmedi.&lt;/span&gt;</translation>
     </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>Havuzla madencilik yapın</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>Havuzdaki madenciler blokları birlikte arar ve her ödülü herkesin yaptığı işe göre paylaşır. Küçük tutarları sık sık, doğrudan bloktan kendi adresinize alırsınız. Dinero havuzu 10% ücret keser.</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>Havuz madenciliğini ayarla</translation>
+    </message>
 </context>
 <context>
     <name>PrivateCovenantWidget</name>
@@ -8302,11 +7791,6 @@ Zincir verileri silinip yeni bir eşitlemeyle yeniden başlatılsın mı?</trans
         <translation>Var olan bir BIP-39 tohum ifadesinden adlandırılmış bir cüzdan oluştur</translation>
     </message>
     <message>
-        <location filename="../src/walletwizard.cpp" line="1165"/>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Existing wallet names cannot be overwritten from this wizard.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;Yalnızca kurtarma:&lt;/b&gt; Geri yükleme, tohum ifadenizden yeni bir adlandırılmış cüzdan oluşturur.&lt;br&gt;&lt;br&gt;Var olan cüzdan adları bu sihirbazdan üzerine yazılamaz.&lt;br&gt;&lt;br&gt;📱 iOS cüzdanından içe aktarma: 12 sözcüklük tohum ifadenizi aşağıya yalnızca taşıma/kurtarma yaparken girin.</translation>
-    </message>
-    <message>
         <location filename="../src/walletwizard.cpp" line="1174"/>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
         <translation>Tohum ifadenizi aşağıya girin (satır başına bir sözcük ya da tümü tek satırda, boşlukla ayrılmış):</translation>
@@ -8357,13 +7841,13 @@ able
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1241"/>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ Biçim geçerli görünüyor — tam doğrulama İleri &gt; adımında yapılacak</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>Biçim geçerli görünüyor — tam doğrulama İleri &gt; adımında yapılacak</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1244"/>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ Geçersiz tohum ifadesi (12/15/18/21/24 geçerli BIP-39 sözcüğü olmalıdır)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>Geçersiz tohum ifadesi (12/15/18/21/24 geçerli BIP-39 sözcüğü olmalıdır)</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1281"/>
@@ -8395,16 +7879,16 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
 Geçerli bir 12/15/18/21/24 sözcüklü BIP-39 tohum ifadesi girdiğinizi denetleyin.</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;Yalnızca kurtarma için:&lt;/b&gt; ifadenizden yeni bir adlandırılmış cüzdan oluşturulur.&lt;br&gt;&lt;br&gt;Mevcut cüzdanlarınızın yanına eklenir. Hiçbirinin üzerine yazılmaz.&lt;br&gt;&lt;br&gt;📱 iOS cüzdanından aktarım — 12 kelimeyi yalnızca taşıma veya kurtarma için aşağıya girin.</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;Yalnızca kurtarma için:&lt;/b&gt; ifadenizden yeni bir adlandırılmış cüzdan oluşturulur.&lt;br&gt;&lt;br&gt;Mevcut cüzdanlarınızın yanına eklenir. Hiçbirinin üzerine yazılmaz.&lt;br&gt;&lt;br&gt;iOS cüzdanından aktarım — 12 kelimeyi yalnızca taşıma veya kurtarma için aşağıya girin.</translation>
     </message>
     <message>
         <source>Restore Not Complete</source>
         <translation>Kurtarma tamamlanmadı</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ Düğüm kurtarmaya devam ediyor. İlerlemeyi Cüzdan sayfasında izleyin. Yeniden denemeden önce biraz bekleyip cüzdan listesini kontrol edin.</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>Düğüm kurtarmaya devam ediyor. İlerlemeyi Cüzdan sayfasında izleyin. Yeniden denemeden önce biraz bekleyip cüzdan listesini kontrol edin.</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -8491,19 +7975,14 @@ Cüzdanınızın kilidini açmak ve para göndermek için bu parolaya gereksinim
         <translation>Parolayı yeniden girin</translation>
     </message>
     <message>
-        <location filename="../src/walletwizard.cpp" line="1432"/>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; If you forget this password, you&apos;ll need your seed phrase to restore your wallet.</source>
-        <translation>⚠️ &lt;b&gt;Önemli:&lt;/b&gt; Bu parolayı unutursanız cüzdanınızı geri yüklemek için tohum ifadenize gereksinim duyacaksınız.</translation>
-    </message>
-    <message>
         <location filename="../src/walletwizard.cpp" line="1457"/>
-        <source>✅ Passwords match</source>
-        <translation>✅ Parolalar eşleşiyor</translation>
+        <source>Passwords match</source>
+        <translation>Parolalar eşleşiyor</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1460"/>
-        <source>❌ Passwords don&apos;t match</source>
-        <translation>❌ Parolalar eşleşmiyor</translation>
+        <source>Passwords don&apos;t match</source>
+        <translation>Parolalar eşleşmiyor</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="1507"/>
@@ -8534,8 +8013,8 @@ Please try again.</source>
 Lütfen yeniden deneyin.</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;Önemli:&lt;/b&gt; Kurtarma ifadenizi güvende tutun. Kurtarma ifadesi Taproot ve P2MR adreslerinizi ve bunlardaki fonları geri getirir. Yalnızca başka bir kurtarma ifadesinden içe aktarılan P2MR anahtarları için ayrıca cüzdan yedeği gerekir.</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;Önemli:&lt;/b&gt; Kurtarma ifadenizi güvende tutun. Kurtarma ifadesi Taproot ve P2MR adreslerinizi ve bunlardaki fonları geri getirir. Yalnızca başka bir kurtarma ifadesinden içe aktarılan P2MR anahtarları için ayrıca cüzdan yedeği gerekir.</translation>
     </message>
 </context>
 <context>
@@ -8709,13 +8188,13 @@ Lütfen yeniden deneyin.</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="324"/>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ Özel ödemeler arka plan süreci tarafından etkinleştirildi</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>Özel ödemeler arka plan süreci tarafından etkinleştirildi</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="329"/>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 Cüzdan kilitli — özel ödemelere devam etmek için cüzdanın kilidini açın.</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>Cüzdan kilitli — özel ödemelere devam etmek için cüzdanın kilidini açın.</translation>
     </message>
     <message>
         <location filename="../src/shieldedwidget.cpp" line="617"/>
@@ -8892,13 +8371,13 @@ Lütfen yeniden deneyin.</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="214"/>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 Likidite kasası&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;Likidite kasası&lt;/h2&gt;</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="215"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Yenile</translation>
+        <source>Refresh</source>
+        <translation>Yenile</translation>
     </message>
     <message>
         <location filename="../src/vaultpanel.cpp" line="222"/>
@@ -9146,18 +8625,18 @@ Lütfen yeniden deneyin.</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="451"/>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 Yeni bir cüzdan oluştur</translation>
+        <source>Create a new wallet</source>
+        <translation>Yeni bir cüzdan oluştur</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="452"/>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ Tohum ifadesinden acil geri yükleme</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>Tohum ifadesinden acil geri yükleme</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="453"/>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 Taproot tanımlayıcısını içe aktar (gelişmiş)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>Taproot tanımlayıcısını içe aktar (gelişmiş)</translation>
     </message>
     <message>
         <location filename="../src/walletwizard.cpp" line="465"/>
@@ -9269,11 +8748,6 @@ Load a wallet first, or cancel this setup flow and reopen it when you are ready 
 <context>
     <name>dinero::LightningWidget</name>
     <message>
-        <location filename="../src/lightningwidget.cpp" line="49"/>
-        <source>⚡ Lightning Network</source>
-        <translation>⚡ Lightning Network</translation>
-    </message>
-    <message>
         <location filename="../src/lightningwidget.cpp" line="73"/>
         <source>Channel Statistics</source>
         <translation>Kanal istatistikleri</translation>
@@ -9354,15 +8828,6 @@ Load a wallet first, or cancel this setup flow and reopen it when you are ready 
         <translation>Zorla kapat (acil durum)</translation>
     </message>
     <message>
-        <location filename="../src/lightningwidget.cpp" line="136"/>
-        <location filename="../src/lightningwidget.cpp" line="268"/>
-        <location filename="../src/lightningwidget.cpp" line="304"/>
-        <location filename="../src/lightningwidget.cpp" line="361"/>
-        <location filename="../src/lightningwidget.cpp" line="475"/>
-        <source>🔄 Refresh</source>
-        <translation>🔄 Yenile</translation>
-    </message>
-    <message>
         <location filename="../src/lightningwidget.cpp" line="160"/>
         <location filename="../src/lightningwidget.cpp" line="180"/>
         <source>Create Invoice</source>
@@ -9412,11 +8877,6 @@ Load a wallet first, or cancel this setup flow and reopen it when you are ready 
         <location filename="../src/lightningwidget.cpp" line="209"/>
         <source>Invoice will appear here...</source>
         <translation>Fatura burada görünecek...</translation>
-    </message>
-    <message>
-        <location filename="../src/lightningwidget.cpp" line="210"/>
-        <source>📋 Copy Invoice</source>
-        <translation>📋 Faturayı kopyala</translation>
     </message>
     <message>
         <location filename="../src/lightningwidget.cpp" line="212"/>
@@ -9668,21 +9128,6 @@ Bu, zincir üzerinde bir kapanış işlemi oluşturacak.</translation>
         <location filename="../src/lightningwidget.cpp" line="563"/>
         <source>Force Close Channel</source>
         <translation>Kanalı zorla kapat</translation>
-    </message>
-    <message>
-        <location filename="../src/lightningwidget.cpp" line="564"/>
-        <source>⚠️ WARNING: Force closing should only be used in emergencies!
-
-This will broadcast your latest commitment transaction.
-You may lose funds if the peer has a newer state.
-
-Are you absolutely sure?</source>
-        <translation>⚠️ UYARI: Zorla kapatma yalnızca acil durumlarda kullanılmalıdır!
-
-Bu, en son taahhüt işleminizi yayınlayacak.
-Eşin daha yeni bir durumu varsa fon kaybedebilirsiniz.
-
-Kesinlikle emin misiniz?</translation>
     </message>
     <message>
         <location filename="../src/lightningwidget.cpp" line="595"/>
@@ -11083,6 +10528,26 @@ Son atlama — bir düğümün kullanılabilir adresi yoktu.</translation>
         <source>Ban 24 hours</source>
         <translation>24 saat yasakla</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>Kalite</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>Yön</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>Eş</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>Bloklar</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>dinero::qt::dashboard::TopologySection</name>
@@ -11538,10 +11003,6 @@ Kod: %1</translation>
         <translation>Bakiyeyi görmek için cüzdan açın</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>İşlemleri yüklemek için Etkinlik’i açın</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>Boşta</translation>
     </message>
@@ -11826,26 +11287,6 @@ Kod: %1</translation>
         <translation>Özelleştir</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>Etkinlik</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>Son etkinlikler</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>Ağ ve mutabakat</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>Düğüm ve ödüller</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>Bloklar ve kaynaklar</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>Son uyarılar</translation>
     </message>
@@ -12038,10 +11479,6 @@ Kod: %1</translation>
         <translation>Çevrimdışı · Son kontrol %1 · Kilitli fonları içerebilir</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>Son yüklenen · %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>Gezinmeyi daralt</translation>
     </message>
@@ -12056,6 +11493,30 @@ Kod: %1</translation>
     <message>
         <source>Cancel</source>
         <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>Ödemeler ve ödüller</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>Doğrulama</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>Canlı ağ</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>Eşler ve madencilik</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>Coinler ve mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>Düğüm işletimi</translation>
     </message>
 </context>
 <context>
@@ -12782,28 +12243,28 @@ Taproot adresleri geri yüklendi. P2MR fonları için Cüzdan bölümünü açı
         <translation>“%1” cüzdanı geri yüklendi ancak zincir yeniden taranamadı%2. Bakiye ve geçmiş eksik olabilir. Cüzdan bölümünde Cüzdanı yeniden tara’ya tıklayın.</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ Kurtarma tamamlandı. Geçmiş ve P2MR adresleri art arda 20 kullanılmamış adres bulunana kadar kontrol edildi.</translation>
+        <source>Restore complete: this wallet&apos;s history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>Kurtarma tamamlandı. Geçmiş ve P2MR adresleri art arda 20 kullanılmamış adres bulunana kadar kontrol edildi.</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 Kurtarma bitmedi. Geçmişi ve P2MR fonlarını bulmak için cüzdan kilidini açın. O zamana kadar bakiye eksik olabilir.</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>Kurtarma bitmedi. Geçmişi ve P2MR fonlarını bulmak için cüzdan kilidini açın. O zamana kadar bakiye eksik olabilir.</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ Kurtarma sürüyor. Geçmiş ve P2MR fonları aranıyor. Tamamlanana kadar bakiye eksik olabilir.</translation>
+        <source>Restore in progress: finding this wallet&apos;s history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>Kurtarma sürüyor. Geçmiş ve P2MR fonları aranıyor. Tamamlanana kadar bakiye eksik olabilir.</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ Tüm fonlar bulunamadan kurtarma durdu. Cüzdan kilitliyse kilidi açın ve Cüzdanı yeniden tara’ya tıklayın.</translation>
+        <source>The restore stopped before it finished finding this wallet&apos;s funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>Tüm fonlar bulunamadan kurtarma durdu. Cüzdan kilitliyse kilidi açın ve Cüzdanı yeniden tara’ya tıklayın.</translation>
     </message>
     <message>
-        <source>⚠️ This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ Cüzdanın ana P2MR anahtarı yok. Bu P2MR fonları ifadeyle kurtarılamaz. Cüzdan yedeğinden geri yükleyin.</translation>
+        <source>This wallet&apos;s P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>Cüzdanın ana P2MR anahtarı yok. Bu P2MR fonları ifadeyle kurtarılamaz. Cüzdan yedeğinden geri yükleyin.</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ Her şey kurtarılamadı%1. Cüzdan kilitliyse kilidi açın ve Cüzdanı yeniden tara’ya tıklayın.</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>Her şey kurtarılamadı%1. Cüzdan kilitliyse kilidi açın ve Cüzdanı yeniden tara’ya tıklayın.</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -12868,8 +12329,8 @@ Taproot adresleri geri yüklendi. P2MR fonları için Cüzdan bölümünü açı
         <translation>Arka plan hizmetinin başlatılması bekleniyor…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ Arka plan hizmetine bağlanıldı</translation>
+        <source>Connected to daemon</source>
+        <translation>Arka plan hizmetine bağlanıldı</translation>
     </message>
 </context>
 <context>
@@ -12919,7 +12380,105 @@ Taproot adresleri geri yüklendi. P2MR fonları için Cüzdan bölümünü açı
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>En yeni bloklar</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>Blok %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>İşlemler: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>Bu blok size %1 ödedi</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>Sonraki blok</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>Aranıyor</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>Eşitleniyor</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>EŞLER</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>Canlı ağ</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>Ağ hızı</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>Bekleyen ödemeler</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>Blok ödülü</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>Sonraki yarılanma</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>Düğümünüz bekleniyor</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>Eşitleniyor %1%, %2 blok kaldı</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>Daha yeni bloklar aranıyor</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>Güncel</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>BLOK YÜKSEKLİĞİ</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 gelen</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 giden</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>Tüm eşleri göster</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>Düğümünüz</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>Ağ</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>EŞLER</translation>

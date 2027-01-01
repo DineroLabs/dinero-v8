@@ -120,7 +120,7 @@ void PaymentsWidget::setupUi()
     addressEdit->setPlaceholderText("Leave blank for auto-generated");
     invoiceLayout->addWidget(addressEdit, 2, 1);
 
-    createButton = new QPushButton("📄 Create Invoice", this);
+    createButton = new QPushButton("Create Invoice", this);
     createButton->setStyleSheet("background-color: #4CAF50; color: white; padding: 10px; font-weight: bold;");
     invoiceLayout->addWidget(createButton, 3, 0, 1, 2);
 
@@ -146,7 +146,7 @@ void PaymentsWidget::setupUi()
     fiatLayout->addWidget(currencyCombo);
 
     // Favorite/Pin button
-    favoriteButton = new QPushButton("⭐", this);
+    favoriteButton = new QPushButton("★", this);
     favoriteButton->setMaximumWidth(40);
     favoriteButton->setToolTip("Add/Remove from favorites");
     favoriteButton->setStyleSheet("font-size: 16px;");
@@ -154,7 +154,7 @@ void PaymentsWidget::setupUi()
 
     fiatLayout->addStretch();
 
-    buyButton = new QPushButton("💳 Buy DIN", this);
+    buyButton = new QPushButton("Buy DIN", this);
     buyButton->setStyleSheet("background-color: #2196F3; color: white; padding: 8px; font-weight: bold;");
     buyButton->setToolTip("Open MoonPay/Ramp on-ramp in browser");
     fiatLayout->addWidget(buyButton);
@@ -195,7 +195,7 @@ void PaymentsWidget::setupUi()
     qrLabel->setText("No invoice selected");
     qrLayout->addWidget(qrLabel);
 
-    showQrButton = new QPushButton("📱 Show QR Code", this);
+    showQrButton = new QPushButton("Show QR Code", this);
     showQrButton->setEnabled(false);
     qrLayout->addWidget(showQrButton);
 
@@ -214,7 +214,7 @@ void PaymentsWidget::setupUi()
     fiatValueLabel->setStyleSheet("font-weight: bold; color: #2196F3;");
     infoLayout->addWidget(fiatValueLabel);
 
-    checkStatusButton = new QPushButton("🔍 Check Payment Status", this);
+    checkStatusButton = new QPushButton("Check Payment Status", this);
     checkStatusButton->setEnabled(false);
     infoLayout->addWidget(checkStatusButton);
 
@@ -226,7 +226,7 @@ void PaymentsWidget::setupUi()
     // ═══════════════════════════════════════════════════════════════
     // ARP (Anchor Reference Price) Display
     // ═══════════════════════════════════════════════════════════════
-    auto arpGroup = new QGroupBox("📊 Price Reference (ARP)", this);
+    auto arpGroup = new QGroupBox("Price Reference (ARP)", this);
     auto arpLayout = new QHBoxLayout(arpGroup);
 
     // ARP Info
@@ -436,7 +436,7 @@ void PaymentsWidget::appendPaymentRow(const QJsonObject& payment)
     double fiatValue = amount * rate;
     paymentTable->setItem(row, 2, new QTableWidgetItem(formatConvertedAmount(fiatValue, currency)));
 
-    auto statusItem = new QTableWidgetItem("⏳ WAITING");
+    auto statusItem = new QTableWidgetItem("WAITING");
     statusItem->setForeground(QBrush(QColor("#FF9800")));
     paymentTable->setItem(row, 3, statusItem);
 
@@ -460,13 +460,13 @@ void PaymentsWidget::updatePaymentStatus(const QString& address, const QJsonObje
             QColor statusColor;
 
             if (state == "paid" || confirmations >= 1) {
-                statusText = QString("✅ PAID (%1 conf)").arg(confirmations);
+                statusText = QString("PAID (%1 conf)").arg(confirmations);
                 statusColor = QColor("#4CAF50");
             } else if (state == "pending") {
-                statusText = "🔄 PENDING";
+                statusText = "PENDING";
                 statusColor = QColor("#2196F3");
             } else {
-                statusText = "⏳ WAITING";
+                statusText = "WAITING";
                 statusColor = QColor("#FF9800");
             }
 
@@ -492,7 +492,7 @@ void PaymentsWidget::onRpcResult(const QString& method, const QJsonValue& result
     if (method == "payment.watch") {
         if (obj.contains("success") && obj["success"].toBool()) {
             appendPaymentRow(obj);
-            statusLabel->setText("✅ Invoice created: " + obj["subscription_id"].toString());
+            statusLabel->setText("Invoice created: " + obj["subscription_id"].toString());
 
             // Clear input fields
             amountEdit->clear();
@@ -501,7 +501,7 @@ void PaymentsWidget::onRpcResult(const QString& method, const QJsonValue& result
         } else {
             QString error = obj.value("message").toString("Unknown error");
             QMessageBox::warning(this, "Invoice Creation Failed", error);
-            statusLabel->setText("❌ Failed to create invoice");
+            statusLabel->setText("Failed to create invoice");
         }
     }
     else if (method == "payment.status") {
@@ -538,18 +538,18 @@ void PaymentsWidget::onRpcResult(const QString& method, const QJsonValue& result
             if (arpConfidence_ == 0.0) {
                 arpBlendLabel->setText("100% ARP");
                 arpBlendLabel->setStyleSheet("color: #FF9800; font-weight: bold;");
-                arpInfoLabel->setText("📌 Pure ARP (pre-launch)");
+                arpInfoLabel->setText("Pure ARP (pre-launch)");
             } else if (arpConfidence_ >= 0.9) {
                 arpBlendLabel->setText("100% Market");
                 arpBlendLabel->setStyleSheet("color: #4CAF50; font-weight: bold;");
-                arpInfoLabel->setText("📈 Market-driven pricing");
+                arpInfoLabel->setText("Market-driven pricing");
             } else {
                 int arpPct = static_cast<int>((1.0 - arpConfidence_) * 100);
                 int marketPct = static_cast<int>(arpConfidence_ * 100);
                 arpBlendLabel->setText(QString("%1% ARP + %2% Market")
                     .arg(arpPct).arg(marketPct));
                 arpBlendLabel->setStyleSheet("color: #2196F3; font-weight: bold;");
-                arpInfoLabel->setText("🔄 Blended pricing (transitioning)");
+                arpInfoLabel->setText("Blended pricing (transitioning)");
             }
         }
     }
@@ -581,7 +581,7 @@ void PaymentsWidget::onWebSocketEvent(const QString& topic, const QJsonObject& d
             updatePaymentStatus(address, statusUpdate);
 
             // Show notification
-            statusLabel->setText(QString("🔔 Payment received: %1 DIN to %2")
+            statusLabel->setText(QString("Payment received: %1 DIN to %2")
                                .arg(formatDnrAmount(amount))
                                .arg(address.left(16) + "..."));
 
@@ -665,7 +665,7 @@ void PaymentsWidget::onBuyDnr()
 
     QDesktopServices::openUrl(QUrl(url));
 
-    statusLabel->setText(QString("✅ Opening on-ramp for %1 in browser...").arg(currency));
+    statusLabel->setText(QString("Opening on-ramp for %1 in browser...").arg(currency));
 }
 
 void PaymentsWidget::onCurrencyChanged()
@@ -725,7 +725,7 @@ QString PaymentsWidget::getCurrencySymbol(const QString& currency)
         {"USDT", "₮"},
         {"USDC", "$"},
         {"SOL", "◎"},
-        {"BNB", "⚡"},
+        {"BNB", ""},
         {"XRP", "✕"},
         {"ADA", "₳"},
         {"DOGE", ""}  // Display the ticker once, with no ambiguous prefix.
@@ -754,7 +754,7 @@ void PaymentsWidget::populateCurrencyCombo()
 
     // === Favorites Section ===
     if (!favoriteCurrencies_.isEmpty()) {
-        currencyCombo->addItem("⭐ — FAVORITES —", "");
+        currencyCombo->addItem("— FAVORITES —", "");
         currencyCombo->model()->setData(currencyCombo->model()->index(0, 0),
                                         QVariant(0), Qt::UserRole - 1);  // Make non-selectable
 
@@ -788,15 +788,15 @@ void PaymentsWidget::populateCurrencyCombo()
             else if (code == "BTC") { emoji = "₿"; name = "Bitcoin"; }
             else if (code == "ETH") { emoji = "Ξ"; name = "Ethereum"; }
             else if (code == "USDT") { emoji = "₮"; name = "Tether"; }
-            else if (code == "USDC") { emoji = "🔵"; name = "USD Coin"; }
+            else if (code == "USDC") { emoji = "$"; name = "USD Coin"; }
             else if (code == "SOL") { emoji = "◎"; name = "Solana"; }
-            else if (code == "BNB") { emoji = "⚡"; name = "Binance Coin"; }
+            else if (code == "BNB") { name = "Binance Coin"; }
             else if (code == "XRP") { emoji = "✕"; name = "Ripple"; }
             else if (code == "ADA") { emoji = "₳"; name = "Cardano"; }
             else if (code == "DOGE") { name = "Dogecoin"; }
             else continue;
 
-            currencyCombo->addItem(QString("⭐ %1%2 - %3").arg(emoji.isEmpty() ? QString() : emoji + " ", code, name), code);
+            currencyCombo->addItem(QString("★ %1%2 - %3").arg(emoji.isEmpty() ? QString() : emoji + " ", code, name), code);
         }
 
         currencyCombo->insertSeparator(currencyCombo->count());
@@ -834,9 +834,9 @@ void PaymentsWidget::populateCurrencyCombo()
     currencyCombo->addItem("₿ BTC - Bitcoin", "BTC");
     currencyCombo->addItem("Ξ ETH - Ethereum", "ETH");
     currencyCombo->addItem("₮ USDT - Tether", "USDT");
-    currencyCombo->addItem("🔵 USDC - USD Coin", "USDC");
+    currencyCombo->addItem("$ USDC - USD Coin", "USDC");
     currencyCombo->addItem("◎ SOL - Solana", "SOL");
-    currencyCombo->addItem("⚡ BNB - Binance Coin", "BNB");
+    currencyCombo->addItem("BNB - Binance Coin", "BNB");
     currencyCombo->addItem("✕ XRP - Ripple", "XRP");
     currencyCombo->addItem("₳ ADA - Cardano", "ADA");
     currencyCombo->addItem("DOGE - Dogecoin", "DOGE");
@@ -855,7 +855,7 @@ void PaymentsWidget::onToggleFavorite()
         statusLabel->setText(QString("Removed %1 from favorites").arg(current));
     } else {
         favoriteCurrencies_.append(current);
-        favoriteButton->setText("⭐");
+        favoriteButton->setText("★");
         statusLabel->setText(QString("Added %1 to favorites").arg(current));
     }
 

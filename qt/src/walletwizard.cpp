@@ -457,9 +457,9 @@ WelcomePage::WelcomePage(RpcClient* rpc, QWidget* parent)
   auto* choiceLayout = new QVBoxLayout(choiceGroup);
 
   choiceGroup_ = new QButtonGroup(this);
-  auto* radioCreate = new QRadioButton(tr("🆕 Create a new wallet"));
-  auto* radioRestore = new QRadioButton(tr("♻️ Emergency restore from seed phrase"));
-  auto* radioImportTaproot = new QRadioButton(tr("🔑 Import Taproot descriptor (advanced)"));
+  auto* radioCreate = new QRadioButton(tr("Create a new wallet"));
+  auto* radioRestore = new QRadioButton(tr("Emergency restore from seed phrase"));
+  auto* radioImportTaproot = new QRadioButton(tr("Import Taproot descriptor (advanced)"));
 
   choiceGroup_->addButton(radioCreate, PAGE_CREATE_SEED);
   choiceGroup_->addButton(radioRestore, PAGE_RESTORE_SEED);
@@ -801,7 +801,7 @@ CreateSeedPage::CreateSeedPage(ConnectionManager* connMgr, QWidget* parent)
   layout->addWidget(historyProgress_);
   
   // Simple reveal/hide toggle (no press-and-hold)
-  btnReveal_ = new QPushButton(tr("👁️ Reveal Seed"));
+  btnReveal_ = new QPushButton(tr("Reveal Seed"));
   btnReveal_->setStyleSheet("QPushButton { padding: 12px; font-weight: bold; }");
   btnReveal_->setEnabled(false);
   connect(btnReveal_, &QPushButton::clicked, this, &CreateSeedPage::onRevealClicked);
@@ -812,14 +812,14 @@ CreateSeedPage::CreateSeedPage(ConnectionManager* connMgr, QWidget* parent)
   layout->addWidget(btnRetry_);
   
   // Compatibility info
-  compatGroup_ = new QGroupBox(tr("📱 Seed & Address Compatibility"));
+  compatGroup_ = new QGroupBox(tr("Seed & Address Compatibility").replace("&", "&&"));
   auto* compatLayout = new QVBoxLayout(compatGroup_);
   compatGroup_->setStyleSheet("QGroupBox { background: #e7f5ff; padding: 10px; border-radius: 8px; }");
   
   auto* compatInfo = new QLabel(tr(
     "<b>Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.</b><br><br>"
-    "✅ <b>Taproot lane:</b> BIP86 <code>din1p...</code> addresses for mobile-friendly payments<br>"
-    "✅ <b>Quantum-safe lane:</b> purpose 88 P2MR <code>din1r...</code> addresses using ML-DSA-65 in Qt<br><br>"
+    "<b>Taproot lane:</b> BIP86 <code>din1p...</code> addresses for mobile-friendly payments<br>"
+    "<b>Quantum-safe lane:</b> purpose 88 P2MR <code>din1r...</code> addresses using ML-DSA-65 in Qt<br><br>"
     "P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. "
     "Only P2MR keys imported from a separate seed need a wallet backup."
   ));
@@ -828,7 +828,7 @@ CreateSeedPage::CreateSeedPage(ConnectionManager* connMgr, QWidget* parent)
   layout->addWidget(compatGroup_);
   
   // Confirmation checkbox
-  chkCopied_ = new QCheckBox(tr("✅ I have written down my seed phrase on paper"));
+  chkCopied_ = new QCheckBox(tr("I have written down my seed phrase on paper"));
   chkCopied_->setStyleSheet("QCheckBox { font-weight: bold; }");
   chkCopied_->setEnabled(false);
   layout->addWidget(chkCopied_);
@@ -969,7 +969,7 @@ void CreateSeedPage::onGenerateSeed() {
   if (rpcPending_ || oldSnapshotBlocked_) return;
   creationRetryTimer_->stop();
   if (!connMgr_) {
-    lblSeed_->setText(tr("❌ Error: Connection manager not available"));
+    lblSeed_->setText(tr("Error: Connection manager not available"));
     return;
   }
   
@@ -983,12 +983,12 @@ void CreateSeedPage::onGenerateSeed() {
   historyProgress_->setVisible(true);
   lblSeed_->setProperty("actualSeed", QString());
   btnReveal_->setEnabled(false);
-  btnReveal_->setText(tr("👁️ Reveal Seed"));
+  btnReveal_->setText(tr("Reveal Seed"));
   btnRetry_->setVisible(false);
 
   const QString walletName = currentWizardWalletName(wizard());
   if (walletName.isEmpty()) {
-    lblSeed_->setText(tr("❌ Error: Wallet name is missing. Go back and choose a wallet name first."));
+    lblSeed_->setText(tr("Error: Wallet name is missing. Go back and choose a wallet name first."));
     lblSeed_->setStyleSheet("QLabel { color: #ff6b6b; background: #ffe3e3; padding: 20px; }");
     return;
   }
@@ -1137,7 +1137,7 @@ void CreateSeedPage::onGenerateSeed() {
               const QString exportError = exportPayload.value("error").toString().trimmed();
               QString rollbackError;
               rollbackProvisionedWallet(wizard(), &rollbackError);
-              lblSeed_->setText(tr("❌ Error: Wallet was created, but no seed phrase was returned.") + "\n\n"
+              lblSeed_->setText(tr("Error: Wallet was created, but no seed phrase was returned.") + "\n\n"
                                 + (exportError.isEmpty()
                                    ? tr("Mnemonic export fallback also returned no seed.")
                                    : exportError)
@@ -1177,7 +1177,7 @@ void CreateSeedPage::onGenerateSeed() {
             if (!alive) return;
             QString rollbackError;
             rollbackProvisionedWallet(wizard(), &rollbackError);
-            lblSeed_->setText(tr("❌ Error: Wallet was created, but no seed phrase was returned.") + "\n\n"
+            lblSeed_->setText(tr("Error: Wallet was created, but no seed phrase was returned.") + "\n\n"
                               + tr("Mnemonic export fallback failed: %1").arg(exportError)
                               + (rollbackError.isEmpty()
                                  ? QString()
@@ -1225,7 +1225,7 @@ void CreateSeedPage::setSeedVisible(bool visible) {
   if (seed.isEmpty()) {
     seedVisible_ = false;
     lblSeed_->setText(tr("[Seed phrase unavailable]"));
-    btnReveal_->setText(tr("👁️ Reveal Seed"));
+    btnReveal_->setText(tr("Reveal Seed"));
     btnReveal_->setEnabled(false);
     return;
   }
@@ -1233,10 +1233,10 @@ void CreateSeedPage::setSeedVisible(bool visible) {
   seedVisible_ = visible;
   if (seedVisible_) {
     lblSeed_->setText(formatSeedPhrase(seed));
-    btnReveal_->setText(tr("🙈 Hide Seed"));
+    btnReveal_->setText(tr("Hide Seed"));
   } else {
     lblSeed_->setText(tr("[Seed hidden. Click Reveal Seed]"));
-    btnReveal_->setText(tr("👁️ Reveal Seed"));
+    btnReveal_->setText(tr("Reveal Seed"));
   }
 }
 
@@ -1374,9 +1374,9 @@ RestoreSeedPage::RestoreSeedPage(QWidget* parent) : QWizardPage(parent) {
   
   // Compatibility info at top
   auto* compatInfo = new QLabel(tr(
-    "⚠️ <b>Recovery only:</b> Restore creates a new named wallet from your seed phrase.<br><br>"
+    "<b>Recovery only:</b> Restore creates a new named wallet from your seed phrase.<br><br>"
     "Restoring creates a new wallet next to your existing ones. Nothing is overwritten.<br><br>"
-    "📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering."
+    "Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering."
   ));
   compatInfo->setWordWrap(true);
   compatInfo->setStyleSheet("QLabel { background: #e7f5ff; padding: 10px; border-radius: 4px; }");
@@ -1451,10 +1451,10 @@ void RestoreSeedPage::onSeedChanged() {
   }
   
   if (validateBIP39Seed(seed)) {
-    lblStatus_->setText(tr("✅ Format looks valid - Full validation on Next >"));
+    lblStatus_->setText(tr("Format looks valid - Full validation on Next >"));
     lblStatus_->setStyleSheet("QLabel { color: #51cf66; font-weight: bold; }");
   } else {
-    lblStatus_->setText(tr("❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)"));
+    lblStatus_->setText(tr("Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)"));
     lblStatus_->setStyleSheet("QLabel { color: #ff6b6b; font-weight: bold; }");
   }
 }
@@ -1499,7 +1499,7 @@ bool RestoreSeedPage::validatePage() {
   if (walletWizard &&
       walletWizard->property("provisionedWalletName").toString() == walletName &&
       walletWizard->property("provisionedMode").toString() == QStringLiteral("restore")) {
-    lblStatus_->setText(QString("✅ Wallet '%1' already restored in this setup session").arg(walletName));
+    lblStatus_->setText(QString("Wallet '%1' already restored in this setup session").arg(walletName));
     return true;
   }
 
@@ -1523,7 +1523,7 @@ bool RestoreSeedPage::validatePage() {
   // Call wallet.restore RPC to actually restore the wallet
   if (walletWizard && walletWizard->rpcClient()) {
     // Show progress
-    lblStatus_->setText(QString("🔄 Restoring wallet '%1'...").arg(walletName));
+    lblStatus_->setText(QString("Restoring wallet '%1'...").arg(walletName));
     
     // Get BIP39 passphrase if provided
     QString passphrase = edtPassphrase_->text();
@@ -1572,17 +1572,17 @@ bool RestoreSeedPage::validatePage() {
             success = true;
             p2mrWarning = restoreReplyWarning(walletName, obj);
             lblStatus_->setText(p2mrWarning.isEmpty()
-                ? QString("✅ Wallet '%1' restored successfully").arg(walletName)
-                : QString("⚠️ Wallet '%1' restored, but not everything was recovered").arg(walletName));
+                ? QString("Wallet '%1' restored successfully").arg(walletName)
+                : QString("Wallet '%1' restored, but not everything was recovered").arg(walletName));
           } else {
             const QString error = obj["error"].toString();
             const auto kind = classifyRestoreError(error);
             nameExists = kind == RestoreErrorKind::NameExists;
             needsFullHistory = kind == RestoreErrorKind::NeedsFullHistory;
             lblStatus_->setText(obj["error_code"].toString() == "snapshot_bootstrap_pending"
-                ? QStringLiteral("⏳ Your node is still loading its starting snapshot. Nothing was changed. "
+                ? QStringLiteral("Your node is still loading its starting snapshot. Nothing was changed. "
                                  "Try the restore again in a few minutes.")
-                : "❌ Restore failed: " + error);
+                : "Restore failed: " + error);
           }
         }
         loop.quit();
@@ -1597,9 +1597,9 @@ bool RestoreSeedPage::validatePage() {
         nameExists = kind == RestoreErrorKind::NameExists;
         needsFullHistory = kind == RestoreErrorKind::NeedsFullHistory;
         lblStatus_->setText(message.contains("still loading its starting snapshot", Qt::CaseInsensitive)
-            ? QStringLiteral("⏳ Your node is still loading its starting snapshot. Nothing was changed. "
+            ? QStringLiteral("Your node is still loading its starting snapshot. Nothing was changed. "
                              "Try the restore again in a few minutes.")
-            : QString("❌ Restore error: %1").arg(message));
+            : QString("Restore error: %1").arg(message));
         loop.quit();
       });
 
@@ -1620,7 +1620,7 @@ bool RestoreSeedPage::validatePage() {
     }
 
     if (!responded) {
-      lblStatus_->setText(tr("⏳ The node is still working on the restore. The Wallet page shows its progress; "
+      lblStatus_->setText(tr("The node is still working on the restore. The Wallet page shows its progress; "
                           "check the wallet list in a moment before trying again."));
     } else if (nameExists) {
       // The daemon created nothing, so there is nothing to roll back. Send the user
@@ -1635,7 +1635,7 @@ bool RestoreSeedPage::validatePage() {
           w->back();
       });
     } else if (needsFullHistory) {
-      lblStatus_->setText("⚠️ " + restoreNeedsFullHistoryText());
+      lblStatus_->setText(restoreNeedsFullHistoryText());
       offerFullHistoryFolder(walletWizard->rpcClient());
     }
     
@@ -1730,7 +1730,7 @@ SetPasswordPage::SetPasswordPage(QWidget* parent) : QWizardPage(parent) {
   layout->addWidget(lblMatch_);
   
   auto* warning = new QLabel(tr(
-    "⚠️ <b>Important:</b> Keep your seed phrase safe. It restores your Taproot and P2MR "
+    "<b>Important:</b> Keep your seed phrase safe. It restores your Taproot and P2MR "
     "addresses; only P2MR keys imported from a separate seed also need a wallet backup."
   ));
   warning->setWordWrap(true);
@@ -1755,10 +1755,10 @@ void SetPasswordPage::onPasswordChanged() {
   // Update match indicator
   if (!confirm.isEmpty()) {
     if (password == confirm) {
-      lblMatch_->setText(tr("✅ Passwords match"));
+      lblMatch_->setText(tr("Passwords match"));
       lblMatch_->setStyleSheet("QLabel { color: #51cf66; }");
     } else {
-      lblMatch_->setText(tr("❌ Passwords don't match"));
+      lblMatch_->setText(tr("Passwords don't match"));
       lblMatch_->setStyleSheet("QLabel { color: #ff6b6b; }");
     }
   } else {
@@ -1781,7 +1781,7 @@ QString SetPasswordPage::calculatePasswordStrength(const QString& password) {
   QString color;
   
   if (score < 3) {
-    strength = "Weak ⚠️";
+    strength = "Weak";
     color = "#ff6b6b";
   } else if (score < 5) {
     strength = "Fair";
@@ -1790,7 +1790,7 @@ QString SetPasswordPage::calculatePasswordStrength(const QString& password) {
     strength = "Good";
     color = "#51cf66";
   } else {
-    strength = "Strong ✅";
+    strength = "Strong";
     color = "#51cf66";
   }
   
@@ -1837,7 +1837,7 @@ CompletionPage::CompletionPage(RpcClient* rpc, QWidget* parent)
   
   auto* layout = new QVBoxLayout;
   
-  auto* success = new QLabel(tr("✅ Your wallet setup has completed."));
+  auto* success = new QLabel(tr("Your wallet setup has completed."));
   success->setStyleSheet("QLabel { font-size: 16px; font-weight: bold; color: #51cf66; margin-bottom: 20px; }");
   layout->addWidget(success);
   
@@ -1905,7 +1905,7 @@ void CompletionPage::initializePage() {
   // Get data from previous pages
   auto* wizard = qobject_cast<WalletWizard*>(this->wizard());
   if (!wizard) {
-    lblStatus_->setText(tr("❌ Error: Wizard not found"));
+    lblStatus_->setText(tr("Error: Wizard not found"));
     return;
   }
 
@@ -1915,7 +1915,7 @@ void CompletionPage::initializePage() {
   auto* passwordPage = qobject_cast<SetPasswordPage*>(wizard->page(WalletWizard::Page_SetPassword));
 
   if (!createPage || !restorePage || !passwordPage) {
-    lblStatus_->setText(tr("❌ Error: Pages not found"));
+    lblStatus_->setText(tr("Error: Pages not found"));
     return;
   }
 
@@ -1936,7 +1936,7 @@ void CompletionPage::initializePage() {
     }
 
     if (fingerprint.isEmpty() || firstAddress.isEmpty()) {
-      lblStatus_->setText(tr("❌ Wallet restore failed"));
+      lblStatus_->setText(tr("Wallet restore failed"));
       return;
     }
   } else {
@@ -1948,7 +1948,7 @@ void CompletionPage::initializePage() {
     }
 
     if (fingerprint.isEmpty() || firstAddress.isEmpty()) {
-      lblStatus_->setText(tr("❌ Wallet creation failed"));
+      lblStatus_->setText(tr("Wallet creation failed"));
       return;
     }
   }
@@ -1977,14 +1977,14 @@ void CompletionPage::initializePage() {
   const bool creationAddressesReady = isRestore || createPage->property("addressesReady").toBool();
   const bool orchardDeferred = !isRestore && createPage->property("orchardDeferred").toBool();
   const bool p2mrReady = !createPage->property("firstP2mrAddress").toString().isEmpty();
-  lblStatus_->setText(QString("✅ Wallet '%1' %2. Encrypting...")
+  lblStatus_->setText(QString("Wallet '%1' %2. Encrypting...")
                         .arg(walletDisplayName, walletAction));
 
   // Get password and encrypt wallet automatically
   QString password = passwordPage->getPassword();
 
   if (password.isEmpty()) {
-    lblStatus_->setText(tr("❌ No password provided"));
+    lblStatus_->setText(tr("No password provided"));
     return;
   }
 
@@ -2011,20 +2011,20 @@ void CompletionPage::initializePage() {
         if (!result.isObject()) {
           QObject::disconnect(*resultConn);
           QObject::disconnect(*errorConn);
-          lblStatus_->setText(QString("⚠️ Wallet %1 but encryption returned invalid response.").arg(walletAction));
+          lblStatus_->setText(QString("Wallet %1 but encryption returned invalid response.").arg(walletAction));
           return;
         }
 
         const auto obj = result.toObject();
         if (obj.contains("success") && obj["success"].toBool()) {
-          lblStatus_->setText(QString("✅ Wallet %1 and encrypted. Unlocking...").arg(walletAction));
+          lblStatus_->setText(QString("Wallet %1 and encrypted. Unlocking...").arg(walletAction));
           // Keep wallet open by default after setup. User can lock manually.
           rpc_->walletUnlock(password, 0);
         } else {
           const QString error = obj.contains("error") ? obj["error"].toString() : "Unknown error";
           QObject::disconnect(*resultConn);
           QObject::disconnect(*errorConn);
-          lblStatus_->setText(QString("⚠️ Wallet %1 but encryption failed: %2").arg(walletAction, error));
+          lblStatus_->setText(QString("Wallet %1 but encryption failed: %2").arg(walletAction, error));
         }
         return;
       }
@@ -2035,7 +2035,7 @@ void CompletionPage::initializePage() {
 
         if (result.isObject() && result.toObject().contains("error")) {
           const QString rawError = result.toObject().value("error").toString();
-          lblStatus_->setText(QString("⚠️ Wallet %1 and encrypted, but unlock failed: %2")
+          lblStatus_->setText(QString("Wallet %1 and encrypted, but unlock failed: %2")
             .arg(walletAction, normalizeUnlockError(rawError)));
           return;
         }
@@ -2043,9 +2043,9 @@ void CompletionPage::initializePage() {
         if (orchardDeferred && p2mrReady) {
           lblStatus_->setText(tr("Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available."));
         } else if (!creationAddressesReady) {
-          lblStatus_->setText(QString("⚠️ Wallet %1 and unlocked, but a receive address is still missing. Check Wallet for Taproot and P2MR, then open Shielded → Orchard → Set up Orchard account after history verification finishes.").arg(walletAction));
+          lblStatus_->setText(QString("Wallet %1 and unlocked, but a receive address is still missing. Check Wallet for Taproot and P2MR, then open Shielded → Orchard → Set up Orchard account after history verification finishes.").arg(walletAction));
         } else {
-          lblStatus_->setText(QString("✅ Wallet %1, encrypted, and unlocked.").arg(walletAction));
+          lblStatus_->setText(QString("Wallet %1, encrypted, and unlocked.").arg(walletAction));
         }
       }
     });
@@ -2061,9 +2061,9 @@ void CompletionPage::initializePage() {
       QObject::disconnect(*errorConn);
 
       if (method == "wallet.encrypt") {
-        lblStatus_->setText(QString("⚠️ Wallet %1 but encryption failed: %2").arg(walletAction, message));
+        lblStatus_->setText(QString("Wallet %1 but encryption failed: %2").arg(walletAction, message));
       } else {
-        lblStatus_->setText(QString("⚠️ Wallet %1 and encrypted, but unlock failed: %2")
+        lblStatus_->setText(QString("Wallet %1 and encrypted, but unlock failed: %2")
           .arg(walletAction, normalizeUnlockError(message)));
       }
     });
@@ -2188,7 +2188,7 @@ ImportTaprootPage::ImportTaprootPage(ConnectionManager* connMgr, QWidget* parent
   // Warning banner
   auto* warning = new QLabel(tr(
     "<p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'>"
-    "⚠️ <b>Advanced Feature:</b> Only use this if you have a Taproot descriptor "
+    "<b>Advanced Feature:</b> Only use this if you have a Taproot descriptor "
     "(e.g., from mining setup or another wallet). For most users, restoring from "
     "a seed phrase is recommended.</p>"
   ));

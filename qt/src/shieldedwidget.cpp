@@ -350,12 +350,12 @@ void ShieldedWidget::updateFundMovingUi() {
         return;
     }
     if (shieldedActive_ && walletUnlocked_) {
-        statusBanner_->setText(tr("✅ Private payments enabled by the daemon"));
+        statusBanner_->setText(tr("Private payments enabled by the daemon"));
         statusBanner_->setStyleSheet(
             "QLabel { padding: 8px 12px; border-radius: 6px; background: #2d4a32; "
             "color: #b8e0bf; font-weight: 600; }");
     } else if (shieldedActive_) {
-        statusBanner_->setText(tr("🔒 Wallet is locked — unlock wallet to continue with private payments."));
+        statusBanner_->setText(tr("Wallet is locked — unlock wallet to continue with private payments."));
         statusBanner_->setStyleSheet(
             "QLabel { padding: 8px 12px; border-radius: 6px; background: #4a402d; "
             "color: #e0d2b8; font-weight: 600; }");

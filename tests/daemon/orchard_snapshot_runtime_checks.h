@@ -133,8 +133,9 @@ struct OrchardSnapshotStoreTestAccess {
         std::lock_guard<AnnotatedRecursiveMutex> lock(mutex);
         return OrchardSnapshotStore::Install(mutex,db,token,files,headers,file,stop);
     }
-    static auto Restore(AnnotatedRecursiveMutex& mutex,const ChainDB& db,const consensus::HeaderChainSelector& headers) {
-        std::lock_guard<AnnotatedRecursiveMutex> lock(mutex);return OrchardSnapshotStore::Restore(mutex,db,headers);
+    static auto Restore(AnnotatedRecursiveMutex& mutex,const ChainDB& db,const consensus::HeaderChainSelector& headers,
+        consensus::OrchardSnapshotStop stop = {},const std::function<void(uint64_t,uint64_t)>& progress = {}) {
+        std::lock_guard<AnnotatedRecursiveMutex> lock(mutex);return OrchardSnapshotStore::Restore(mutex,db,headers,stop,progress);
     }
     static auto RestoreRetained(AnnotatedRecursiveMutex& mutex,const ChainDB& db,
         const consensus::HeaderChainSelector& headers,const auto& previous) {
@@ -2223,6 +2224,9 @@ TEST(OrchardActivationOrigin, FirstBlockIsVerifiedFromEmptyAndStreamingStateMatc
     // A block must not read back what the blocks before it wrote: on a long
     // chain the wallet then waits for its private coins after every start.
     EXPECT_EQ(owner->SpoolPagesRead(),0u);
+    // Nor fetch the same few catalog nodes again for every coin it looks up
+    // (about 60 here; 248 when each use is a fetch).
+    EXPECT_GT(owner->NodesFetched(),0u);EXPECT_LT(owner->NodesFetched(),120u);
     EXPECT_EQ(owner->State(),source.f.db.getOrchardState().value());
     const auto catalog=source.f.db.getOrchardCatalogState(suffix.back().Header().GetHash());ASSERT_TRUE(catalog.ok());
     EXPECT_EQ(owner->Catalog().Encode(),*catalog);EXPECT_NO_THROW(owner->Finish());
@@ -2246,6 +2250,27 @@ TEST(OrchardActivationOrigin, HistorySetsMatchTheSnapshotCalculationInAnyOrderOf
     }
     EXPECT_GT(section.nullifiers.size(),300u);EXPECT_GT(section.anchors.size(),150u);EXPECT_EQ(history.Sets().anchor_references,300u);
     EXPECT_ANY_THROW(history.AddBlock({section.nullifiers[5]},anchor));
+}
+TEST(OrchardActivationOrigin, RecentNodesGiveTheirOwnBytesAndForgetTheOldestFirst){
+    OrchardRecentNodes nodes;std::map<uint256,std::string> all;
+    const auto id=[](uint32_t n){uint256 h;for(unsigned i=0;i<4;++i)h.data[i+9]=uint8_t(n>>(8*i));return h;}; // same first 8 bytes: one bucket
+    EXPECT_EQ(nodes.Find(id(1)),nullptr);
+    const auto most=uint32_t(OrchardRecentNodes::Most);
+    const auto name=[](uint32_t n){uint256 h;for(unsigned i=0;i<4;++i)h.data[i]=uint8_t(n>>(8*i));return h;};
+    for(uint32_t n=0;n<most;++n)nodes.Keep(name(n),"node "+std::to_string(n));
+    ASSERT_TRUE(nodes.Find(name(0)));EXPECT_EQ(*nodes.Find(name(0)),"node 0");
+    for(uint32_t n=most;n<2*most;++n){
+        ASSERT_TRUE(nodes.Find(name(7)));EXPECT_EQ(*nodes.Find(name(7)),"node 7"); // in use, so it stays
+        nodes.Keep(name(n),"node "+std::to_string(n));
+        ASSERT_LE(nodes.Size(),2*OrchardRecentNodes::Most);
+    }
+    for(uint32_t n=2*most;n<3*most;++n){(void)nodes.Find(name(7));nodes.Keep(name(n),"node "+std::to_string(n));}
+    EXPECT_LE(nodes.Size(),2*OrchardRecentNodes::Most);
+    ASSERT_TRUE(nodes.Find(name(7)));EXPECT_EQ(*nodes.Find(name(7)),"node 7");
+    EXPECT_EQ(nodes.Find(name(8)),nullptr);ASSERT_TRUE(nodes.Find(name(3*most-1)));
+    EXPECT_EQ(*nodes.Find(name(3*most-1)),"node "+std::to_string(3*most-1));
+    for(uint32_t n=0;n<100;++n){all[id(n)]="same bucket "+std::to_string(n);nodes.Keep(id(n),all[id(n)]);}
+    for(const auto& [key,bytes]:all){ASSERT_TRUE(nodes.Find(key));EXPECT_EQ(*nodes.Find(key),bytes);}
 }
 TEST(OrchardActivationOrigin, MissingFirstBlockForeignTargetAndIncompleteFinishFailClosed){
     using namespace consensus;using Access=OrchardSnapshotStoreTestAccess;
@@ -2622,6 +2647,18 @@ TEST(OrchardPhoneHistory, SequentialBodiesExtendWithoutSkippingAndReadyDataIsNot
     {std::lock_guard lock(mutex);target=Download::Target{102,103,second->Header().GetHash(),storage::catalog::Hash(*b),first->Header().GetHash()};}
     ASSERT_TRUE(request(*second));ASSERT_TRUE(host.Enqueue({"archive",71,0},second->WireBytes()));ASSERT_TRUE(ready());
     auto complete=host.Ready();ASSERT_TRUE(complete);EXPECT_EQ(complete->Body(102),first->WireBytes());EXPECT_EQ(complete->Body(103),second->WireBytes());
+    // The work file holds the bodies and nothing else: an index beside them
+    // took longer for each block than reading the block itself.
+    int kept=0,index=0;
+    for(const auto& entry:std::filesystem::directory_iterator(source.f.path.parent_path())){
+        if(entry.path().filename().string().rfind("dno-spool-",0)!=0)continue;
+        sqlite3* db=nullptr;sqlite3_stmt* row=nullptr;
+        ASSERT_EQ(sqlite3_open_v2((entry.path()/"records.sqlite").string().c_str(),&db,SQLITE_OPEN_READONLY,nullptr),SQLITE_OK);
+        ASSERT_EQ(sqlite3_prepare_v2(db,"SELECT k FROM records",-1,&row,nullptr),SQLITE_OK);
+        while(sqlite3_step(row)==SQLITE_ROW){const char space=*static_cast<const char*>(sqlite3_column_blob(row,0));kept+=space=='b';index+=space=='i';}
+        sqlite3_finalize(row);sqlite3_close(db);
+    }
+    EXPECT_EQ(kept,2);EXPECT_EQ(index,0);
     // A retained earlier DATA view cannot silently acquire a later target.
     EXPECT_ANY_THROW(prefix->Body(103));EXPECT_EQ(host.Observe().verified_height,103u);
     {std::lock_guard lock(mutex);target->catalog.data[0]^=1;}
@@ -3271,7 +3308,18 @@ TEST(OrchardSnapshotRuntime, RealRegtestActivationFullAndCompactImportReopenAndF
         // authenticate and restore that durable base for both profiles.
         MutableParams().state_commitment_burial_depth=1;
         installed.full.reset();installed.compact.reset();db.close();ASSERT_EQ(db.init(database_path),Status::Ok);
-        auto restored=Access::Restore(mutex,db,headers);
+        // A node that is asked to stop while it starts leaves the restore, before
+        // it or in the middle of the reading, and the next one is complete.
+        const auto proof_bytes=storage::ReadOrchardSnapshotBase(db)->proof_bytes;
+        for(const bool reading:{false,true}) {
+            std::atomic<bool> stopped{!reading};uint64_t read=0;
+            EXPECT_THROW(Access::Restore(mutex,db,headers,OrchardSnapshotStop(stopped),
+                [&](uint64_t done,uint64_t total){EXPECT_EQ(total,proof_bytes);read=done;stopped=true;}),std::runtime_error);
+            EXPECT_EQ(read>0,reading);
+        }
+        uint64_t read=0;
+        auto restored=Access::Restore(mutex,db,headers,{},[&](uint64_t done,uint64_t){EXPECT_GT(done,read);read=done;});
+        EXPECT_EQ(read,proof_bytes);
         {
             auto repeated=Access::RestoreRetained(mutex,db,headers,restored);
             EXPECT_EQ(repeated.reads.baseline,restored.reads.baseline);

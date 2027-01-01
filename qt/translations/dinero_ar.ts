@@ -291,10 +291,6 @@
         <translation>افتح محفظة لعرض رصيدك</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>افتح «النشاط» لتحميل المعاملات</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>خامل</translation>
     </message>
@@ -575,26 +571,6 @@
         <translation>تخصيص</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>النشاط</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>النشاط الأخير</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>الشبكة والإجماع</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>العقدة والمكافآت</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>الكتل والموارد</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>التنبيهات الأخيرة</translation>
     </message>
@@ -787,10 +763,6 @@
         <translation>غير متصل · آخر تحقق %1  ·  قد يشمل أموالًا مقفلة</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>آخر ما تم تحميله   ·   %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>طيّ قائمة التنقل</translation>
     </message>
@@ -801,6 +773,105 @@
     <message>
         <source>Close</source>
         <translation>إغلاق</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>إلغاء</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>المدفوعات والمكافآت</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>التحقق</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>الشبكة مباشرة</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>النظراء والتعدين</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>العملات وmempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>تشغيل العقدة</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>محفظة جديدة بعنوان خاص</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>“%1” محفظة قديمة ولا يمكنها أن تحوي سوى العملات العامة. يستطيع Dinero إنشاء محفظة جديدة من المفتاح نفسه. وهي تعرض العملات العامة نفسها ولها عنوان خاص أيضًا.
+
+لا يُرسل أي شيء، وتبقى محفظتك القديمة كما هي.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>اسم المحفظة الجديدة</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>كلمة مرور المحفظة القديمة</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>اتركه فارغًا إذا لم تكن لها كلمة مرور</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>تحصل المحفظة الجديدة على كلمة المرور نفسها.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>إنشاء محفظة جديدة</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>توجد محفظة بهذا الاسم بالفعل. اختر اسمًا آخر.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>جارٍ إنشاء المحفظة الجديدة…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>كلمة المرور غير صحيحة. لم يتغير شيء.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>لم تُنشأ المحفظة الجديدة: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>“%1” جاهزة ومفتوحة. تقرأ عقدتك السلسلة من أجلها الآن، وقد يستغرق ذلك بعض الوقت. بعد ذلك تعرض العملات العامة نفسها التي في “%2”، ويمكنك استلام العملات الخاصة فيها.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>من الآن فصاعدًا استخدم المحفظة الجديدة فقط: أي دفعة من إحداهما تنفق عملات الأخرى أيضًا. احتفظ بالمحفظة القديمة ولا تحذفها.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>كلمات الاسترداد للمحفظة القديمة صالحة للجديدة أيضًا.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>ليست للمحفظة القديمة كلمات استرداد، لذلك ليست للجديدة كلمات أيضًا. انسخ ملفها احتياطيًا (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>يبقى %1 DIN في المحفظة القديمة فقط: فهي تخص مفاتيح أو عقودًا أُضيفت إليها.</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -988,8 +1059,8 @@
         <translation>جارٍ الاتصال...</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 توافق عبارة الاسترداد والعناوين</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>توافق عبارة الاسترداد والعناوين</translation>
     </message>
     <message>
         <source>Connected</source>
@@ -1010,10 +1081,6 @@
     <message>
         <source>Receive</source>
         <translation>استلام</translation>
-    </message>
-    <message>
-        <source>Activity</source>
-        <translation>النشاط</translation>
     </message>
     <message>
         <source>Close</source>
@@ -1056,8 +1123,8 @@
         <translation>مشكلة في الاتصال</translation>
     </message>
     <message>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 جارٍ إعادة محاولة فحص سلسلة الكتل...</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>جارٍ إعادة محاولة فحص سلسلة الكتل...</translation>
     </message>
     <message>
         <source>Daemon stopped</source>
@@ -1132,14 +1199,6 @@
         <translation>تشفير المحفظة</translation>
     </message>
     <message>
-        <source>Network Info</source>
-        <translation>معلومات الشبكة</translation>
-    </message>
-    <message>
-        <source>v7 Consensus Health</source>
-        <translation>سلامة الإجماع في v7</translation>
-    </message>
-    <message>
         <source>Utreexo Validation</source>
         <translation>التحقق من صحة Utreexo</translation>
     </message>
@@ -1178,18 +1237,6 @@
     <message>
         <source>Latest Blocks</source>
         <translation>أحدث الكتل</translation>
-    </message>
-    <message>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>أحدث الكتل من عقدتك. انقر نقرًا مزدوجًا على كتلة لفتحها في المستكشف.</translation>
-    </message>
-    <message>
-        <source>Open Explorer</source>
-        <translation>فتح المستكشف</translation>
-    </message>
-    <message>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>البحث في الكتل والمعاملات والعناوين في نافذة منفصلة.</translation>
     </message>
     <message>
         <source>Node operation</source>
@@ -1252,12 +1299,8 @@
         <translation>لا توجد معاملات معلّقة في هذه العقدة المحلية</translation>
     </message>
     <message>
-        <source>🌐 Peers</source>
-        <translation>🌐 النظراء</translation>
-    </message>
-    <message>
-        <source>0 peers</source>
-        <translation>عدد النظراء: 0</translation>
+        <source>Peers</source>
+        <translation>النظراء</translation>
     </message>
     <message>
         <source>Observed through this local node's P2P connection.
@@ -1278,24 +1321,20 @@ Shows — for peers on older builds that do not report it.</source>
         <translation>مكافآت التعدين الخاصة بي</translation>
     </message>
     <message>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ التنبيهات الأخيرة</translation>
+        <source>Recent Alerts</source>
+        <translation>التنبيهات الأخيرة</translation>
     </message>
     <message>
         <source>No recent alerts</source>
         <translation>لا توجد تنبيهات حديثة</translation>
     </message>
     <message>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 تصدير المقاييس (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>تصدير المقاييس (JSON/CSV)</translation>
     </message>
     <message>
         <source>Overview</source>
         <translation>نظرة عامة</translation>
-    </message>
-    <message>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 إعادة فحص المحفظة</translation>
     </message>
     <message>
         <source>If balance/history looks wrong, rescan blockchain for this wallet.</source>
@@ -1314,12 +1353,8 @@ Shows — for peers on older builds that do not report it.</source>
         <translation>حول توافق عبارة الاسترداد</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;احتفظ بنسخة احتياطية من المحفظة وعبارة الاسترداد.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;عبارة الاسترداد BIP39&lt;/b&gt; تستعيد عناوين BIP86 Taproot ‏(&lt;code&gt;din1p...&lt;/code&gt;) في محافظ الحاسوب والهاتف المتوافقة. تستخدم عناوين &lt;b&gt;P2MR&lt;/b&gt; ‏(&lt;code&gt;din1r...&lt;/code&gt;) مفاتيح مقاومة للحوسبة الكمومية مشتقة من العبارة نفسها، لذا فإن استرداد العبارة يعيد تلك العناوين وأموالها. يستمر فحص عناوين P2MR عند الاسترداد حتى العثور على 20 عنوانًا غير مستخدم على التوالي. وحدها مفاتيح P2MR المستوردة من عبارة منفصلة لا تشملها هذه العبارة، فاحتفظ بنسخة احتياطية من المحفظة لاستردادها.&lt;br&gt;&lt;br&gt;✅ الحاسوب (محفظة Qt) - عقدة كاملة وتعدين ودعم Taproot واستلام وإنفاق عبر P2MR المقاوم للحوسبة الكمومية&lt;br&gt;✅ الهاتف - مدفوعات Taproot المتوافقة مع عبارة الاسترداد في التطبيقات المدعومة</translation>
-    </message>
-    <message>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 نسخ عبارة الاسترداد احتياطيًا / الاسترداد على الهاتف</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;احتفظ بنسخة احتياطية من المحفظة وعبارة الاسترداد.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;عبارة الاسترداد BIP39&lt;/b&gt; تستعيد عناوين BIP86 Taproot ‏(&lt;code&gt;din1p...&lt;/code&gt;) في محافظ الحاسوب والهاتف المتوافقة. تستخدم عناوين &lt;b&gt;P2MR&lt;/b&gt; ‏(&lt;code&gt;din1r...&lt;/code&gt;) مفاتيح مقاومة للحوسبة الكمومية مشتقة من العبارة نفسها، لذا فإن استرداد العبارة يعيد تلك العناوين وأموالها. يستمر فحص عناوين P2MR عند الاسترداد حتى العثور على 20 عنوانًا غير مستخدم على التوالي. وحدها مفاتيح P2MR المستوردة من عبارة منفصلة لا تشملها هذه العبارة، فاحتفظ بنسخة احتياطية من المحفظة لاستردادها.&lt;br&gt;&lt;br&gt;الحاسوب (محفظة Qt) - عقدة كاملة وتعدين ودعم Taproot واستلام وإنفاق عبر P2MR المقاوم للحوسبة الكمومية&lt;br&gt;الهاتف - مدفوعات Taproot المتوافقة مع عبارة الاسترداد في التطبيقات المدعومة</translation>
     </message>
     <message>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
@@ -1454,8 +1489,8 @@ Select private/transparent on the Send tab.</source>
         <translation>العقود قواعد إنفاق قابلة للبرمجة ترتبط بأموالك. تقفل الخزائن الأموال وفق قالب محدد. ترفع الأقفال الزمنية القيد بعد مدة معينة. يمكنك هنا إنشاء القيود التعاقدية العلنية وتمويلها وتتبعها والإنفاق منها. تتطلب القيود العلنية واصف استرداد مطابقًا. تُسترد القيود الخاصة من سندات التمويل المشفّرة وتتطلب تفعيلًا منفصلًا على الشبكة.</translation>
     </message>
     <message>
-        <source>📤 Send / Convert</source>
-        <translation>📤 إرسال / تحويل</translation>
+        <source>Send / Convert</source>
+        <translation>إرسال / تحويل</translation>
     </message>
     <message>
         <source>Public payments use transparent funds. Private payments and conversions open the Shielded composer, subject to network activation. Covenants currently use public or private funds through their respective covenant controls.</source>
@@ -1698,9 +1733,9 @@ Amounts and recipients are public. Choose Private covenants for payments to one 
         <translation>التعدين</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ التعدين&lt;/h2&gt;&lt;p&gt;&lt;b&gt;استخدام برنامج التعدين من سطر الأوامر:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. ولّد عنوانًا في علامة التبويب «المحفظة»&lt;/p&gt;&lt;p&gt;2. شغّل الأمر التالي في الطرفية:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;التعدين&lt;/h2&gt;&lt;p&gt;&lt;b&gt;استخدام برنامج التعدين من سطر الأوامر:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. ولّد عنوانًا في علامة التبويب «المحفظة»&lt;/p&gt;&lt;p&gt;2. شغّل الأمر التالي في الطرفية:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -1946,12 +1981,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>المهام:</translation>
     </message>
     <message>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 النظراء المتصلون</translation>
-    </message>
-    <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 تحديث</translation>
+        <source>Connected Peers</source>
+        <translation>النظراء المتصلون</translation>
     </message>
     <message>
         <source>Refresh peer list from daemon</source>
@@ -1986,40 +2017,40 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>إمكانية الوصول: جارٍ التحقق</translation>
     </message>
     <message>
-        <source>❌ Disconnect</source>
-        <translation>❌ قطع الاتصال</translation>
+        <source>Disconnect</source>
+        <translation>قطع الاتصال</translation>
     </message>
     <message>
         <source>Disconnect from selected peer</source>
         <translation>قطع الاتصال بالنظير المحدد</translation>
     </message>
     <message>
-        <source>🚫 Ban</source>
-        <translation>🚫 حظر</translation>
+        <source>Ban</source>
+        <translation>حظر</translation>
     </message>
     <message>
         <source>Ban selected peer (blocks reconnection)</source>
         <translation>حظر النظير المحدد (يمنع إعادة الاتصال)</translation>
     </message>
     <message>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 إعادة اتصال الكل</translation>
+        <source>Reconnect All</source>
+        <translation>إعادة اتصال الكل</translation>
     </message>
     <message>
         <source>Disconnect and reconnect all peers (refreshes peer heights)</source>
         <translation>قطع الاتصال بجميع النظراء ثم إعادة الاتصال بهم (يحدّث ارتفاعات سلاسلهم)</translation>
     </message>
     <message>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 نسخ بيانات التشخيص</translation>
+        <source>Copy Diagnostics</source>
+        <translation>نسخ بيانات التشخيص</translation>
     </message>
     <message>
         <source>Copy P2P status, port mapping, advertised addresses, and peers</source>
         <translation>نسخ حالة P2P وتعيين المنافذ والعناوين المُعلنة والنظراء</translation>
     </message>
     <message>
-        <source>📋 Block Template</source>
-        <translation>📋 قالب الكتلة</translation>
+        <source>Block Template</source>
+        <translation>قالب الكتلة</translation>
     </message>
     <message>
         <source>Fetch latest block template from daemon</source>
@@ -2090,12 +2121,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>لاحقًا</translation>
     </message>
     <message>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ الإعدادات والنسخ الاحتياطي</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>الإعدادات والنسخ الاحتياطي</translation>
     </message>
     <message>
-        <source>📁 Node Runtime</source>
-        <translation>📁 تشغيل العقدة</translation>
+        <source>Node Runtime</source>
+        <translation>تشغيل العقدة</translation>
     </message>
     <message>
         <source>Start Daemon</source>
@@ -2142,12 +2173,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>قاعدة البيانات: -</translation>
     </message>
     <message>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 فتح مجلد البيانات</translation>
+        <source>Open Data Directory</source>
+        <translation>فتح مجلد البيانات</translation>
     </message>
     <message>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ فتح قاعدة بيانات السلسلة</translation>
+        <source>Open Chain Database</source>
+        <translation>فتح قاعدة بيانات السلسلة</translation>
     </message>
     <message>
         <source>Reset Daemon Path</source>
@@ -2170,8 +2201,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>الشبكة والخصوصية</translation>
     </message>
     <message>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 قائمة المطوّر</translation>
+        <source>Developer Menu</source>
+        <translation>قائمة المطوّر</translation>
     </message>
     <message>
         <source>Advanced local daemon controls, reconnect tools, and runtime diagnostics. Hidden by default so the main wallet stays calm.</source>
@@ -2194,12 +2225,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>استخدم هذه الأدوات لاختبار بدء خدمة الخلفية أو استعادة الاتصال أو سلامة التشغيل المحلي.</translation>
     </message>
     <message>
-        <source>💾 Backup</source>
-        <translation>💾 النسخ الاحتياطي</translation>
+        <source>Backup</source>
+        <translation>النسخ الاحتياطي</translation>
     </message>
     <message>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 نسخ بيانات المحفظة احتياطيًا</translation>
+        <source>Backup Wallet Data</source>
+        <translation>نسخ بيانات المحفظة احتياطيًا</translation>
     </message>
     <message>
         <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
@@ -2248,10 +2279,6 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     <message>
         <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>بعد إيقاف الخدمة، ينسخ wallets/ و hd_wallet/ وسجل المحافظ ومفتاح مجمّع SV2 المحلي.</translation>
-    </message>
-    <message>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ نسخ بيانات السلسلة احتياطيًا</translation>
     </message>
     <message>
         <source>Backup blockchain/, blocks/, and headers/ from the daemon data directory.</source>
@@ -2442,32 +2469,24 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>جاهز. سيطلب «إنشاء عقد» تأكيدًا نهائيًا قبل إرسال أي شيء.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>الرصيد الشفاف المستردّ · الإرسال العلني مدعوم · عمليات Orchard والعمليات الخاصة غير متاحة</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>تستخدم هذه المحفظة المستردّة عناوينها الحالية حتى يكتمل التسجيل في Orchard.</translation>
     </message>
     <message>
         <source>Generating...</source>
         <translation>جارٍ التوليد...</translation>
     </message>
     <message>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ تم توليد عنوان جديد بنجاح!</translation>
+        <source>New address generated successfully!</source>
+        <translation>تم توليد عنوان جديد بنجاح!</translation>
     </message>
     <message>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ أعادت عملية توليد العنوان نتيجة فارغة</translation>
+        <source>Address generation returned empty result</source>
+        <translation>أعادت عملية توليد العنوان نتيجة فارغة</translation>
     </message>
     <message>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ عناوين الاستلام الخاصة هي عناوين خاصة تولّدها المحفظة. انسخ العنوان مباشرةً أو اعرض تفاصيل Taproot التي يستند إليها أعلاه.</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>عناوين الاستلام الخاصة هي عناوين خاصة تولّدها المحفظة. انسخ العنوان مباشرةً أو اعرض تفاصيل Taproot التي يستند إليها أعلاه.</translation>
     </message>
     <message>
         <source>Address copied to clipboard!</source>
@@ -2502,20 +2521,20 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>حُدّدت المحفظة ورصيدها مُحدّث</translation>
     </message>
     <message>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ اكتمل فحص المحفظة</translation>
+        <source>Wallet scan complete</source>
+        <translation>اكتمل فحص المحفظة</translation>
     </message>
     <message>
         <source>Wallet Scan Failed</source>
         <translation>فشل فحص المحفظة</translation>
     </message>
     <message>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ أُرسلت المعاملة بنجاح!</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>أُرسلت المعاملة بنجاح!</translation>
     </message>
     <message>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ أُنشئت المعاملة ووُقّعت! جارٍ البث...</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>أُنشئت المعاملة ووُقّعت! جارٍ البث...</translation>
     </message>
     <message>
         <source>Average fee rate, una per virtual byte</source>
@@ -2532,18 +2551,6 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
     <message>
         <source>Local node returned an invalid response</source>
         <translation>أعادت العقدة المحلية استجابة غير صالحة</translation>
-    </message>
-    <message>
-        <source>Poor connectivity</source>
-        <translation>اتصال ضعيف</translation>
-    </message>
-    <message>
-        <source>Good connectivity</source>
-        <translation>اتصال جيد</translation>
-    </message>
-    <message>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>يعرض Dinero Core حاليًا الطوابع الزمنية لنشاط النظراء، ولا يعرض زمن استجابة كل نظير لاختبار الاتصال.</translation>
     </message>
     <message>
         <source>No wallet loaded</source>
@@ -2610,10 +2617,6 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>انقر نقرًا مزدوجًا لإضافة تسمية</translation>
     </message>
     <message>
-        <source>📋 Copy</source>
-        <translation>📋 نسخ</translation>
-    </message>
-    <message>
         <source>Addresses are unavailable. Reload to try again.</source>
         <translation>العناوين غير متاحة. أعد التحميل للمحاولة مجددًا.</translation>
     </message>
@@ -2654,8 +2657,8 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>مرحبًا بك في Dinero</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 مرحبًا بك في Dinero!&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;مرحبًا بك في Dinero!&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Daemon start failed</source>
@@ -2928,8 +2931,8 @@ Mining rewards will be sent to your wallet's Taproot address.</source>
         <translation>عدد التجزئات: 0</translation>
     </message>
     <message>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ جارٍ تهيئة GPU...</translation>
+        <source>GPU Initializing...</source>
+        <translation>جارٍ تهيئة GPU...</translation>
     </message>
     <message>
         <source>Pool Endpoint Required</source>
@@ -2966,8 +2969,8 @@ Set the Pool Endpoint in the Mining tab, for example:
         <translation>لم يُعثر على برنامج التعدين</translation>
     </message>
     <message>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ جارٍ التهيئة...</translation>
+        <source>Initializing...</source>
+        <translation>جارٍ التهيئة...</translation>
     </message>
     <message>
         <source>Pool mode requires a Stratum endpoint.
@@ -3074,8 +3077,8 @@ This can take time and lock some wallet actions until complete.</source>
 قد يستغرق الفحص بعض الوقت ويمنع بعض عمليات المحفظة حتى يكتمل.</translation>
     </message>
     <message>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ المحفظة غير متزامنة مع السلسلة: المدخلات المحددة ليست ضمن مجموعة UTXO النشطة. أعد فحص المحفظة وحاول مجددًا.</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>المحفظة غير متزامنة مع السلسلة: المدخلات المحددة ليست ضمن مجموعة UTXO النشطة. أعد فحص المحفظة وحاول مجددًا.</translation>
     </message>
     <message>
         <source>Wallet Out Of Sync</source>
@@ -3268,11 +3271,11 @@ Continue?</source>
         <translation>توقفت خدمة الخلفية</translation>
     </message>
     <message>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click 'Start Daemon' when ready to restart.</source>
-        <translation>✅ توقفت جميع عمليات خدمة الخلفية
+        <translation>توقفت جميع عمليات خدمة الخلفية
 
 حُرّرت أقفال ملفات قاعدة البيانات.
 انقر على «بدء خدمة الخلفية» عندما تكون مستعدًا لإعادة التشغيل.</translation>
@@ -3298,11 +3301,11 @@ Click 'Start Daemon' when ready to restart.</source>
         <translation>المحفظة غير مشفّرة</translation>
     </message>
     <message>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ المحفظة غير مشفّرة.
+        <translation>المحفظة غير مشفّرة.
 
 لا حاجة إلى فتح القفل.
 استخدم «تشفير المحفظة» لحماية المفاتيح الخاصة.</translation>
@@ -3332,12 +3335,12 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>مقفلة</translation>
     </message>
     <message>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 قُفلت المحفظة بنجاح!
+        <translation>قُفلت المحفظة بنجاح!
 
 • توقيع Taproot معطّل الآن
 • المفاتيح الخاصة محمية
@@ -3364,8 +3367,8 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>تبديل المحفظة</translation>
     </message>
     <message>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ اختر محفظة أو افتح قفلها لإرسال المعاملات</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>اختر محفظة أو افتح قفلها لإرسال المعاملات</translation>
     </message>
     <message>
         <source>Wallet Switch Blocked</source>
@@ -3444,20 +3447,20 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>توليد عنوان استلام Taproot جديد (din1p...)</translation>
     </message>
     <message>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ أنشئ محفظة أو استردّها لإرسال المعاملات</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>أنشئ محفظة أو استردّها لإرسال المعاملات</translation>
     </message>
     <message>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 جارٍ إعادة فحص سلسلة الكتل... يُرجى الانتظار.</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>جارٍ إعادة فحص سلسلة الكتل... يُرجى الانتظار.</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 المحفظة مقفلة. افتح قفلها لإرسال المعاملات.</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>المحفظة مقفلة. افتح قفلها لإرسال المعاملات.</translation>
     </message>
     <message>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ فُتح قفل المحفظة. يمكنك إرسال المعاملات الآن.</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>فُتح قفل المحفظة. يمكنك إرسال المعاملات الآن.</translation>
     </message>
     <message>
         <source>Unlock wallet to use your Taproot address</source>
@@ -3468,7 +3471,7 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>استخدام أول عنوان استلام Taproot في محفظتك</translation>
     </message>
     <message>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -3477,7 +3480,7 @@ Use Encrypt Wallet to protect private keys.</source>
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  أنت على وشك تشفير محفظتك.
+        <translation>أنت على وشك تشفير محفظتك.
 
 • ستحتاج إلى كلمة مرور لفتح القفل وإنفاق العملات
 • ستُقفل محفظتك بعد التشفير
@@ -3510,20 +3513,20 @@ Consider using a longer, stronger password.</source>
         <translation>المحفظة مشفّرة ومقفلة. انقر لفتح قفلها للتوقيع باستخدام Taproot.</translation>
     </message>
     <message>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ شُفّرت المحفظة بنجاح!
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>شُفّرت المحفظة بنجاح!
 
 • محفظتك الآن مقفلة ومحمية
 • يتطلب توقيع Taproot فتح القفل بكلمة المرور
 • ستحتاج إلى كلمة المرور لإنفاق الأموال
 
-🚨 مهم: تأكد من حفظ عبارة الاسترداد المكوّنة من 12 كلمة!</translation>
+مهم: تأكد من حفظ عبارة الاسترداد المكوّنة من 12 كلمة!</translation>
     </message>
     <message>
         <source>Address Derivation Unavailable</source>
@@ -3538,10 +3541,10 @@ Consider using a longer, stronger password.</source>
         <translation>فشل توليد العنوان</translation>
     </message>
     <message>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ أعادت عملية توليد العنوان عنوانًا فارغًا.
+        <translation>أعادت عملية توليد العنوان عنوانًا فارغًا.
 
 تحقّق من حالة المحفظة وحاول مجددًا.</translation>
     </message>
@@ -3550,46 +3553,46 @@ Please verify wallet state and try again.</source>
         <translation>عنوان جديد مقاوم للحوسبة الكمومية</translation>
     </message>
     <message>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ خطأ: عنوان المستلم مطلوب</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>خطأ: عنوان المستلم مطلوب</translation>
     </message>
     <message>
         <source>A public withdrawal destination is required for this covenant.</source>
         <translation>يتطلب هذا القيد التعاقدي وجهة سحب علنية.</translation>
     </message>
     <message>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ خطأ: يجب أن يكون المبلغ أكبر من 0</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>خطأ: يجب أن يكون المبلغ أكبر من 0</translation>
     </message>
     <message>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ خطأ: يجب أن تكون وجهة الحماية عنوانًا محميًا من نوع dins1.
+        <translation>خطأ: يجب أن تكون وجهة الحماية عنوانًا محميًا من نوع dins1.
 اترك خانة المستلم فارغة لنقل الأموال إلى مسارك الخاص المحمي.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ خطأ: المحفظة مقفلة. افتح قفلها أولًا.</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>خطأ: المحفظة مقفلة. افتح قفلها أولًا.</translation>
     </message>
     <message>
         <source>Please unlock your wallet before sending transactions.</source>
         <translation>افتح قفل محفظتك قبل إرسال المعاملات.</translation>
     </message>
     <message>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 جارٍ إنشاء PSBT للمحفظة المادية...</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>جارٍ إنشاء PSBT للمحفظة المادية...</translation>
     </message>
     <message>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ خطأ: تعذّر تجهيز عملية التوقيع بالمحفظة المادية</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>خطأ: تعذّر تجهيز عملية التوقيع بالمحفظة المادية</translation>
     </message>
     <message>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ لا يمكن لملف PSBT الخاص بالمحفظة المادية إنفاق مدخلات P2MR بعد.</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>لا يمكن لملف PSBT الخاص بالمحفظة المادية إنفاق مدخلات P2MR بعد.</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ أُرسلت معاملة المحفظة المادية بنجاح!</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>أُرسلت معاملة المحفظة المادية بنجاح!</translation>
     </message>
     <message>
         <source>This recovered wallet can send public transfers only.</source>
@@ -3614,8 +3617,8 @@ Estimated total  %3 DIN</source>
         <translation>تغيّرت المحفظة أو الدفعة أو الرسوم. راجع الدفعة مجددًا.</translation>
     </message>
     <message>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 جارٍ معالجة المعاملة...</translation>
+        <source>Processing transaction...</source>
+        <translation>جارٍ معالجة المعاملة...</translation>
     </message>
     <message>
         <source>Processing...</source>
@@ -3626,20 +3629,20 @@ Estimated total  %3 DIN</source>
         <translation>جارٍ إرسال المعاملة...</translation>
     </message>
     <message>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ مبلغ العقد صغير جدًا بعد خصم رسوم الإنفاق الثابتة.</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>مبلغ العقد صغير جدًا بعد خصم رسوم الإنفاق الثابتة.</translation>
     </message>
     <message>
         <source>Timelock funding requires an upgraded node with contextual lock enforcement active.</source>
         <translation>يتطلب تمويل القفل الزمني عقدة محدّثة تفرض قيود القفل بحسب السياق.</translation>
     </message>
     <message>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ يجب أن تتراوح مدة القفل الزمني النسبي بين 1 و65,535 كتلة.</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>يجب أن تتراوح مدة القفل الزمني النسبي بين 1 و65,535 كتلة.</translation>
     </message>
     <message>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ قالب العقد غير معروف. رُفض إنشاء برنامج نصي بديل.</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>قالب العقد غير معروف. رُفض إنشاء برنامج نصي بديل.</translation>
     </message>
     <message>
         <source>Review Public Contract</source>
@@ -3808,8 +3811,8 @@ Label,Address</translation>
         <translation>خطأ في التسمية</translation>
     </message>
     <message>
-        <source>✅ Synced</source>
-        <translation>✅ متزامن</translation>
+        <source>Synced</source>
+        <translation>متزامن</translation>
     </message>
     <message>
         <source>P2P disabled</source>
@@ -3988,10 +3991,6 @@ Enter destination address:</source>
     <message>
         <source>Location</source>
         <translation>الموقع</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>آخر ظهور</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -4414,8 +4413,8 @@ Enter destination address:</source>
         <translation>ساعات (تقديريًا)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ جُهّز الإرسال بالمحفظة المادية. تابع في علامة التبويب «الأجهزة».</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>جُهّز الإرسال بالمحفظة المادية. تابع في علامة التبويب «الأجهزة».</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -4565,6 +4564,110 @@ Enter destination address:</source>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>لا يمكن لدفعة واحدة أن تشمل سوى جزء من عملاتك. أرسل الباقي في دفعة أخرى.</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 من %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1 من %2 تأكيدات</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>كل المدفوعات</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>مؤكدة</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>كيف تتحقق هذه العقدة من عملات كل كتلة، وما الذي تحتاجه لذلك.</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>لم يُرسل أو يُستلم شيء بعد.</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>مكافآت تعدين فقط في الآونة الأخيرة. المدفوعات الأقدم موجودة ضمن «كل المدفوعات».</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>المدفوعات الأخيرة</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>حصة عملات هذه المحفظة الموجودة على عناوين مقاومة للحوسبة الكمومية (P2MR).</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>في انتظار محفظتك</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>آخر ما أرسلته واستلمته.</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>العملات والتنصيف</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>كل عملة منها جرى تعدينها. لم تُنشأ أي عملة مسبقًا.</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>ما تدفعه الكتلة على مر السنين. الجزء الممتلئ هو كل ما عُدّن حتى الآن.</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>فتح التعدين</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>اكتمل %1%. تدفع الكتلة الآن %2 DIN وبعد ذلك %3 DIN.</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>هذا الحاسوب لا يقوم بالتعدين.</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>%1% من سرعة الشبكة.</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>في المتوسط كتلة واحدة كل %1.</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>آخر ظهور</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>يعرض Dinero Core حاليًا الطوابع الزمنية لنشاط النظراء، ولا يعرض زمن استجابة كل نظير لاختبار الاتصال.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>النشاط</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>تفاصيل النظراء</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>إنشاء محفظة جديدة بعنوان خاص…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>لا يمكن لهذه المحفظة القديمة أن تحوي وترسل سوى العملات العامة.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>تحتفظ هذه المحفظة القديمة بعناوينها الحالية. للحصول على عناوين جديدة، أنشئ منها محفظة جديدة بالزر الموجود أسفل رصيدها.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4693,12 +4796,12 @@ Enter destination address:</source>
         <translation>السندات المحمية</translation>
     </message>
     <message>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ فعّلت خدمة الخلفية المدفوعات الخاصة</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>فعّلت خدمة الخلفية المدفوعات الخاصة</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 المحفظة مقفلة. افتح قفلها لمتابعة المدفوعات الخاصة.</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>المحفظة مقفلة. افتح قفلها لمتابعة المدفوعات الخاصة.</translation>
     </message>
     <message>
         <source>Wallet is locked — unlock wallet to continue.</source>
@@ -4831,8 +4934,8 @@ Enter destination address:</source>
         <translation>محفظة Dinero جاهزة للاستخدام</translation>
     </message>
     <message>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ اكتمل إعداد محفظتك.</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>اكتمل إعداد محفظتك.</translation>
     </message>
     <message>
         <source>Wallet Name:</source>
@@ -4863,24 +4966,24 @@ Enter destination address:</source>
         <translation>جارٍ إنشاء المحفظة...</translation>
     </message>
     <message>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ خطأ: تعذّر العثور على معالج الإعداد</translation>
+        <source>Error: Wizard not found</source>
+        <translation>خطأ: تعذّر العثور على معالج الإعداد</translation>
     </message>
     <message>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ خطأ: تعذّر العثور على الصفحات</translation>
+        <source>Error: Pages not found</source>
+        <translation>خطأ: تعذّر العثور على الصفحات</translation>
     </message>
     <message>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ تعذّر استرداد المحفظة</translation>
+        <source>Wallet restore failed</source>
+        <translation>تعذّر استرداد المحفظة</translation>
     </message>
     <message>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ تعذّر إنشاء المحفظة</translation>
+        <source>Wallet creation failed</source>
+        <translation>تعذّر إنشاء المحفظة</translation>
     </message>
     <message>
-        <source>❌ No password provided</source>
-        <translation>❌ لم تُدخل كلمة مرور</translation>
+        <source>No password provided</source>
+        <translation>لم تُدخل كلمة مرور</translation>
     </message>
     <message>
         <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
@@ -4961,24 +5064,24 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>جارٍ التحقق من سجل Orchard قبل إنشاء المحفظة...</translation>
     </message>
     <message>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ إظهار عبارة الاسترداد</translation>
+        <source>Reveal Seed</source>
+        <translation>إظهار عبارة الاسترداد</translation>
     </message>
     <message>
         <source>Retry wallet creation</source>
         <translation>إعادة محاولة إنشاء المحفظة</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 توافق عبارة الاسترداد والعناوين</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>توافق عبارة الاسترداد والعناوين</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;تستعيد عبارة الاسترداد BIP39 عناوين Taproot في محافظ Dinero المتوافقة.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;مسار Taproot:&lt;/b&gt; عناوين BIP86 من نوع &lt;code&gt;din1p...&lt;/code&gt; لمدفوعات مناسبة للهواتف المحمولة&lt;br&gt;✅ &lt;b&gt;المسار المقاوم للحوسبة الكمومية:&lt;/b&gt; عناوين P2MR من نوع &lt;code&gt;din1r...&lt;/code&gt; بمعرّف الغرض 88 تستخدم ML-DSA-65 في Qt&lt;br&gt;&lt;br&gt;تُشتق مفاتيح P2MR من عبارة الاسترداد نفسها، لذا فإن استردادها يعيد المفاتيح والأموال المرتبطة بها. لا تحتاج إلى نسخة احتياطية من المحفظة إلا لمفاتيح P2MR المستوردة من عبارة استرداد منفصلة.</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;تستعيد عبارة الاسترداد BIP39 عناوين Taproot في محافظ Dinero المتوافقة.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;مسار Taproot:&lt;/b&gt; عناوين BIP86 من نوع &lt;code&gt;din1p...&lt;/code&gt; لمدفوعات مناسبة للهواتف المحمولة&lt;br&gt;&lt;b&gt;المسار المقاوم للحوسبة الكمومية:&lt;/b&gt; عناوين P2MR من نوع &lt;code&gt;din1r...&lt;/code&gt; بمعرّف الغرض 88 تستخدم ML-DSA-65 في Qt&lt;br&gt;&lt;br&gt;تُشتق مفاتيح P2MR من عبارة الاسترداد نفسها، لذا فإن استردادها يعيد المفاتيح والأموال المرتبطة بها. لا تحتاج إلى نسخة احتياطية من المحفظة إلا لمفاتيح P2MR المستوردة من عبارة استرداد منفصلة.</translation>
     </message>
     <message>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ دوّنت عبارة الاسترداد على ورق</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>دوّنت عبارة الاسترداد على ورق</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet '%1'. Keep them safe and NEVER share them.</source>
@@ -5009,12 +5112,12 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>اضغط على «إعادة المحاولة» عندما تصبح العقدة جاهزة.</translation>
     </message>
     <message>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ خطأ: مدير الاتصال غير متاح</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>خطأ: مدير الاتصال غير متاح</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ خطأ: اسم المحفظة مفقود. ارجع واختر اسمًا للمحفظة أولًا.</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>خطأ: اسم المحفظة مفقود. ارجع واختر اسمًا للمحفظة أولًا.</translation>
     </message>
     <message>
         <source>Preparing wallet '%1'. Orchard history may continue loading after your wallet is ready...</source>
@@ -5025,8 +5128,8 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>[عبارة الاسترداد غير متاحة]</translation>
     </message>
     <message>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 إخفاء عبارة الاسترداد</translation>
+        <source>Hide Seed</source>
+        <translation>إخفاء عبارة الاسترداد</translation>
     </message>
     <message>
         <source>[Seed hidden. Click Reveal Seed]</source>
@@ -5057,8 +5160,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 من دون هذه النسخة الاحتياطية، لن تتمكن من استرداد محفظتك إذا فُقد حاسوبك أو تعرض للتلف.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ خطأ: أُنشئت المحفظة، لكن لم تُرجَع عبارة الاسترداد.</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>خطأ: أُنشئت المحفظة، لكن لم تُرجَع عبارة الاسترداد.</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -5098,8 +5201,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <translation>اتصال</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 مجمّع التعدين&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;مجمّع التعدين&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Hosting a pool</source>
@@ -5400,6 +5503,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
     <message>
         <source>&lt;span style='color:#ff6b6b;'&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style='color:#ff6b6b;'&gt;لم تُرجع العقدة رصيدًا صالحًا مؤكدًا وغير منفق.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>التعدين مع المجمّع</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>يبحث المعدّنون في المجمّع عن الكتل معًا ويتقاسمون كل مكافأة بحسب العمل الذي أنجزه كل واحد منهم. تتلقى مبالغ صغيرة على فترات متقاربة، مباشرةً من الكتلة إلى عنوانك. يحتفظ مجمّع Dinero برسوم قدرها 10%.</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>إعداد التعدين مع المجمّع</translation>
     </message>
 </context>
 <context>
@@ -6226,8 +6341,8 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
         <translation>استيراد مفتاح Taproot خاص بصيغة واصف</translation>
     </message>
     <message>
-        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;ميزة متقدمة:&lt;/b&gt; لا تستخدمها إلا إذا كان لديك واصف Taproot (من إعدادات التعدين أو محفظة أخرى مثلًا). يُنصح معظم المستخدمين بالاسترداد باستخدام عبارة الاسترداد.&lt;/p&gt;</translation>
+        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;ميزة متقدمة:&lt;/b&gt; لا تستخدمها إلا إذا كان لديك واصف Taproot (من إعدادات التعدين أو محفظة أخرى مثلًا). يُنصح معظم المستخدمين بالاسترداد باستخدام عبارة الاسترداد.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>&lt;b&gt;Taproot Descriptor:&lt;/b&gt;</source>
@@ -6679,8 +6794,8 @@ Code: %1</source>
 <context>
     <name>VaultPanel</name>
     <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 تحديث</translation>
+        <source>Refresh</source>
+        <translation>تحديث</translation>
     </message>
     <message>
         <source>–</source>
@@ -6699,8 +6814,8 @@ Code: %1</source>
         <translation>&lt;span style='color:#d8a37b;'&gt;جارٍ إعادة الربط بالمحفظة النشطة…&lt;/span&gt;</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 خزينة السيولة&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;خزينة السيولة&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Custodial deposit / withdrawal ledger backed by the daemon's Track-C vault service. Distinct from on-chain script vaults (see Contracts tab). When the daemon starts with an active wallet and no vault address configured, it auto-binds to your wallet's primary address and tracks deposits there; credits open at K=10 confirmations, settle at K=20. This is a separate vault ledger—not your normal wallet balance. Only new payments received at the Vault Deposit Address after binding are credited; existing wallet funds are never imported automatically.</source>
@@ -6864,16 +6979,16 @@ You'll need this password to unlock your wallet and send coins.</source>
         <translation>أعد إدخال كلمة المرور</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;مهم:&lt;/b&gt; احفظ عبارة الاسترداد في مكان آمن. فهي تستعيد عناوين Taproot وعناوين P2MR. وحدها مفاتيح P2MR المستوردة من عبارة منفصلة تحتاج أيضًا إلى نسخة احتياطية من المحفظة.</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;مهم:&lt;/b&gt; احفظ عبارة الاسترداد في مكان آمن. فهي تستعيد عناوين Taproot وعناوين P2MR. وحدها مفاتيح P2MR المستوردة من عبارة منفصلة تحتاج أيضًا إلى نسخة احتياطية من المحفظة.</translation>
     </message>
     <message>
-        <source>✅ Passwords match</source>
-        <translation>✅ كلمتا المرور متطابقتان</translation>
+        <source>Passwords match</source>
+        <translation>كلمتا المرور متطابقتان</translation>
     </message>
     <message>
-        <source>❌ Passwords don't match</source>
-        <translation>❌ كلمتا المرور غير متطابقتين</translation>
+        <source>Passwords don't match</source>
+        <translation>كلمتا المرور غير متطابقتين</translation>
     </message>
     <message>
         <source>Password must be at least 8 characters long.
@@ -7664,8 +7779,8 @@ Only continue after checking its outcome. This clears the local hold; it does no
         <translation>إنشاء محفظة باسم محدد من عبارة استرداد BIP-39 موجودة</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;للاسترداد فقط:&lt;/b&gt; يُنشئ الاسترداد محفظة جديدة باسم محدد باستخدام عبارة الاسترداد.&lt;br&gt;&lt;br&gt;تُنشأ المحفظة الجديدة إلى جانب محافظك الحالية دون استبدال أي شيء.&lt;br&gt;&lt;br&gt;📱 الاستيراد من محفظة iOS: لا تُدخل عبارة الاسترداد المكوّنة من 12 كلمة أدناه إلا عند النقل أو الاسترداد.</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;للاسترداد فقط:&lt;/b&gt; يُنشئ الاسترداد محفظة جديدة باسم محدد باستخدام عبارة الاسترداد.&lt;br&gt;&lt;br&gt;تُنشأ المحفظة الجديدة إلى جانب محافظك الحالية دون استبدال أي شيء.&lt;br&gt;&lt;br&gt;الاستيراد من محفظة iOS: لا تُدخل عبارة الاسترداد المكوّنة من 12 كلمة أدناه إلا عند النقل أو الاسترداد.</translation>
     </message>
     <message>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
@@ -7710,12 +7825,12 @@ able
         <translation>فعّل هذا الخيار إذا أُنشئت عبارة الاسترداد بإصدار أقدم من Dinero ربما كان فيه خلل في المجموع الاختباري.</translation>
     </message>
     <message>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ تبدو الصيغة صالحة، وسيجري التحقق الكامل عند الضغط على «التالي &gt;»</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>تبدو الصيغة صالحة، وسيجري التحقق الكامل عند الضغط على «التالي &gt;»</translation>
     </message>
     <message>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ عبارة استرداد غير صالحة (يجب أن تتضمن 12/15/18/21/24 كلمة صالحة وفق BIP-39)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>عبارة استرداد غير صالحة (يجب أن تتضمن 12/15/18/21/24 كلمة صالحة وفق BIP-39)</translation>
     </message>
     <message>
         <source>Wallet Name</source>
@@ -7746,8 +7861,8 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
         <translation>لم يكتمل الاسترداد</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ ما زالت العقدة تنفّذ الاسترداد. تعرض صفحة «المحفظة» تقدّمه. تحقّق من قائمة المحافظ بعد قليل قبل إعادة المحاولة.</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>ما زالت العقدة تنفّذ الاسترداد. تعرض صفحة «المحفظة» تقدّمه. تحقّق من قائمة المحافظ بعد قليل قبل إعادة المحاولة.</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -7817,16 +7932,16 @@ Code: %1</source>
         <translation>اختر خيارًا:</translation>
     </message>
     <message>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 إنشاء محفظة جديدة</translation>
+        <source>Create a new wallet</source>
+        <translation>إنشاء محفظة جديدة</translation>
     </message>
     <message>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ استرداد طارئ باستخدام عبارة الاسترداد</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>استرداد طارئ باستخدام عبارة الاسترداد</translation>
     </message>
     <message>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 استيراد واصف Taproot (متقدم)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>استيراد واصف Taproot (متقدم)</translation>
     </message>
     <message>
         <source>Wallet name</source>
@@ -7943,28 +8058,28 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
         <translation>استُردّت المحفظة «%1»، لكن إعادة فحص السلسلة فشلت%2، لذا قد لا يكتمل الرصيد والسجل. افتح «المحفظة» وانقر على «إعادة فحص المحفظة».</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ اكتمل الاسترداد: فُحص سجل المحفظة وعناوين P2MR الخاصة بها حتى العثور على 20 عنوانًا غير مستخدم على التوالي.</translation>
+        <source>Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>اكتمل الاسترداد: فُحص سجل المحفظة وعناوين P2MR الخاصة بها حتى العثور على 20 عنوانًا غير مستخدم على التوالي.</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 لم يكتمل الاسترداد: افتح قفل هذه المحفظة لكي تتمكن من العثور على سجلّها وأموال P2MR. قد تكون الأرصدة غير مكتملة حتى ذلك الحين.</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>لم يكتمل الاسترداد: افتح قفل هذه المحفظة لكي تتمكن من العثور على سجلّها وأموال P2MR. قد تكون الأرصدة غير مكتملة حتى ذلك الحين.</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ الاسترداد جارٍ: يجري البحث عن سجل هذه المحفظة وأموال P2MR. قد تكون الأرصدة غير مكتملة حتى ينتهي الاسترداد.</translation>
+        <source>Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>الاسترداد جارٍ: يجري البحث عن سجل هذه المحفظة وأموال P2MR. قد تكون الأرصدة غير مكتملة حتى ينتهي الاسترداد.</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ توقف الاسترداد قبل اكتمال البحث عن أموال هذه المحفظة. افتح قفل المحفظة إن كانت مقفلة، ثم انقر على «إعادة فحص المحفظة» لإكمال البحث.</translation>
+        <source>The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>توقف الاسترداد قبل اكتمال البحث عن أموال هذه المحفظة. افتح قفل المحفظة إن كانت مقفلة، ثم انقر على «إعادة فحص المحفظة» لإكمال البحث.</translation>
     </message>
     <message>
-        <source>⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ لا يمكن استرداد أموال P2MR لهذه المحفظة من عبارتها لعدم وجود مفتاح P2MR رئيسي. استعدها من النسخة الاحتياطية لمحفظتك.</translation>
+        <source>This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>لا يمكن استرداد أموال P2MR لهذه المحفظة من عبارتها لعدم وجود مفتاح P2MR رئيسي. استعدها من النسخة الاحتياطية لمحفظتك.</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ لم يُستردّ كل شيء%1. افتح قفل المحفظة إن كانت مقفلة، ثم انقر على «إعادة فحص المحفظة».</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>لم يُستردّ كل شيء%1. افتح قفل المحفظة إن كانت مقفلة، ثم انقر على «إعادة فحص المحفظة».</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -8934,6 +9049,26 @@ Last skip — one node had no usable address.</source>
         <source>Ban 24 hours</source>
         <translation>حظر لمدة 24 ساعة</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>الجودة</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>الاتجاه</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>النظير</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>الكتل</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>RecoveryWordsPolicy</name>
@@ -8993,8 +9128,8 @@ Last skip — one node had no usable address.</source>
         <translation>في انتظار اكتمال بدء تشغيل خدمة الخلفية…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ تم الاتصال بخدمة الخلفية</translation>
+        <source>Connected to daemon</source>
+        <translation>تم الاتصال بخدمة الخلفية</translation>
     </message>
 </context>
 <context>
@@ -9044,7 +9179,105 @@ Last skip — one node had no usable address.</source>
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>أحدث الكتل</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>الكتلة %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>المعاملات: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>دفعت لك هذه الكتلة %1</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>الكتلة التالية</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>جارٍ البحث</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>جارٍ المزامنة</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>النظراء</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>الشبكة مباشرة</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>سرعة الشبكة</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>مدفوعات قيد الانتظار</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>مكافأة الكتلة</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>التنصيف التالي</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>في انتظار عقدتك</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>جارٍ المزامنة %1%، بقيت %2 كتلة</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>جارٍ البحث عن كتل أحدث</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>محدّثة</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>ارتفاع الكتلة</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 واردة</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 صادرة</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>عرض كل النظراء</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>عقدتك</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>الشبكة</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>النظراء</translation>

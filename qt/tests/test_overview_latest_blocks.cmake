@@ -9,9 +9,9 @@ file(READ "${SOURCE_FILE}" source)
 file(READ "${HEADER_FILE}" header)
 
 foreach(required
-    "auto* blocksCard = new QGroupBox(tr(\"Latest Blocks\"))"
-    "overviewBlocksLayout_->addWidget(tblRecentBlocks_)"
-    "connect(btnOpenExplorer, &QPushButton::clicked, this, &MainWindow::showExplorerWindow)"
+    "auto* blocksGroup = new QGroupBox(tr(\"Latest Blocks\"))"
+    "blocksLayout->addWidget(tblRecentBlocks_)"
+    "&BlockRibbon::opened, this, &MainWindow::openBlockInExplorer"
     "explorerWindow_ = makeScrollableTab(explorer)"
     "void MainWindow::showExplorerWindow()"
     "const int rowCount = std::min(10, height + 1)"
@@ -21,7 +21,7 @@ foreach(required
     "QTableWidget::item { background-color: #1d2126; padding: 4px; }")
   string(FIND "${source}" "${required}" found)
   if(found EQUAL -1)
-    message(FATAL_ERROR "Missing Overview/latest-blocks behavior: ${required}")
+    message(FATAL_ERROR "Missing Explorer/latest-blocks behavior: ${required}")
   endif()
 endforeach()
 
@@ -32,10 +32,9 @@ endif()
 
 foreach(required
     "void showExplorerWindow();"
-    "QWidget* explorerWindow_ = nullptr;"
-    "QVBoxLayout* overviewBlocksLayout_ = nullptr;")
+    "QWidget* explorerWindow_ = nullptr;")
   string(FIND "${header}" "${required}" found)
   if(found EQUAL -1)
-    message(FATAL_ERROR "Missing Overview/latest-blocks declaration: ${required}")
+    message(FATAL_ERROR "Missing Explorer/latest-blocks declaration: ${required}")
   endif()
 endforeach()

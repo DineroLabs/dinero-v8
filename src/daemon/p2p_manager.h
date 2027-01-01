@@ -210,6 +210,14 @@ struct PeerInfo : PeerSharedState {
     // Ring 3 Phase 4c: Thread-Safe Lifetime Tracking
     // ========================================================================
     std::atomic<PeerLifetimeState> lifetime_state{PeerLifetimeState::ALLOCATED};
+    // Threads that may still clean up by this peer's address: its own, and
+    // those sending to it or disconnecting it (P2PManager::use_address). A new
+    // connection to the address has to wait until there are none.
+    std::atomic<int> address_users{0};
+    // Owns socket_fd: the last copy to go closes it. Every thread that uses the
+    // socket holds one, so its number cannot pass to another connection before
+    // that. Set with socket_fd and guarded by peers_mutex_ like it.
+    std::shared_ptr<const int> socket;
 
     // Per-peer send mutex: serializes send() calls on this peer's socket
     // to prevent TCP stream interleaving from concurrent threads.
@@ -232,6 +240,7 @@ struct PeerInfo : PeerSharedState {
         : PeerSharedState(std::move(static_cast<PeerSharedState&>(other))),
           consecutive_send_failures(other.consecutive_send_failures.load()),
           lifetime_state(other.lifetime_state.load()),
+          socket(std::move(other.socket)),
           relay_quic_session(std::move(other.relay_quic_session)),
           relay_quic_options(std::move(other.relay_quic_options)),
           compact_timing_capable(other.compact_timing_capable.load()),
@@ -712,6 +721,12 @@ public:
     // Optional session binding is checked under peers_mutex_ while retaining
     // the exact peer. Existing callers (zero) keep their ordinary behavior.
     bool send_to_peer(const std::string& peer_address, const P2PMessage& message,uint64_t expected_session=0);
+    // True while the peer still has to take what it was sent before, so that a
+    // send to it would have to wait.
+    bool send_would_wait(const std::string& peer_address);
+    // Sends to all of them, to those that would have to wait last. Returns how
+    // many it was sent to.
+    int send_to_each(std::vector<std::string> peers, const P2PMessage& message);
     std::optional<uint64_t> peer_session_nonce(const std::string& peer_address) const;
     // Only call after the proof and its block were accepted locally.
     bool record_verified_proof(const std::string& address, uint64_t session, uint32_t height);
@@ -1123,6 +1138,11 @@ public:
     void test_set_orchard_capability(const std::string& key, bool capable);
     void test_set_dinero_shielded_capability(const std::string& key, bool capable);
     void test_run_outbox() { outbox_loop(); }
+    // Before the messages that it is for.
+    void test_set_send_limits(std::chrono::milliseconds timeout, std::chrono::milliseconds outbox_max_wait) {
+        send_timeout_ = timeout;
+        outbox_max_wait_ = outbox_max_wait;
+    }
     void test_stop_outbox() { shutdown_requested_.store(true); outbox_cv_.notify_all(); }
     void test_cleanup_peer(const std::string& peer_address);
     int test_peer_socket_fd(const std::string& peer_address) const;  // -2 if absent
@@ -1217,10 +1237,11 @@ private:
     // Outbox for async sending
     struct OutMsg {
         std::string peer_id;
-        std::shared_ptr<std::vector<uint8_t>> data;
-        size_t offset{0};
+        std::weak_ptr<PeerInfo> peer;  // the connection it was queued for
+        std::shared_ptr<const std::vector<uint8_t>> data;  // null once it was begun
         int tries{0};
         std::chrono::steady_clock::time_point queued_at;
+        std::chrono::steady_clock::time_point next_try{};
     };
     
     std::mutex outbox_mutex_;
@@ -1228,8 +1249,12 @@ private:
     std::deque<OutMsg> outbox_queue_;
     std::unique_ptr<std::thread> outbox_thread_;
     static constexpr size_t MAX_OUTBOX_SIZE = 10000;
-    static constexpr int MAX_SEND_TRIES = 10;
-    static constexpr int SEND_TIMEOUT_SEC = 5;
+    // A send is given up, and the outbox disconnects the peer, once its
+    // connection has taken nothing at all for this long.
+    std::chrono::milliseconds send_timeout_{10000};
+    // A broadcast that could not be begun for a slow peer for this long is not
+    // sent to it any more.
+    std::chrono::milliseconds outbox_max_wait_{60000};
     static constexpr size_t MAX_OUTBOUND_CONNECTIONS =
         dinero::p2p::kTargetDurableOutbound;
     // Outbound slots for relayed/punched ("home") peers, counted apart from
@@ -1243,8 +1268,17 @@ private:
     static constexpr size_t MAX_INBOUND_PER_IP = 12;
     // Serialize writes per-socket (not globally) to avoid interleaved frames
     // while preventing one stalled peer from blocking all other peers.
-    mutable std::mutex socket_send_mutexes_guard_;
-    mutable std::unordered_map<int, std::shared_ptr<std::mutex>> socket_send_mutexes_;
+    struct SocketSender {
+        std::mutex mutex;
+        // The message that is being sent, and how much of it is sent. One that
+        // was begun is finished before the next, whichever thread sends that.
+        std::shared_ptr<const std::vector<uint8_t>> message;
+        size_t sent{0};
+        // Since when the connection has taken nothing; unset while it does.
+        std::optional<std::chrono::steady_clock::time_point> blocked_since;
+    };
+    mutable std::mutex socket_senders_guard_;
+    mutable std::unordered_map<int, std::shared_ptr<SocketSender>> socket_senders_;
 
     // Ring 3 Phase 4e: TS3 Liveness - Interruptible waits for event loops
     std::mutex keepalive_mutex_;
@@ -1795,6 +1829,10 @@ private:
     void handle_incoming_connection(int client_socket, const std::string& client_address);
     bool perform_handshake(PeerInfo* peer);
     void cleanup_peer(const std::string& peer_address);
+    // The peer, counted in its address_users for as long as this is kept.
+    static std::shared_ptr<PeerInfo> use_address(const std::shared_ptr<PeerInfo>& peer);
+    // An ended connection stays listed until stop(), its address is free then.
+    bool address_in_use_locked(const std::string& peer_address) const;
     bool remember_peer_address(const std::string& address,
                                uint16_t port,
                                const std::string& source_peer,
@@ -1808,7 +1846,7 @@ private:
     
     // Message processing
     bool send_message(int socket_fd, const P2PMessage& message);
-    std::unique_ptr<P2PMessage> receive_message(int socket_fd);
+    std::unique_ptr<P2PMessage> receive_message(int socket_fd, const PeerInfo& peer);
     bool send_peer_message(PeerInfo* peer, const P2PMessage& message);
     std::unique_ptr<P2PMessage> receive_peer_message(
         PeerInfo* peer,
@@ -1847,11 +1885,19 @@ private:
                                     const std::string& target_host,
                                     uint16_t target_port);
     void close_socket(int socket_fd);
+    std::shared_ptr<const int> own_socket(int socket_fd);
+    // -1 once the connection is closed. Keep the second part while using it.
+    std::pair<int, std::shared_ptr<const int>> peer_socket(const PeerInfo& peer) const;
     void set_socket_nonblocking(int socket_fd);
-    void set_socket_send_timeout(int socket_fd, int seconds);
     void set_socket_keepalive(int socket_fd);
-    std::shared_ptr<std::mutex> get_socket_send_mutex(int socket_fd);
-    void erase_socket_send_mutex(int socket_fd);
+    std::shared_ptr<SocketSender> get_socket_sender(int socket_fd);
+    void erase_socket_sender(int socket_fd);
+    enum class SendStep { Sent, Blocked, Failed };
+    // Sends as much of the sender's message as the connection takes now. Never
+    // waits. `bytes` counts what was sent.
+    static SendStep send_some(int socket_fd, SocketSender& sender, size_t& bytes);
+    // Waits for the connection until all of it is sent.
+    bool send_all_of_it(int socket_fd, SocketSender& sender, size_t& bytes);
     std::string get_peer_address(int socket_fd);
     
     // Utility functions

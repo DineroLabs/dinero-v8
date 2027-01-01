@@ -291,10 +291,6 @@
         <translation>برای دیدن موجودی، کیف پولی باز کنید</translation>
     </message>
     <message>
-        <source>Open Activity to load transactions</source>
-        <translation>برای بارگذاری تراکنش‌ها، «فعالیت» را باز کنید</translation>
-    </message>
-    <message>
         <source>Idle</source>
         <translation>بی‌کار</translation>
     </message>
@@ -575,26 +571,6 @@
         <translation>شخصی‌سازی</translation>
     </message>
     <message>
-        <source>Activity</source>
-        <translation>فعالیت</translation>
-    </message>
-    <message>
-        <source>Recent activity</source>
-        <translation>فعالیت‌های اخیر</translation>
-    </message>
-    <message>
-        <source>Network and consensus</source>
-        <translation>شبکه و اجماع</translation>
-    </message>
-    <message>
-        <source>Node and rewards</source>
-        <translation>گره و پاداش‌ها</translation>
-    </message>
-    <message>
-        <source>Blocks and resources</source>
-        <translation>بلوک‌ها و منابع</translation>
-    </message>
-    <message>
         <source>Recent alerts</source>
         <translation>هشدارهای اخیر</translation>
     </message>
@@ -787,10 +763,6 @@
         <translation>آفلاین · آخرین بررسی %1  ·  ممکن است شامل موجودی قفل‌شده باشد</translation>
     </message>
     <message>
-        <source>Latest loaded   ·   %1</source>
-        <translation>آخرین دادهٔ بارگذاری‌شده   ·   %1</translation>
-    </message>
-    <message>
         <source>Collapse navigation</source>
         <translation>جمع کردن منوی پیمایش</translation>
     </message>
@@ -801,6 +773,105 @@
     <message>
         <source>Close</source>
         <translation>بستن</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>لغو</translation>
+    </message>
+    <message>
+        <source>Payments and rewards</source>
+        <translation>پرداخت‌ها و پاداش‌ها</translation>
+    </message>
+    <message>
+        <source>Validation</source>
+        <translation>اعتبارسنجی</translation>
+    </message>
+    <message>
+        <source>Live network</source>
+        <translation>شبکهٔ زنده</translation>
+    </message>
+    <message>
+        <source>Peers and mining</source>
+        <translation>همتاها و استخراج</translation>
+    </message>
+    <message>
+        <source>Coins and mempool</source>
+        <translation>سکه‌ها و mempool</translation>
+    </message>
+    <message>
+        <source>Node operation</source>
+        <translation>عملکرد گره</translation>
+    </message>
+</context>
+<context>
+    <name>OldWalletCopyDialog</name>
+    <message>
+        <source>New wallet with a private address</source>
+        <translation>کیف پول جدید با آدرس خصوصی</translation>
+    </message>
+    <message>
+        <source>“%1” is an older wallet. It can hold public coins only. Dinero can make a new wallet from the same key: it shows the same public coins and has a private address too.
+
+Nothing is sent, and your old wallet stays as it is.</source>
+        <translation>«%1» یک کیف پول قدیمی است و فقط می‌تواند سکه‌های عمومی داشته باشد. Dinero می‌تواند از همان کلید یک کیف پول جدید بسازد. این کیف پول همان سکه‌های عمومی را نشان می‌دهد و آدرس خصوصی هم دارد.
+
+چیزی ارسال نمی‌شود و کیف پول قدیمی شما همان‌طور که هست می‌ماند.</translation>
+    </message>
+    <message>
+        <source>Name of the new wallet</source>
+        <translation>نام کیف پول جدید</translation>
+    </message>
+    <message>
+        <source>Password of the old wallet</source>
+        <translation>گذرواژه کیف پول قدیمی</translation>
+    </message>
+    <message>
+        <source>Leave empty if it has no password</source>
+        <translation>اگر گذرواژه ندارد خالی بگذارید</translation>
+    </message>
+    <message>
+        <source>The new wallet gets the same password.</source>
+        <translation>کیف پول جدید همان گذرواژه را می‌گیرد.</translation>
+    </message>
+    <message>
+        <source>Make new wallet</source>
+        <translation>ساخت کیف پول جدید</translation>
+    </message>
+    <message>
+        <source>A wallet with that name already exists. Choose another name.</source>
+        <translation>کیف پولی با این نام از قبل وجود دارد. نام دیگری انتخاب کنید.</translation>
+    </message>
+    <message>
+        <source>Making the new wallet…</source>
+        <translation>در حال ساخت کیف پول جدید…</translation>
+    </message>
+    <message>
+        <source>The password is wrong. Nothing was changed.</source>
+        <translation>گذرواژه اشتباه است. چیزی تغییر نکرد.</translation>
+    </message>
+    <message>
+        <source>The new wallet was not made: %1</source>
+        <translation>کیف پول جدید ساخته نشد: %1</translation>
+    </message>
+    <message>
+        <source>“%1” is ready and open. Your node now reads the chain for it, which can take a while. After that it shows the same public coins as “%2”, and you can receive private coins in it.</source>
+        <translation>«%1» آماده و باز است. گره شما اکنون زنجیره را برای آن می‌خواند و این ممکن است کمی طول بکشد. پس از آن همان سکه‌های عمومی «%2» را نشان می‌دهد و می‌توانید سکه‌های خصوصی در آن دریافت کنید.</translation>
+    </message>
+    <message>
+        <source>From now on use only the new wallet: a payment from one of the two spends the coins of the other as well. Keep the old wallet, do not delete it.</source>
+        <translation>از این پس فقط از کیف پول جدید استفاده کنید: پرداخت از هر یک از این دو، سکه‌های دیگری را هم خرج می‌کند. کیف پول قدیمی را نگه دارید و آن را حذف نکنید.</translation>
+    </message>
+    <message>
+        <source>The recovery words of the old wallet are good for the new one too.</source>
+        <translation>کلمات بازیابی کیف پول قدیمی برای کیف پول جدید هم معتبر است.</translation>
+    </message>
+    <message>
+        <source>The old wallet has no recovery words, so the new one has none either. Make a backup of its file (%1).</source>
+        <translation>کیف پول قدیمی کلمات بازیابی ندارد، پس کیف پول جدید هم ندارد. از فایل آن پشتیبان بگیرید (%1).</translation>
+    </message>
+    <message>
+        <source>%1 DIN stay in the old wallet only: they belong to keys or contracts that were added to it.</source>
+        <translation>%1 DIN فقط در کیف پول قدیمی می‌ماند: این سکه‌ها به کلیدها یا قراردادهایی تعلق دارند که به آن افزوده شده‌اند.</translation>
     </message>
     <message>
         <source>Cancel</source>
@@ -988,8 +1059,8 @@
         <translation>در حال اتصال...</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 سازگاری عبارت بازیابی و آدرس‌ها</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>سازگاری عبارت بازیابی و آدرس‌ها</translation>
     </message>
     <message>
         <source>Connected</source>
@@ -1010,10 +1081,6 @@
     <message>
         <source>Receive</source>
         <translation>دریافت</translation>
-    </message>
-    <message>
-        <source>Activity</source>
-        <translation>فعالیت</translation>
     </message>
     <message>
         <source>Close</source>
@@ -1056,8 +1123,8 @@
         <translation>مشکل اتصال</translation>
     </message>
     <message>
-        <source>🔄 Retrying blockchain scan...</source>
-        <translation>🔄 تلاش دوباره برای پویش زنجیرهٔ بلوک...</translation>
+        <source>Retrying blockchain scan...</source>
+        <translation>تلاش دوباره برای پویش زنجیرهٔ بلوک...</translation>
     </message>
     <message>
         <source>Daemon stopped</source>
@@ -1132,14 +1199,6 @@
         <translation>رمزگذاری کیف پول</translation>
     </message>
     <message>
-        <source>Network Info</source>
-        <translation>اطلاعات شبکه</translation>
-    </message>
-    <message>
-        <source>v7 Consensus Health</source>
-        <translation>سلامت اجماع v7</translation>
-    </message>
-    <message>
         <source>Utreexo Validation</source>
         <translation>اعتبارسنجی Utreexo</translation>
     </message>
@@ -1178,18 +1237,6 @@
     <message>
         <source>Latest Blocks</source>
         <translation>تازه‌ترین بلوک‌ها</translation>
-    </message>
-    <message>
-        <source>Newest blocks from your node. Double-click one to open it in the explorer.</source>
-        <translation>تازه‌ترین بلوک‌های گره شما. برای باز کردن بلوک در کاوشگر، روی آن دوبار کلیک کنید.</translation>
-    </message>
-    <message>
-        <source>Open Explorer</source>
-        <translation>باز کردن کاوشگر</translation>
-    </message>
-    <message>
-        <source>Search blocks, transactions and addresses in a separate window.</source>
-        <translation>جست‌وجوی بلوک‌ها، تراکنش‌ها و آدرس‌ها در پنجرهٔ جداگانه.</translation>
     </message>
     <message>
         <source>Node operation</source>
@@ -1252,12 +1299,8 @@
         <translation>در این گره محلی هیچ تراکنشی در انتظار نیست</translation>
     </message>
     <message>
-        <source>🌐 Peers</source>
-        <translation>🌐 همتاها</translation>
-    </message>
-    <message>
-        <source>0 peers</source>
-        <translation>0 همتا</translation>
+        <source>Peers</source>
+        <translation>همتاها</translation>
     </message>
     <message>
         <source>Observed through this local node's P2P connection.
@@ -1278,24 +1321,20 @@ Shows — for peers on older builds that do not report it.</source>
         <translation>پاداش‌های استخراج من</translation>
     </message>
     <message>
-        <source>⚠️ Recent Alerts</source>
-        <translation>⚠️ هشدارهای اخیر</translation>
+        <source>Recent Alerts</source>
+        <translation>هشدارهای اخیر</translation>
     </message>
     <message>
         <source>No recent alerts</source>
         <translation>هشدار تازه‌ای وجود ندارد</translation>
     </message>
     <message>
-        <source>📊 Export Metrics (JSON/CSV)</source>
-        <translation>📊 صدور سنجه‌ها (JSON/CSV)</translation>
+        <source>Export Metrics (JSON/CSV)</source>
+        <translation>صدور سنجه‌ها (JSON/CSV)</translation>
     </message>
     <message>
         <source>Overview</source>
         <translation>نمای کلی</translation>
-    </message>
-    <message>
-        <source>🔄 Rescan Wallet</source>
-        <translation>🔄 پویش دوبارهٔ کیف پول</translation>
     </message>
     <message>
         <source>If balance/history looks wrong, rescan blockchain for this wallet.</source>
@@ -1314,12 +1353,8 @@ Shows — for peers on older builds that do not report it.</source>
         <translation>دربارهٔ سازگاری عبارت بازیابی</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;✅ Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;✅ Mobile - seed-compatible Taproot payments on supported apps</source>
-        <translation>&lt;b&gt;از کیف پول و عبارت بازیابی خود نسخهٔ پشتیبان نگه دارید.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;عبارت بازیابی BIP39&lt;/b&gt; آدرس‌های BIP86 Taproot ‏(&lt;code&gt;din1p...&lt;/code&gt;) را در کیف پول‌های سازگار رایانه و تلفن همراه بازیابی می‌کند. آدرس‌های &lt;b&gt;P2MR&lt;/b&gt; ‏(&lt;code&gt;din1r...&lt;/code&gt;) از کلیدهای مقاوم در برابر رایانش کوانتومی استفاده می‌کنند که از همان عبارت مشتق می‌شوند. با بازیابی عبارت، این آدرس‌ها و موجودی آن‌ها نیز بازیابی می‌شوند. بررسی آدرس‌های P2MR هنگام بازیابی تا یافتن 20 آدرس استفاده‌نشدهٔ پیاپی ادامه می‌یابد. فقط کلیدهای P2MR که از عبارت دیگری وارد شده‌اند با این عبارت بازیابی نمی‌شوند. برای آن‌ها از کیف پول نسخهٔ پشتیبان نگه دارید.&lt;br&gt;&lt;br&gt;✅ رایانه (کیف پول Qt) - گره کامل، استخراج، Taproot، دریافت و خرج کردن مقاوم در برابر رایانش کوانتومی با P2MR&lt;br&gt;✅ تلفن همراه - پرداخت‌های Taproot سازگار با عبارت بازیابی در برنامه‌های پشتیبانی‌شده</translation>
-    </message>
-    <message>
-        <source>🧾 Seed Backup / Mobile Restore</source>
-        <translation>🧾 پشتیبان‌گیری از عبارت / بازیابی در تلفن همراه</translation>
+        <source>&lt;b&gt;Keep a backup of your wallet and seed phrase.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;BIP39 seed phrase&lt;/b&gt; restores BIP86 Taproot addresses (&lt;code&gt;din1p...&lt;/code&gt;) on supported desktop and mobile wallets. &lt;b&gt;P2MR&lt;/b&gt; addresses (&lt;code&gt;din1r...&lt;/code&gt;) use quantum-safe keys derived from the same seed phrase, so restoring the phrase restores them and their funds. A restore keeps checking P2MR addresses until it finds 20 unused in a row. Only P2MR keys imported from a separate seed are not in the phrase: keep a wallet backup for those.&lt;br&gt;&lt;br&gt;Desktop (Qt Wallet) - full node, mining, Taproot, P2MR quantum-safe receive/spend&lt;br&gt;Mobile - seed-compatible Taproot payments on supported apps</source>
+        <translation>&lt;b&gt;از کیف پول و عبارت بازیابی خود نسخهٔ پشتیبان نگه دارید.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;عبارت بازیابی BIP39&lt;/b&gt; آدرس‌های BIP86 Taproot ‏(&lt;code&gt;din1p...&lt;/code&gt;) را در کیف پول‌های سازگار رایانه و تلفن همراه بازیابی می‌کند. آدرس‌های &lt;b&gt;P2MR&lt;/b&gt; ‏(&lt;code&gt;din1r...&lt;/code&gt;) از کلیدهای مقاوم در برابر رایانش کوانتومی استفاده می‌کنند که از همان عبارت مشتق می‌شوند. با بازیابی عبارت، این آدرس‌ها و موجودی آن‌ها نیز بازیابی می‌شوند. بررسی آدرس‌های P2MR هنگام بازیابی تا یافتن 20 آدرس استفاده‌نشدهٔ پیاپی ادامه می‌یابد. فقط کلیدهای P2MR که از عبارت دیگری وارد شده‌اند با این عبارت بازیابی نمی‌شوند. برای آن‌ها از کیف پول نسخهٔ پشتیبان نگه دارید.&lt;br&gt;&lt;br&gt;رایانه (کیف پول Qt) - گره کامل، استخراج، Taproot، دریافت و خرج کردن مقاوم در برابر رایانش کوانتومی با P2MR&lt;br&gt;تلفن همراه - پرداخت‌های Taproot سازگار با عبارت بازیابی در برنامه‌های پشتیبانی‌شده</translation>
     </message>
     <message>
         <source>Show seed-backup guidance. Hardened wallets may not allow seed phrase re-export after setup.</source>
@@ -1454,8 +1489,8 @@ Select private/transparent on the Send tab.</source>
         <translation>قراردادها قواعد برنامه‌پذیری برای خرج کردن وجوه شما هستند. خزانه‌ها وجوه را طبق الگویی مشخص قفل می‌کنند. قفل‌های زمانی پس از مدتی آزاد می‌شوند. اینجا می‌توانید قیدهای قراردادی عمومی را ایجاد، تأمین مالی و پیگیری کنید و از وجوه آن‌ها خرج کنید. قیدهای عمومی به توصیفگر بازیابی منطبق نیاز دارند. قیدهای خصوصی از اسناد رمزگذاری‌شدهٔ تأمین وجه بازیابی می‌شوند و به فعال‌سازی جداگانه در شبکه نیاز دارند.</translation>
     </message>
     <message>
-        <source>📤 Send / Convert</source>
-        <translation>📤 ارسال / تبدیل</translation>
+        <source>Send / Convert</source>
+        <translation>ارسال / تبدیل</translation>
     </message>
     <message>
         <source>Public payments use transparent funds. Private payments and conversions open the Shielded composer, subject to network activation. Covenants currently use public or private funds through their respective covenant controls.</source>
@@ -1698,9 +1733,9 @@ Amounts and recipients are public. Choose Private covenants for payments to one 
         <translation>استخراج</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;⛏️ Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <source>&lt;h2&gt;Mining&lt;/h2&gt;&lt;p&gt;&lt;b&gt;Use command-line miner:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. Generate address in Wallet tab&lt;/p&gt;&lt;p&gt;2. Run in terminal:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</source>
-        <translation>&lt;h2&gt;⛏️ استخراج&lt;/h2&gt;&lt;p&gt;&lt;b&gt;استفاده از استخراج‌گر خط فرمان:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. در زبانهٔ «کیف پول» آدرسی بسازید&lt;/p&gt;&lt;p&gt;2. در پایانه اجرا کنید:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
+        <translation>&lt;h2&gt;استخراج&lt;/h2&gt;&lt;p&gt;&lt;b&gt;استفاده از استخراج‌گر خط فرمان:&lt;/b&gt;&lt;/p&gt;&lt;p&gt;1. در زبانهٔ «کیف پول» آدرسی بسازید&lt;/p&gt;&lt;p&gt;2. در پایانه اجرا کنید:&lt;/p&gt;&lt;pre&gt;./build/dinero-miner --rpc http://127.0.0.1:20998/ \
   --address YOUR_ADDRESS --threads 8&lt;/pre&gt;</translation>
     </message>
     <message>
@@ -1946,12 +1981,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>کارها:</translation>
     </message>
     <message>
-        <source>🌐 Connected Peers</source>
-        <translation>🌐 همتاهای متصل</translation>
-    </message>
-    <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 به‌روزرسانی</translation>
+        <source>Connected Peers</source>
+        <translation>همتاهای متصل</translation>
     </message>
     <message>
         <source>Refresh peer list from daemon</source>
@@ -1986,40 +2017,40 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>دسترس‌پذیری: در حال بررسی</translation>
     </message>
     <message>
-        <source>❌ Disconnect</source>
-        <translation>❌ قطع اتصال</translation>
+        <source>Disconnect</source>
+        <translation>قطع اتصال</translation>
     </message>
     <message>
         <source>Disconnect from selected peer</source>
         <translation>قطع اتصال از همتای انتخاب‌شده</translation>
     </message>
     <message>
-        <source>🚫 Ban</source>
-        <translation>🚫 مسدود کردن</translation>
+        <source>Ban</source>
+        <translation>مسدود کردن</translation>
     </message>
     <message>
         <source>Ban selected peer (blocks reconnection)</source>
         <translation>مسدود کردن همتای انتخاب‌شده (جلوگیری از اتصال دوباره)</translation>
     </message>
     <message>
-        <source>🔄 Reconnect All</source>
-        <translation>🔄 اتصال دوبارهٔ همه</translation>
+        <source>Reconnect All</source>
+        <translation>اتصال دوبارهٔ همه</translation>
     </message>
     <message>
         <source>Disconnect and reconnect all peers (refreshes peer heights)</source>
         <translation>قطع و برقراری دوبارهٔ اتصال همهٔ همتاها (ارتفاع زنجیرهٔ همتاها به‌روز می‌شود)</translation>
     </message>
     <message>
-        <source>📋 Copy Diagnostics</source>
-        <translation>📋 کپی اطلاعات عیب‌یابی</translation>
+        <source>Copy Diagnostics</source>
+        <translation>کپی اطلاعات عیب‌یابی</translation>
     </message>
     <message>
         <source>Copy P2P status, port mapping, advertised addresses, and peers</source>
         <translation>کپی وضعیت P2P، نگاشت پورت، آدرس‌های اعلام‌شده و همتاها</translation>
     </message>
     <message>
-        <source>📋 Block Template</source>
-        <translation>📋 الگوی بلوک</translation>
+        <source>Block Template</source>
+        <translation>الگوی بلوک</translation>
     </message>
     <message>
         <source>Fetch latest block template from daemon</source>
@@ -2090,12 +2121,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>بعداً</translation>
     </message>
     <message>
-        <source>⚙️ Settings &amp; Backup</source>
-        <translation>⚙️ تنظیمات و پشتیبان‌گیری</translation>
+        <source>Settings &amp; Backup</source>
+        <translation>تنظیمات و پشتیبان‌گیری</translation>
     </message>
     <message>
-        <source>📁 Node Runtime</source>
-        <translation>📁 اجرای گره</translation>
+        <source>Node Runtime</source>
+        <translation>اجرای گره</translation>
     </message>
     <message>
         <source>Start Daemon</source>
@@ -2142,12 +2173,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>پایگاه داده: -</translation>
     </message>
     <message>
-        <source>📂 Open Data Directory</source>
-        <translation>📂 باز کردن پوشهٔ داده‌ها</translation>
+        <source>Open Data Directory</source>
+        <translation>باز کردن پوشهٔ داده‌ها</translation>
     </message>
     <message>
-        <source>⛓️ Open Chain Database</source>
-        <translation>⛓️ باز کردن پایگاه دادهٔ زنجیره</translation>
+        <source>Open Chain Database</source>
+        <translation>باز کردن پایگاه دادهٔ زنجیره</translation>
     </message>
     <message>
         <source>Reset Daemon Path</source>
@@ -2170,8 +2201,8 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>شبکه و حریم خصوصی</translation>
     </message>
     <message>
-        <source>🧪 Developer Menu</source>
-        <translation>🧪 منوی توسعه‌دهنده</translation>
+        <source>Developer Menu</source>
+        <translation>منوی توسعه‌دهنده</translation>
     </message>
     <message>
         <source>Advanced local daemon controls, reconnect tools, and runtime diagnostics. Hidden by default so the main wallet stays calm.</source>
@@ -2194,12 +2225,12 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
         <translation>برای آزمون اجرای سرویس پس‌زمینه، بازیابی اتصال یا سلامت اجرای محلی از این کنترل‌ها استفاده کنید.</translation>
     </message>
     <message>
-        <source>💾 Backup</source>
-        <translation>💾 پشتیبان‌گیری</translation>
+        <source>Backup</source>
+        <translation>پشتیبان‌گیری</translation>
     </message>
     <message>
-        <source>💼 Backup Wallet Data</source>
-        <translation>💼 پشتیبان‌گیری از داده‌های کیف پول</translation>
+        <source>Backup Wallet Data</source>
+        <translation>پشتیبان‌گیری از داده‌های کیف پول</translation>
     </message>
     <message>
         <source>Stop the daemon, then back up wallets/, hd_wallet/, and wallet_registry.db from its data directory.</source>
@@ -2248,10 +2279,6 @@ Pool Solo = the miner owns the block coinbase, but receives nothing unless it fi
     <message>
         <source>After stopping the daemon, copies wallets/, hd_wallet/, wallet registry, and the local SV2 pool key.</source>
         <translation>پس از توقف سرویس، wallets/ و hd_wallet/ و فهرست ثبت کیف پول‌ها و کلید محلی استخر SV2 را کپی می‌کند.</translation>
-    </message>
-    <message>
-        <source>⛓️ Backup Chain Data</source>
-        <translation>⛓️ پشتیبان‌گیری از داده‌های زنجیره</translation>
     </message>
     <message>
         <source>Backup blockchain/, blocks/, and headers/ from the daemon data directory.</source>
@@ -2442,32 +2469,24 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>آماده است. با زدن «ایجاد قرارداد» پیش از هرگونه ارسال از شما تأیید نهایی خواسته می‌شود.</translation>
     </message>
     <message>
-        <source>Recovered transparent balance · Public sends supported · Orchard/private actions unavailable</source>
-        <translation>موجودی شفاف بازیابی‌شده · ارسال عمومی پشتیبانی می‌شود · عملیات Orchard و خصوصی در دسترس نیست</translation>
-    </message>
-    <message>
         <source>0.00000000 DIN</source>
         <translation>0.00000000 DIN</translation>
-    </message>
-    <message>
-        <source>This recovered wallet uses its existing addresses until Orchard enrollment is complete.</source>
-        <translation>این کیف پول بازیابی‌شده تا تکمیل ثبت در Orchard از آدرس‌های فعلی خود استفاده می‌کند.</translation>
     </message>
     <message>
         <source>Generating...</source>
         <translation>در حال تولید...</translation>
     </message>
     <message>
-        <source>✅ New address generated successfully!</source>
-        <translation>✅ آدرس جدید با موفقیت تولید شد!</translation>
+        <source>New address generated successfully!</source>
+        <translation>آدرس جدید با موفقیت تولید شد!</translation>
     </message>
     <message>
-        <source>⚠️ Address generation returned empty result</source>
-        <translation>⚠️ نتیجهٔ تولید آدرس خالی بود</translation>
+        <source>Address generation returned empty result</source>
+        <translation>نتیجهٔ تولید آدرس خالی بود</translation>
     </message>
     <message>
-        <source>🕶️ Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
-        <translation>🕶️ آدرس‌های دریافت خصوصی را کیف پول ایجاد می‌کند. آدرس را مستقیم کپی کنید یا جزئیات Taproot زیربنایی آن را در بالا ببینید.</translation>
+        <source>Private receive addresses are wallet-generated private addresses. Copy the address directly or view its underlying Taproot details above.</source>
+        <translation>آدرس‌های دریافت خصوصی را کیف پول ایجاد می‌کند. آدرس را مستقیم کپی کنید یا جزئیات Taproot زیربنایی آن را در بالا ببینید.</translation>
     </message>
     <message>
         <source>Address copied to clipboard!</source>
@@ -2502,20 +2521,20 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>کیف پول انتخاب شد و موجودی به‌روز است</translation>
     </message>
     <message>
-        <source>✅ Wallet scan complete</source>
-        <translation>✅ پویش کیف پول کامل شد</translation>
+        <source>Wallet scan complete</source>
+        <translation>پویش کیف پول کامل شد</translation>
     </message>
     <message>
         <source>Wallet Scan Failed</source>
         <translation>پویش کیف پول ناموفق بود</translation>
     </message>
     <message>
-        <source>✅ Transaction sent successfully!</source>
-        <translation>✅ تراکنش با موفقیت ارسال شد!</translation>
+        <source>Transaction sent successfully!</source>
+        <translation>تراکنش با موفقیت ارسال شد!</translation>
     </message>
     <message>
-        <source>✅ Transaction created and signed! Broadcasting...</source>
-        <translation>✅ تراکنش ایجاد و امضا شد! در حال انتشار...</translation>
+        <source>Transaction created and signed! Broadcasting...</source>
+        <translation>تراکنش ایجاد و امضا شد! در حال انتشار...</translation>
     </message>
     <message>
         <source>Average fee rate, una per virtual byte</source>
@@ -2532,18 +2551,6 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
     <message>
         <source>Local node returned an invalid response</source>
         <translation>گره محلی پاسخ نامعتبری برگرداند</translation>
-    </message>
-    <message>
-        <source>Poor connectivity</source>
-        <translation>اتصال ضعیف</translation>
-    </message>
-    <message>
-        <source>Good connectivity</source>
-        <translation>اتصال خوب</translation>
-    </message>
-    <message>
-        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
-        <translation>در حال حاضر Dinero Core زمان فعالیت همتاها را گزارش می‌کند و تأخیر پینگ هر همتا را نشان نمی‌دهد.</translation>
     </message>
     <message>
         <source>No wallet loaded</source>
@@ -2610,10 +2617,6 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>برای افزودن برچسب دوبار کلیک کنید</translation>
     </message>
     <message>
-        <source>📋 Copy</source>
-        <translation>📋 کپی</translation>
-    </message>
-    <message>
         <source>Addresses are unavailable. Reload to try again.</source>
         <translation>آدرس‌ها در دسترس نیستند. برای تلاش دوباره بارگذاری مجدد کنید.</translation>
     </message>
@@ -2654,8 +2657,8 @@ Mobile-friendly receive addresses derive from the same BIP39 seed.</source>
         <translation>به Dinero خوش آمدید</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🚀 Welcome to Dinero!&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🚀 به Dinero خوش آمدید!&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Welcome to Dinero!&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;به Dinero خوش آمدید!&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Daemon start failed</source>
@@ -2928,8 +2931,8 @@ Mining rewards will be sent to your wallet's Taproot address.</source>
         <translation>0 هش</translation>
     </message>
     <message>
-        <source>⛏️ GPU Initializing...</source>
-        <translation>⛏️ در حال آماده‌سازی GPU...</translation>
+        <source>GPU Initializing...</source>
+        <translation>در حال آماده‌سازی GPU...</translation>
     </message>
     <message>
         <source>Pool Endpoint Required</source>
@@ -2966,8 +2969,8 @@ Set the Pool Endpoint in the Mining tab, for example:
         <translation>استخراج‌گر پیدا نشد</translation>
     </message>
     <message>
-        <source>⛏️ Initializing...</source>
-        <translation>⛏️ در حال آماده‌سازی...</translation>
+        <source>Initializing...</source>
+        <translation>در حال آماده‌سازی...</translation>
     </message>
     <message>
         <source>Pool mode requires a Stratum endpoint.
@@ -3074,8 +3077,8 @@ This can take time and lock some wallet actions until complete.</source>
 پویش ممکن است زمان‌بر باشد و تا پایان آن برخی عملیات کیف پول غیرفعال شوند.</translation>
     </message>
     <message>
-        <source>❌ Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
-        <translation>❌ کیف پول با زنجیره همگام نیست. ورودی‌های انتخاب‌شده در مجموعهٔ فعال UTXO نیستند. کیف پول را دوباره پویش و مجدداً تلاش کنید.</translation>
+        <source>Wallet out of sync with chain: selected inputs are not in active UTXO set. Rescan wallet and retry.</source>
+        <translation>کیف پول با زنجیره همگام نیست. ورودی‌های انتخاب‌شده در مجموعهٔ فعال UTXO نیستند. کیف پول را دوباره پویش و مجدداً تلاش کنید.</translation>
     </message>
     <message>
         <source>Wallet Out Of Sync</source>
@@ -3268,11 +3271,11 @@ Continue?</source>
         <translation>سرویس پس‌زمینه متوقف شد</translation>
     </message>
     <message>
-        <source>✅ All daemon processes stopped
+        <source>All daemon processes stopped
 
 Database files unlocked.
 Click 'Start Daemon' when ready to restart.</source>
-        <translation>✅ همهٔ پردازش‌های سرویس پس‌زمینه متوقف شدند
+        <translation>همهٔ پردازش‌های سرویس پس‌زمینه متوقف شدند
 
 قفل فایل‌های پایگاه داده باز شد.
 هر وقت آماده بودید برای اجرای دوباره روی «اجرای سرویس پس‌زمینه» کلیک کنید.</translation>
@@ -3298,11 +3301,11 @@ Click 'Start Daemon' when ready to restart.</source>
         <translation>کیف پول رمزگذاری نشده</translation>
     </message>
     <message>
-        <source>ℹ️ Wallet is not encrypted.
+        <source>Wallet is not encrypted.
 
 No unlock is required.
 Use Encrypt Wallet to protect private keys.</source>
-        <translation>ℹ️ کیف پول رمزگذاری نشده است.
+        <translation>کیف پول رمزگذاری نشده است.
 
 نیازی به باز کردن قفل نیست.
 برای حفاظت از کلیدهای خصوصی از «رمزگذاری کیف پول» استفاده کنید.</translation>
@@ -3332,12 +3335,12 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>قفل است</translation>
     </message>
     <message>
-        <source>🔒 Wallet locked successfully!
+        <source>Wallet locked successfully!
 
 • Taproot signing is now disabled
 • Private keys are secured
 • Unlock to spend or sign transactions</source>
-        <translation>🔒 کیف پول با موفقیت قفل شد!
+        <translation>کیف پول با موفقیت قفل شد!
 
 • امضای Taproot اکنون غیرفعال است
 • کلیدهای خصوصی محافظت می‌شوند
@@ -3364,8 +3367,8 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>تغییر کیف پول</translation>
     </message>
     <message>
-        <source>ℹ️ Select or unlock a wallet to send transactions</source>
-        <translation>ℹ️ برای ارسال تراکنش‌ها کیف پولی انتخاب کنید یا قفل آن را باز کنید</translation>
+        <source>Select or unlock a wallet to send transactions</source>
+        <translation>برای ارسال تراکنش‌ها کیف پولی انتخاب کنید یا قفل آن را باز کنید</translation>
     </message>
     <message>
         <source>Wallet Switch Blocked</source>
@@ -3444,20 +3447,20 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>تولید آدرس دریافت جدید Taproot ‏(din1p...)</translation>
     </message>
     <message>
-        <source>ℹ️ Create or restore a wallet to send transactions</source>
-        <translation>ℹ️ برای ارسال تراکنش‌ها کیف پولی ایجاد یا بازیابی کنید</translation>
+        <source>Create or restore a wallet to send transactions</source>
+        <translation>برای ارسال تراکنش‌ها کیف پولی ایجاد یا بازیابی کنید</translation>
     </message>
     <message>
-        <source>🔄 Blockchain rescan in progress... Please wait.</source>
-        <translation>🔄 پویش دوبارهٔ زنجیرهٔ بلوک در جریان است... لطفاً صبر کنید.</translation>
+        <source>Blockchain rescan in progress... Please wait.</source>
+        <translation>پویش دوبارهٔ زنجیرهٔ بلوک در جریان است... لطفاً صبر کنید.</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked. Unlock to send transactions.</source>
-        <translation>🔒 کیف پول قفل است. برای ارسال تراکنش‌ها قفل آن را باز کنید.</translation>
+        <source>Wallet is locked. Unlock to send transactions.</source>
+        <translation>کیف پول قفل است. برای ارسال تراکنش‌ها قفل آن را باز کنید.</translation>
     </message>
     <message>
-        <source>✅ Wallet unlocked. Ready to send transactions.</source>
-        <translation>✅ قفل کیف پول باز شد. آمادهٔ ارسال تراکنش‌هاست.</translation>
+        <source>Wallet unlocked. Ready to send transactions.</source>
+        <translation>قفل کیف پول باز شد. آمادهٔ ارسال تراکنش‌هاست.</translation>
     </message>
     <message>
         <source>Unlock wallet to use your Taproot address</source>
@@ -3468,7 +3471,7 @@ Use Encrypt Wallet to protect private keys.</source>
         <translation>استفاده از اولین آدرس دریافت Taproot کیف پول شما</translation>
     </message>
     <message>
-        <source>⚠️  You are about to encrypt your wallet.
+        <source>You are about to encrypt your wallet.
 
 • You will need a password to unlock and spend coins
 • Your wallet will be locked after encryption
@@ -3477,7 +3480,7 @@ Use Encrypt Wallet to protect private keys.</source>
 Make sure you have written down your seed phrase.
 
 Do you want to continue?</source>
-        <translation>⚠️  در آستانهٔ رمزگذاری کیف پول خود هستید.
+        <translation>در آستانهٔ رمزگذاری کیف پول خود هستید.
 
 • برای باز کردن قفل و خرج کردن سکه‌ها به گذرواژه نیاز خواهید داشت
 • کیف پول پس از رمزگذاری قفل می‌شود
@@ -3510,20 +3513,20 @@ Consider using a longer, stronger password.</source>
         <translation>کیف پول رمزگذاری و قفل شده است. برای باز کردن قفل و امضای Taproot کلیک کنید.</translation>
     </message>
     <message>
-        <source>✅ Wallet encrypted successfully!
+        <source>Wallet encrypted successfully!
 
 • Your wallet is now locked and protected
 • Taproot signing requires password unlock
 • You will need your password to spend funds
 
-🚨 IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
-        <translation>✅ کیف پول با موفقیت رمزگذاری شد!
+IMPORTANT: Make sure you have saved your 12-word seed phrase!</source>
+        <translation>کیف پول با موفقیت رمزگذاری شد!
 
 • اکنون کیف پولتان قفل و محافظت شده است
 • برای امضای Taproot باید قفل را با گذرواژه باز کنید
 • برای خرج کردن وجوه به گذرواژه نیاز خواهید داشت
 
-🚨 مهم: مطمئن شوید که عبارت بازیابی 12 کلمه‌ای خود را در جایی امن نگه داشته‌اید!</translation>
+مهم: مطمئن شوید که عبارت بازیابی 12 کلمه‌ای خود را در جایی امن نگه داشته‌اید!</translation>
     </message>
     <message>
         <source>Address Derivation Unavailable</source>
@@ -3538,10 +3541,10 @@ Consider using a longer, stronger password.</source>
         <translation>تولید آدرس ناموفق بود</translation>
     </message>
     <message>
-        <source>❌ Address generation returned an empty address.
+        <source>Address generation returned an empty address.
 
 Please verify wallet state and try again.</source>
-        <translation>❌ نتیجهٔ تولید آدرس، آدرسی خالی بود.
+        <translation>نتیجهٔ تولید آدرس، آدرسی خالی بود.
 
 وضعیت کیف پول را بررسی و دوباره تلاش کنید.</translation>
     </message>
@@ -3550,46 +3553,46 @@ Please verify wallet state and try again.</source>
         <translation>آدرس جدید مقاوم در برابر رایانش کوانتومی</translation>
     </message>
     <message>
-        <source>❌ Error: Recipient address is required</source>
-        <translation>❌ خطا: آدرس گیرنده لازم است</translation>
+        <source>Error: Recipient address is required</source>
+        <translation>خطا: آدرس گیرنده لازم است</translation>
     </message>
     <message>
         <source>A public withdrawal destination is required for this covenant.</source>
         <translation>این قید قراردادی به مقصد برداشت عمومی نیاز دارد.</translation>
     </message>
     <message>
-        <source>❌ Error: Amount must be greater than 0</source>
-        <translation>❌ خطا: مبلغ باید بیشتر از 0 باشد</translation>
+        <source>Error: Amount must be greater than 0</source>
+        <translation>خطا: مبلغ باید بیشتر از 0 باشد</translation>
     </message>
     <message>
-        <source>❌ Error: Shield destination must be a shielded dins1 address.
+        <source>Error: Shield destination must be a shielded dins1 address.
 Leave recipient blank to shield to your own private lane.</source>
-        <translation>❌ خطا: مقصد محافظت باید آدرس محافظت‌شدهٔ dins1 باشد.
+        <translation>خطا: مقصد محافظت باید آدرس محافظت‌شدهٔ dins1 باشد.
 برای انتقال به مسیر خصوصی خودتان، فیلد گیرنده را خالی بگذارید.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet is locked. Please unlock it first.</source>
-        <translation>❌ خطا: کیف پول قفل است. ابتدا قفل آن را باز کنید.</translation>
+        <source>Error: Wallet is locked. Please unlock it first.</source>
+        <translation>خطا: کیف پول قفل است. ابتدا قفل آن را باز کنید.</translation>
     </message>
     <message>
         <source>Please unlock your wallet before sending transactions.</source>
         <translation>پیش از ارسال تراکنش‌ها قفل کیف پولتان را باز کنید.</translation>
     </message>
     <message>
-        <source>🔄 Creating PSBT for hardware wallet...</source>
-        <translation>🔄 در حال ایجاد PSBT برای کیف پول سخت‌افزاری...</translation>
+        <source>Creating PSBT for hardware wallet...</source>
+        <translation>در حال ایجاد PSBT برای کیف پول سخت‌افزاری...</translation>
     </message>
     <message>
-        <source>❌ Error: Failed to prepare hardware-wallet signing flow</source>
-        <translation>❌ خطا: آماده‌سازی مراحل امضا با کیف پول سخت‌افزاری ممکن نشد</translation>
+        <source>Error: Failed to prepare hardware-wallet signing flow</source>
+        <translation>خطا: آماده‌سازی مراحل امضا با کیف پول سخت‌افزاری ممکن نشد</translation>
     </message>
     <message>
-        <source>❌ Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
-        <translation>❌ هنوز نمی‌توان با PSBT کیف پول سخت‌افزاری ورودی‌های P2MR را خرج کرد.</translation>
+        <source>Hardware-wallet PSBT cannot spend P2MR inputs yet.</source>
+        <translation>هنوز نمی‌توان با PSBT کیف پول سخت‌افزاری ورودی‌های P2MR را خرج کرد.</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet transaction sent successfully!</source>
-        <translation>✅ تراکنش کیف پول سخت‌افزاری با موفقیت ارسال شد!</translation>
+        <source>Hardware-wallet transaction sent successfully!</source>
+        <translation>تراکنش کیف پول سخت‌افزاری با موفقیت ارسال شد!</translation>
     </message>
     <message>
         <source>This recovered wallet can send public transfers only.</source>
@@ -3614,8 +3617,8 @@ Estimated total  %3 DIN</source>
         <translation>کیف پول، پرداخت یا کارمزد تغییر کرد. پرداخت را دوباره بازبینی کنید.</translation>
     </message>
     <message>
-        <source>🔄 Processing transaction...</source>
-        <translation>🔄 در حال پردازش تراکنش...</translation>
+        <source>Processing transaction...</source>
+        <translation>در حال پردازش تراکنش...</translation>
     </message>
     <message>
         <source>Processing...</source>
@@ -3626,20 +3629,20 @@ Estimated total  %3 DIN</source>
         <translation>در حال ارسال تراکنش...</translation>
     </message>
     <message>
-        <source>❌ Contract amount is too small after the fixed spend fee.</source>
-        <translation>❌ مبلغ قرارداد پس از کسر کارمزد ثابت خرج کردن بسیار کم است.</translation>
+        <source>Contract amount is too small after the fixed spend fee.</source>
+        <translation>مبلغ قرارداد پس از کسر کارمزد ثابت خرج کردن بسیار کم است.</translation>
     </message>
     <message>
         <source>Timelock funding requires an upgraded node with contextual lock enforcement active.</source>
         <translation>تأمین وجه قفل زمانی به گره ارتقایافته‌ای نیاز دارد که اجرای قفل بر اساس شرایط در آن فعال باشد.</translation>
     </message>
     <message>
-        <source>❌ Relative timelock must be between 1 and 65,535 blocks.</source>
-        <translation>❌ مدت قفل زمانی نسبی باید بین 1 و 65,535 بلوک باشد.</translation>
+        <source>Relative timelock must be between 1 and 65,535 blocks.</source>
+        <translation>مدت قفل زمانی نسبی باید بین 1 و 65,535 بلوک باشد.</translation>
     </message>
     <message>
-        <source>❌ Unknown contract template; refusing to create a fallback script.</source>
-        <translation>❌ الگوی قرارداد ناشناخته است. ایجاد اسکریپت جایگزین رد شد.</translation>
+        <source>Unknown contract template; refusing to create a fallback script.</source>
+        <translation>الگوی قرارداد ناشناخته است. ایجاد اسکریپت جایگزین رد شد.</translation>
     </message>
     <message>
         <source>Review Public Contract</source>
@@ -3808,8 +3811,8 @@ Label,Address</translation>
         <translation>خطای برچسب</translation>
     </message>
     <message>
-        <source>✅ Synced</source>
-        <translation>✅ همگام</translation>
+        <source>Synced</source>
+        <translation>همگام</translation>
     </message>
     <message>
         <source>P2P disabled</source>
@@ -3988,10 +3991,6 @@ Enter destination address:</source>
     <message>
         <source>Location</source>
         <translation>موقعیت</translation>
-    </message>
-    <message>
-        <source>Last Seen</source>
-        <translation>آخرین مشاهده</translation>
     </message>
     <message>
         <source>Blocks Adv.</source>
@@ -4414,8 +4413,8 @@ Enter destination address:</source>
         <translation>ساعت (برآوردی)</translation>
     </message>
     <message>
-        <source>✅ Hardware-wallet send prepared. Continue in the Hardware tab.</source>
-        <translation>✅ ارسال با کیف پول سخت‌افزاری آماده شد. در زبانهٔ «سخت‌افزار» ادامه دهید.</translation>
+        <source>Hardware-wallet send prepared. Continue in the Hardware tab.</source>
+        <translation>ارسال با کیف پول سخت‌افزاری آماده شد. در زبانهٔ «سخت‌افزار» ادامه دهید.</translation>
     </message>
     <message>
         <source>Wallet setup stopped</source>
@@ -4565,6 +4564,110 @@ Enter destination address:</source>
         <source>One payment can take only part of your coins. Send the rest with another payment.</source>
         <translation>یک پرداخت فقط می‌تواند بخشی از سکه‌های شما را در بر بگیرد. باقی را با پرداخت دیگری بفرستید.</translation>
     </message>
+    <message>
+        <source>%1 of %2</source>
+        <translation>%1 از %2</translation>
+    </message>
+    <message>
+        <source>%1 of %2 confirmations</source>
+        <translation>%1 از %2 تأیید</translation>
+    </message>
+    <message>
+        <source>All payments</source>
+        <translation>همهٔ پرداخت‌ها</translation>
+    </message>
+    <message>
+        <source>Confirmed</source>
+        <translation>تأیید شد</translation>
+    </message>
+    <message>
+        <source>How this node checks the coins of every block, and what it needs for that.</source>
+        <translation>این گره سکه‌های هر بلوک را چگونه بررسی می‌کند و برای آن به چه چیزی نیاز دارد.</translation>
+    </message>
+    <message>
+        <source>Nothing sent or received yet.</source>
+        <translation>هنوز چیزی ارسال یا دریافت نشده است.</translation>
+    </message>
+    <message>
+        <source>Only mining rewards lately. Older payments are under All payments.</source>
+        <translation>اخیراً فقط پاداش استخراج بوده است. پرداخت‌های قدیمی‌تر در «همهٔ پرداخت‌ها» هستند.</translation>
+    </message>
+    <message>
+        <source>Recent payments</source>
+        <translation>پرداخت‌های اخیر</translation>
+    </message>
+    <message>
+        <source>The share of this wallet&apos;s coins on quantum-resistant (P2MR) addresses.</source>
+        <translation>سهم سکه‌های این کیف پول در نشانی‌های مقاوم در برابر کوانتوم (P2MR).</translation>
+    </message>
+    <message>
+        <source>Waiting for your wallet</source>
+        <translation>در انتظار کیف پول شما</translation>
+    </message>
+    <message>
+        <source>What you sent and received last.</source>
+        <translation>آخرین چیزهایی که فرستاده و دریافت کرده‌اید.</translation>
+    </message>
+    <message>
+        <source>Coins and halving</source>
+        <translation>سکه‌ها و نصف شدن</translation>
+    </message>
+    <message>
+        <source>Every one of them was mined. None were made in advance.</source>
+        <translation>تک‌تک آن‌ها استخراج شده‌اند. هیچ سکه‌ای از پیش ساخته نشده است.</translation>
+    </message>
+    <message>
+        <source>What a block pays over the years. The filled part is every coin mined so far.</source>
+        <translation>پرداخت هر بلوک در طول سال‌ها. بخش پر شده همهٔ سکه‌هایی است که تاکنون استخراج شده‌اند.</translation>
+    </message>
+    <message>
+        <source>Open Mining</source>
+        <translation>باز کردن استخراج</translation>
+    </message>
+    <message>
+        <source>%1% of the way. A block pays %2 DIN now and %3 DIN after it.</source>
+        <translation>%1% مسیر طی شده است. هر بلوک اکنون %2 DIN و پس از آن %3 DIN می‌پردازد.</translation>
+    </message>
+    <message>
+        <source>This computer is not mining.</source>
+        <translation>این رایانه استخراج نمی‌کند.</translation>
+    </message>
+    <message>
+        <source>%1% of the network speed.</source>
+        <translation>%1% از سرعت شبکه.</translation>
+    </message>
+    <message>
+        <source>On average one block in %1.</source>
+        <translation>به‌طور میانگین هر %1 یک بلوک.</translation>
+    </message>
+    <message>
+        <source>Last Seen</source>
+        <translation>آخرین مشاهده</translation>
+    </message>
+    <message>
+        <source>Dinero Core currently reports peer activity timestamps, not per-peer ping latency.</source>
+        <translation>در حال حاضر Dinero Core زمان فعالیت همتاها را گزارش می‌کند و تأخیر پینگ هر همتا را نشان نمی‌دهد.</translation>
+    </message>
+    <message>
+        <source>Activity</source>
+        <translation>فعالیت</translation>
+    </message>
+    <message>
+        <source>Peer details</source>
+        <translation>جزئیات همتاها</translation>
+    </message>
+    <message>
+        <source>Make a new wallet with a private address…</source>
+        <translation>ساخت کیف پول جدید با آدرس خصوصی…</translation>
+    </message>
+    <message>
+        <source>This older wallet can hold and send public coins only.</source>
+        <translation>این کیف پول قدیمی فقط می‌تواند سکه‌های عمومی داشته باشد و ارسال کند.</translation>
+    </message>
+    <message>
+        <source>This older wallet keeps the addresses it has. For new ones, make a new wallet from it with the button under its balance.</source>
+        <translation>این کیف پول قدیمی آدرس‌های فعلی خود را نگه می‌دارد. برای آدرس‌های جدید، با دکمه زیر موجودی آن یک کیف پول جدید از آن بسازید.</translation>
+    </message>
 </context>
 <context>
     <name>ShieldedWidget</name>
@@ -4693,12 +4796,12 @@ Enter destination address:</source>
         <translation>اسناد محافظت‌شده</translation>
     </message>
     <message>
-        <source>✅ Private payments enabled by the daemon</source>
-        <translation>✅ سرویس پس‌زمینه پرداخت‌های خصوصی را فعال کرده است</translation>
+        <source>Private payments enabled by the daemon</source>
+        <translation>سرویس پس‌زمینه پرداخت‌های خصوصی را فعال کرده است</translation>
     </message>
     <message>
-        <source>🔒 Wallet is locked — unlock wallet to continue with private payments.</source>
-        <translation>🔒 کیف پول قفل است. برای ادامهٔ پرداخت‌های خصوصی قفل را باز کنید.</translation>
+        <source>Wallet is locked — unlock wallet to continue with private payments.</source>
+        <translation>کیف پول قفل است. برای ادامهٔ پرداخت‌های خصوصی قفل را باز کنید.</translation>
     </message>
     <message>
         <source>Wallet is locked — unlock wallet to continue.</source>
@@ -4831,8 +4934,8 @@ Enter destination address:</source>
         <translation>کیف پول Dinero شما آمادهٔ استفاده است</translation>
     </message>
     <message>
-        <source>✅ Your wallet setup has completed.</source>
-        <translation>✅ راه‌اندازی کیف پول شما به پایان رسید.</translation>
+        <source>Your wallet setup has completed.</source>
+        <translation>راه‌اندازی کیف پول شما به پایان رسید.</translation>
     </message>
     <message>
         <source>Wallet Name:</source>
@@ -4863,24 +4966,24 @@ Enter destination address:</source>
         <translation>در حال ایجاد کیف پول...</translation>
     </message>
     <message>
-        <source>❌ Error: Wizard not found</source>
-        <translation>❌ خطا: راهنمای راه‌اندازی پیدا نشد</translation>
+        <source>Error: Wizard not found</source>
+        <translation>خطا: راهنمای راه‌اندازی پیدا نشد</translation>
     </message>
     <message>
-        <source>❌ Error: Pages not found</source>
-        <translation>❌ خطا: صفحه‌ها پیدا نشدند</translation>
+        <source>Error: Pages not found</source>
+        <translation>خطا: صفحه‌ها پیدا نشدند</translation>
     </message>
     <message>
-        <source>❌ Wallet restore failed</source>
-        <translation>❌ بازیابی کیف پول ناموفق بود</translation>
+        <source>Wallet restore failed</source>
+        <translation>بازیابی کیف پول ناموفق بود</translation>
     </message>
     <message>
-        <source>❌ Wallet creation failed</source>
-        <translation>❌ ایجاد کیف پول ناموفق بود</translation>
+        <source>Wallet creation failed</source>
+        <translation>ایجاد کیف پول ناموفق بود</translation>
     </message>
     <message>
-        <source>❌ No password provided</source>
-        <translation>❌ گذرواژه‌ای وارد نشده است</translation>
+        <source>No password provided</source>
+        <translation>گذرواژه‌ای وارد نشده است</translation>
     </message>
     <message>
         <source>Wallet created and unlocked. Taproot and P2MR receiving are ready. For private receiving, open Shielded → Orchard → Set up Orchard account when that button becomes available.</source>
@@ -4961,24 +5064,24 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>در حال بررسی تاریخچهٔ Orchard پیش از ایجاد کیف پول...</translation>
     </message>
     <message>
-        <source>👁️ Reveal Seed</source>
-        <translation>👁️ نمایش عبارت بازیابی</translation>
+        <source>Reveal Seed</source>
+        <translation>نمایش عبارت بازیابی</translation>
     </message>
     <message>
         <source>Retry wallet creation</source>
         <translation>تلاش دوباره برای ایجاد کیف پول</translation>
     </message>
     <message>
-        <source>📱 Seed &amp; Address Compatibility</source>
-        <translation>📱 سازگاری عبارت بازیابی و آدرس‌ها</translation>
+        <source>Seed &amp; Address Compatibility</source>
+        <translation>سازگاری عبارت بازیابی و آدرس‌ها</translation>
     </message>
     <message>
-        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;✅ &lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
-        <translation>&lt;b&gt;عبارت بازیابی BIP39 شما آدرس‌های Taproot را در کیف پول‌های سازگار Dinero بازیابی می‌کند.&lt;/b&gt;&lt;br&gt;&lt;br&gt;✅ &lt;b&gt;مسیر Taproot:&lt;/b&gt; آدرس‌های BIP86 از نوع &lt;code&gt;din1p...&lt;/code&gt; برای پرداخت آسان با تلفن همراه&lt;br&gt;✅ &lt;b&gt;مسیر مقاوم در برابر رایانش کوانتومی:&lt;/b&gt; آدرس‌های P2MR از نوع &lt;code&gt;din1r...&lt;/code&gt; با شناسهٔ کاربرد 88 و با استفاده از ML-DSA-65 در Qt&lt;br&gt;&lt;br&gt;کلیدهای P2MR از همان عبارت بازیابی مشتق می‌شوند و با بازیابی آن، کلیدها و موجودی آن‌ها نیز برمی‌گردند. فقط کلیدهای P2MR واردشده از عبارتی جداگانه به نسخهٔ پشتیبان کیف پول نیاز دارند.</translation>
+        <source>&lt;b&gt;Your BIP39 seed phrase restores Taproot addresses on supported Dinero wallets.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Taproot lane:&lt;/b&gt; BIP86 &lt;code&gt;din1p...&lt;/code&gt; addresses for mobile-friendly payments&lt;br&gt;&lt;b&gt;Quantum-safe lane:&lt;/b&gt; purpose 88 P2MR &lt;code&gt;din1r...&lt;/code&gt; addresses using ML-DSA-65 in Qt&lt;br&gt;&lt;br&gt;P2MR keys are derived from the same seed phrase, so restoring it restores them and their funds. Only P2MR keys imported from a separate seed need a wallet backup.</source>
+        <translation>&lt;b&gt;عبارت بازیابی BIP39 شما آدرس‌های Taproot را در کیف پول‌های سازگار Dinero بازیابی می‌کند.&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;مسیر Taproot:&lt;/b&gt; آدرس‌های BIP86 از نوع &lt;code&gt;din1p...&lt;/code&gt; برای پرداخت آسان با تلفن همراه&lt;br&gt;&lt;b&gt;مسیر مقاوم در برابر رایانش کوانتومی:&lt;/b&gt; آدرس‌های P2MR از نوع &lt;code&gt;din1r...&lt;/code&gt; با شناسهٔ کاربرد 88 و با استفاده از ML-DSA-65 در Qt&lt;br&gt;&lt;br&gt;کلیدهای P2MR از همان عبارت بازیابی مشتق می‌شوند و با بازیابی آن، کلیدها و موجودی آن‌ها نیز برمی‌گردند. فقط کلیدهای P2MR واردشده از عبارتی جداگانه به نسخهٔ پشتیبان کیف پول نیاز دارند.</translation>
     </message>
     <message>
-        <source>✅ I have written down my seed phrase on paper</source>
-        <translation>✅ عبارت بازیابی را روی کاغذ نوشته‌ام</translation>
+        <source>I have written down my seed phrase on paper</source>
+        <translation>عبارت بازیابی را روی کاغذ نوشته‌ام</translation>
     </message>
     <message>
         <source>Write down these 12 words for wallet '%1'. Keep them safe and NEVER share them.</source>
@@ -5009,12 +5112,12 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>وقتی گره آماده شد، «تلاش دوباره» را بزنید.</translation>
     </message>
     <message>
-        <source>❌ Error: Connection manager not available</source>
-        <translation>❌ خطا: مدیر اتصال در دسترس نیست</translation>
+        <source>Error: Connection manager not available</source>
+        <translation>خطا: مدیر اتصال در دسترس نیست</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet name is missing. Go back and choose a wallet name first.</source>
-        <translation>❌ خطا: نام کیف پول وارد نشده است. برگردید و ابتدا نامی برای کیف پول انتخاب کنید.</translation>
+        <source>Error: Wallet name is missing. Go back and choose a wallet name first.</source>
+        <translation>خطا: نام کیف پول وارد نشده است. برگردید و ابتدا نامی برای کیف پول انتخاب کنید.</translation>
     </message>
     <message>
         <source>Preparing wallet '%1'. Orchard history may continue loading after your wallet is ready...</source>
@@ -5025,8 +5128,8 @@ Please go back and write down your seed phrase carefully.</source>
         <translation>[عبارت بازیابی در دسترس نیست]</translation>
     </message>
     <message>
-        <source>🙈 Hide Seed</source>
-        <translation>🙈 پنهان کردن عبارت بازیابی</translation>
+        <source>Hide Seed</source>
+        <translation>پنهان کردن عبارت بازیابی</translation>
     </message>
     <message>
         <source>[Seed hidden. Click Reveal Seed]</source>
@@ -5057,8 +5160,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
 بدون این نسخهٔ پشتیبان، اگر رایانه‌تان گم شود یا آسیب ببیند، نمی‌توانید کیف پول خود را بازیابی کنید.</translation>
     </message>
     <message>
-        <source>❌ Error: Wallet was created, but no seed phrase was returned.</source>
-        <translation>❌ خطا: کیف پول ایجاد شد، اما عبارت بازیابی برگردانده نشد.</translation>
+        <source>Error: Wallet was created, but no seed phrase was returned.</source>
+        <translation>خطا: کیف پول ایجاد شد، اما عبارت بازیابی برگردانده نشد.</translation>
     </message>
     <message>
         <source>Mnemonic export fallback also returned no seed.</source>
@@ -5098,8 +5201,8 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
         <translation>اتصال</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;👥 Pool&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;👥 استخر استخراج&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Pool&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;استخر استخراج&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Hosting a pool</source>
@@ -5400,6 +5503,18 @@ Without this backup, you cannot recover your wallet if your computer is lost or 
     <message>
         <source>&lt;span style='color:#ff6b6b;'&gt;The node did not return a valid confirmed unspent balance.&lt;/span&gt;</source>
         <translation>&lt;span style='color:#ff6b6b;'&gt;گره موجودی خرج‌نشدهٔ تأییدشده و معتبری برنگرداند.&lt;/span&gt;</translation>
+    </message>
+    <message>
+        <source>Mine with the pool</source>
+        <translation>استخراج با استخر</translation>
+    </message>
+    <message>
+        <source>Miners in a pool look for blocks together and share every reward by the work each one did. You are paid small amounts often, straight from the block to your own address. The Dinero pool keeps a fee of 10%.</source>
+        <translation>استخراج‌کنندگان در یک استخر با هم دنبال بلوک می‌گردند و هر پاداش را بر اساس کاری که هر کدام انجام داده است تقسیم می‌کنند. مبلغ‌های کوچک را زودبه‌زود و مستقیم از بلوک به نشانی خودتان دریافت می‌کنید. استخر Dinero کارمزد 10% برمی‌دارد.</translation>
+    </message>
+    <message>
+        <source>Set up pool mining</source>
+        <translation>راه‌اندازی استخراج با استخر</translation>
     </message>
 </context>
 <context>
@@ -6226,8 +6341,8 @@ This is one of your configured bootstrap peers. Ban only if you are debugging.</
         <translation>وارد کردن کلید خصوصی Taproot در قالب توصیفگر</translation>
     </message>
     <message>
-        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
-        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;⚠️ &lt;b&gt;ویژگی پیشرفته:&lt;/b&gt; فقط در صورتی از این گزینه استفاده کنید که توصیفگر Taproot دارید (مثلاً از تنظیمات استخراج یا کیف پولی دیگر). برای بیشتر کاربران بازیابی با عبارت بازیابی توصیه می‌شود.&lt;/p&gt;</translation>
+        <source>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;Advanced Feature:&lt;/b&gt; Only use this if you have a Taproot descriptor (e.g., from mining setup or another wallet). For most users, restoring from a seed phrase is recommended.&lt;/p&gt;</source>
+        <translation>&lt;p style='background: #ff922b; color: white; padding: 8px; border-radius: 4px;'&gt;&lt;b&gt;ویژگی پیشرفته:&lt;/b&gt; فقط در صورتی از این گزینه استفاده کنید که توصیفگر Taproot دارید (مثلاً از تنظیمات استخراج یا کیف پولی دیگر). برای بیشتر کاربران بازیابی با عبارت بازیابی توصیه می‌شود.&lt;/p&gt;</translation>
     </message>
     <message>
         <source>&lt;b&gt;Taproot Descriptor:&lt;/b&gt;</source>
@@ -6679,8 +6794,8 @@ Code: %1</source>
 <context>
     <name>VaultPanel</name>
     <message>
-        <source>🔄 Refresh</source>
-        <translation>🔄 به‌روزرسانی</translation>
+        <source>Refresh</source>
+        <translation>به‌روزرسانی</translation>
     </message>
     <message>
         <source>–</source>
@@ -6699,8 +6814,8 @@ Code: %1</source>
         <translation>&lt;span style='color:#d8a37b;'&gt;در حال پیوند دوباره به کیف پول فعال…&lt;/span&gt;</translation>
     </message>
     <message>
-        <source>&lt;h2&gt;🏦 Liquidity Vault&lt;/h2&gt;</source>
-        <translation>&lt;h2&gt;🏦 خزانهٔ نقدینگی&lt;/h2&gt;</translation>
+        <source>&lt;h2&gt;Liquidity Vault&lt;/h2&gt;</source>
+        <translation>&lt;h2&gt;خزانهٔ نقدینگی&lt;/h2&gt;</translation>
     </message>
     <message>
         <source>Custodial deposit / withdrawal ledger backed by the daemon's Track-C vault service. Distinct from on-chain script vaults (see Contracts tab). When the daemon starts with an active wallet and no vault address configured, it auto-binds to your wallet's primary address and tracks deposits there; credits open at K=10 confirmations, settle at K=20. This is a separate vault ledger—not your normal wallet balance. Only new payments received at the Vault Deposit Address after binding are credited; existing wallet funds are never imported automatically.</source>
@@ -6864,16 +6979,16 @@ You'll need this password to unlock your wallet and send coins.</source>
         <translation>گذرواژه را دوباره وارد کنید</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
-        <translation>⚠️ &lt;b&gt;مهم:&lt;/b&gt; عبارت بازیابی را در جایی امن نگه دارید. این عبارت آدرس‌های Taproot و P2MR شما را بازیابی می‌کند. فقط کلیدهای P2MR واردشده از عبارتی جداگانه به نسخهٔ پشتیبان کیف پول هم نیاز دارند.</translation>
+        <source>&lt;b&gt;Important:&lt;/b&gt; Keep your seed phrase safe. It restores your Taproot and P2MR addresses; only P2MR keys imported from a separate seed also need a wallet backup.</source>
+        <translation>&lt;b&gt;مهم:&lt;/b&gt; عبارت بازیابی را در جایی امن نگه دارید. این عبارت آدرس‌های Taproot و P2MR شما را بازیابی می‌کند. فقط کلیدهای P2MR واردشده از عبارتی جداگانه به نسخهٔ پشتیبان کیف پول هم نیاز دارند.</translation>
     </message>
     <message>
-        <source>✅ Passwords match</source>
-        <translation>✅ گذرواژه‌ها یکسان‌اند</translation>
+        <source>Passwords match</source>
+        <translation>گذرواژه‌ها یکسان‌اند</translation>
     </message>
     <message>
-        <source>❌ Passwords don't match</source>
-        <translation>❌ گذرواژه‌ها یکسان نیستند</translation>
+        <source>Passwords don't match</source>
+        <translation>گذرواژه‌ها یکسان نیستند</translation>
     </message>
     <message>
         <source>Password must be at least 8 characters long.
@@ -7664,8 +7779,8 @@ Only continue after checking its outcome. This clears the local hold; it does no
         <translation>ایجاد کیف پول نام‌دار با عبارت بازیابی موجود BIP-39</translation>
     </message>
     <message>
-        <source>⚠️ &lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;📱 Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
-        <translation>⚠️ &lt;b&gt;فقط برای بازیابی:&lt;/b&gt; در فرایند بازیابی با عبارت شما یک کیف پول جدید با نام مشخص ایجاد می‌شود.&lt;br&gt;&lt;br&gt;کیف پول جدید در کنار کیف پول‌های موجود ایجاد می‌شود و هیچ داده‌ای بازنویسی نمی‌شود.&lt;br&gt;&lt;br&gt;📱 وارد کردن از کیف پول iOS: عبارت بازیابی 12 کلمه‌ای خود را فقط هنگام انتقال یا بازیابی در زیر وارد کنید.</translation>
+        <source>&lt;b&gt;Recovery only:&lt;/b&gt; Restore creates a new named wallet from your seed phrase.&lt;br&gt;&lt;br&gt;Restoring creates a new wallet next to your existing ones. Nothing is overwritten.&lt;br&gt;&lt;br&gt;Import from iOS Wallet: enter your 12-word seed phrase below only when migrating/recovering.</source>
+        <translation>&lt;b&gt;فقط برای بازیابی:&lt;/b&gt; در فرایند بازیابی با عبارت شما یک کیف پول جدید با نام مشخص ایجاد می‌شود.&lt;br&gt;&lt;br&gt;کیف پول جدید در کنار کیف پول‌های موجود ایجاد می‌شود و هیچ داده‌ای بازنویسی نمی‌شود.&lt;br&gt;&lt;br&gt;وارد کردن از کیف پول iOS: عبارت بازیابی 12 کلمه‌ای خود را فقط هنگام انتقال یا بازیابی در زیر وارد کنید.</translation>
     </message>
     <message>
         <source>Enter your seed phrase below (one word per line or all on one line, separated by spaces):</source>
@@ -7710,12 +7825,12 @@ able
         <translation>اگر عبارت بازیابی شما با نسخه‌ای قدیمی از Dinero ایجاد شده که احتمالاً در محاسبهٔ جمع کنترلی اشکال داشته است، این گزینه را فعال کنید.</translation>
     </message>
     <message>
-        <source>✅ Format looks valid - Full validation on Next &gt;</source>
-        <translation>✅ قالب معتبر به نظر می‌رسد. اعتبارسنجی کامل با زدن «بعدی &gt;» انجام می‌شود</translation>
+        <source>Format looks valid - Full validation on Next &gt;</source>
+        <translation>قالب معتبر به نظر می‌رسد. اعتبارسنجی کامل با زدن «بعدی &gt;» انجام می‌شود</translation>
     </message>
     <message>
-        <source>❌ Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
-        <translation>❌ عبارت بازیابی نامعتبر است (باید 12/15/18/21/24 کلمهٔ معتبر BIP-39 داشته باشد)</translation>
+        <source>Invalid seed phrase (must be 12/15/18/21/24 valid BIP-39 words)</source>
+        <translation>عبارت بازیابی نامعتبر است (باید 12/15/18/21/24 کلمهٔ معتبر BIP-39 داشته باشد)</translation>
     </message>
     <message>
         <source>Wallet Name</source>
@@ -7746,8 +7861,8 @@ Please check that you have entered a valid 12/15/18/21/24-word BIP-39 seed phras
         <translation>بازیابی کامل نشده است</translation>
     </message>
     <message>
-        <source>⏳ The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
-        <translation>⏳ گره هنوز مشغول بازیابی است. پیشرفت کار در صفحهٔ «کیف پول» نمایش داده می‌شود. کمی دیگر و پیش از تلاش دوباره فهرست کیف پول‌ها را بررسی کنید.</translation>
+        <source>The node is still working on the restore. The Wallet page shows its progress; check the wallet list in a moment before trying again.</source>
+        <translation>گره هنوز مشغول بازیابی است. پیشرفت کار در صفحهٔ «کیف پول» نمایش داده می‌شود. کمی دیگر و پیش از تلاش دوباره فهرست کیف پول‌ها را بررسی کنید.</translation>
     </message>
     <message>
         <source>Choose Another Name</source>
@@ -7817,16 +7932,16 @@ Code: %1</source>
         <translation>گزینه‌ای انتخاب کنید:</translation>
     </message>
     <message>
-        <source>🆕 Create a new wallet</source>
-        <translation>🆕 ایجاد کیف پول جدید</translation>
+        <source>Create a new wallet</source>
+        <translation>ایجاد کیف پول جدید</translation>
     </message>
     <message>
-        <source>♻️ Emergency restore from seed phrase</source>
-        <translation>♻️ بازیابی اضطراری با عبارت بازیابی</translation>
+        <source>Emergency restore from seed phrase</source>
+        <translation>بازیابی اضطراری با عبارت بازیابی</translation>
     </message>
     <message>
-        <source>🔑 Import Taproot descriptor (advanced)</source>
-        <translation>🔑 وارد کردن توصیفگر Taproot (پیشرفته)</translation>
+        <source>Import Taproot descriptor (advanced)</source>
+        <translation>وارد کردن توصیفگر Taproot (پیشرفته)</translation>
     </message>
     <message>
         <source>Wallet name</source>
@@ -7943,28 +8058,28 @@ Your Taproot addresses are restored. To recover P2MR funds, open Wallet, unlock 
         <translation>کیف پول «%1» بازیابی شد، اما پویش دوبارهٔ زنجیره ناموفق بود%2، بنابراین ممکن است موجودی و تاریخچه ناقص باشند. بخش «کیف پول» را باز و روی «پویش دوبارهٔ کیف پول» کلیک کنید.</translation>
     </message>
     <message>
-        <source>✅ Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
-        <translation>✅ بازیابی کامل شد. تاریخچهٔ این کیف پول و آدرس‌های P2MR آن تا رسیدن به 20 آدرس استفاده‌نشدهٔ پیاپی بررسی شدند.</translation>
+        <source>Restore complete: this wallet's history and its P2MR addresses were checked, up to 20 unused in a row.</source>
+        <translation>بازیابی کامل شد. تاریخچهٔ این کیف پول و آدرس‌های P2MR آن تا رسیدن به 20 آدرس استفاده‌نشدهٔ پیاپی بررسی شدند.</translation>
     </message>
     <message>
-        <source>🔒 Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
-        <translation>🔒 بازیابی کامل نشده است. قفل این کیف پول را باز کنید تا تاریخچه و موجودی P2MR خود را پیدا کند. تا آن زمان ممکن است موجودی‌ها ناقص باشند.</translation>
+        <source>Restore not finished: unlock this wallet so it can find its history and P2MR funds. Balances may be incomplete until then.</source>
+        <translation>بازیابی کامل نشده است. قفل این کیف پول را باز کنید تا تاریخچه و موجودی P2MR خود را پیدا کند. تا آن زمان ممکن است موجودی‌ها ناقص باشند.</translation>
     </message>
     <message>
-        <source>⏳ Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
-        <translation>⏳ بازیابی در جریان است. جست‌وجوی تاریخچهٔ این کیف پول و موجودی P2MR ادامه دارد. تا پایان بازیابی ممکن است موجودی‌ها ناقص باشند.</translation>
+        <source>Restore in progress: finding this wallet's history and P2MR funds. Balances may be incomplete until it finishes.</source>
+        <translation>بازیابی در جریان است. جست‌وجوی تاریخچهٔ این کیف پول و موجودی P2MR ادامه دارد. تا پایان بازیابی ممکن است موجودی‌ها ناقص باشند.</translation>
     </message>
     <message>
-        <source>⚠️ The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
-        <translation>⚠️ بازیابی پیش از پایان جست‌وجوی وجوه این کیف پول متوقف شد. اگر کیف پول قفل است، قفل را باز کنید و برای تکمیل کار روی «پویش دوبارهٔ کیف پول» کلیک کنید.</translation>
+        <source>The restore stopped before it finished finding this wallet's funds. Unlock the wallet if it is locked, then click Rescan Wallet to finish it.</source>
+        <translation>بازیابی پیش از پایان جست‌وجوی وجوه این کیف پول متوقف شد. اگر کیف پول قفل است، قفل را باز کنید و برای تکمیل کار روی «پویش دوبارهٔ کیف پول» کلیک کنید.</translation>
     </message>
     <message>
-        <source>⚠️ This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
-        <translation>⚠️ موجودی P2MR این کیف پول با عبارت آن قابل بازیابی نیست، چون کلید اصلی P2MR ندارد. آن را از نسخهٔ پشتیبان کیف پول بازیابی کنید.</translation>
+        <source>This wallet's P2MR funds cannot be recovered from its phrase: it has no P2MR master. Restore them from your wallet backup.</source>
+        <translation>موجودی P2MR این کیف پول با عبارت آن قابل بازیابی نیست، چون کلید اصلی P2MR ندارد. آن را از نسخهٔ پشتیبان کیف پول بازیابی کنید.</translation>
     </message>
     <message>
-        <source>⚠️ The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
-        <translation>⚠️ همهٔ موارد بازیابی نشدند%1. اگر کیف پول قفل است، قفل را باز کنید و سپس روی «پویش دوبارهٔ کیف پول» کلیک کنید.</translation>
+        <source>The restore did not recover everything%1. Unlock the wallet if it is locked, then click Rescan Wallet.</source>
+        <translation>همهٔ موارد بازیابی نشدند%1. اگر کیف پول قفل است، قفل را باز کنید و سپس روی «پویش دوبارهٔ کیف پول» کلیک کنید.</translation>
     </message>
     <message>
         <source>Nothing was changed, and your coins are safe. This Dinero was set up from a snapshot so that it could start quickly. It does not have the older blocks that show which coins belong to your recovery words. The words have to be restored in a data folder that reads the whole chain from the first block. That takes many hours and about 32 GB of free space.</source>
@@ -8934,6 +9049,26 @@ Last skip — one node had no usable address.</source>
         <source>Ban 24 hours</source>
         <translation>مسدود کردن برای 24 ساعت</translation>
     </message>
+    <message>
+        <source>Quality</source>
+        <translation>کیفیت</translation>
+    </message>
+    <message>
+        <source>Direction</source>
+        <translation>جهت</translation>
+    </message>
+    <message>
+        <source>Peer</source>
+        <translation>همتا</translation>
+    </message>
+    <message>
+        <source>Blocks</source>
+        <translation>بلوک‌ها</translation>
+    </message>
+    <message>
+        <source>Ping</source>
+        <translation>Ping</translation>
+    </message>
 </context>
 <context>
     <name>RecoveryWordsPolicy</name>
@@ -8993,8 +9128,8 @@ Last skip — one node had no usable address.</source>
         <translation>در انتظار تکمیل راه‌اندازی سرویس پس‌زمینه…</translation>
     </message>
     <message>
-        <source>✅ Connected to daemon</source>
-        <translation>✅ اتصال به سرویس پس‌زمینه برقرار شد</translation>
+        <source>Connected to daemon</source>
+        <translation>اتصال به سرویس پس‌زمینه برقرار شد</translation>
     </message>
 </context>
 <context>
@@ -9044,7 +9179,105 @@ Last skip — one node had no usable address.</source>
     </message>
 </context>
 <context>
+    <name>BlockRibbon</name>
+    <message>
+        <source>Newest blocks</source>
+        <translation>تازه‌ترین بلوک‌ها</translation>
+    </message>
+    <message>
+        <source>Block %1</source>
+        <translation>بلوک %1</translation>
+    </message>
+    <message>
+        <source>Transactions: %1</source>
+        <translation>تراکنش‌ها: %1</translation>
+    </message>
+    <message>
+        <source>This block paid you %1</source>
+        <translation>این بلوک %1 به شما پرداخت کرد</translation>
+    </message>
+    <message>
+        <source>Next block</source>
+        <translation>بلوک بعدی</translation>
+    </message>
+    <message>
+        <source>Searching</source>
+        <translation>در جستجو</translation>
+    </message>
+    <message>
+        <source>Syncing</source>
+        <translation>همگام‌سازی</translation>
+    </message>
+</context>
+<context>
     <name>dinero::qt::dashboard::PeerRing</name>
+    <message>
+        <source>PEERS</source>
+        <translation>همتاها</translation>
+    </message>
+</context>
+<context>
+    <name>NetworkPulse</name>
+    <message>
+        <source>Live network</source>
+        <translation>شبکهٔ زنده</translation>
+    </message>
+    <message>
+        <source>Network speed</source>
+        <translation>سرعت شبکه</translation>
+    </message>
+    <message>
+        <source>Waiting payments</source>
+        <translation>پرداخت‌های در انتظار</translation>
+    </message>
+    <message>
+        <source>Block reward</source>
+        <translation>پاداش بلوک</translation>
+    </message>
+    <message>
+        <source>Next halving</source>
+        <translation>نصف شدن بعدی</translation>
+    </message>
+    <message>
+        <source>Waiting for your node</source>
+        <translation>در انتظار گره شما</translation>
+    </message>
+    <message>
+        <source>Syncing %1%, %2 blocks to go</source>
+        <translation>همگام‌سازی %1%، %2 بلوک باقی مانده</translation>
+    </message>
+    <message>
+        <source>Looking for newer blocks</source>
+        <translation>در جستجوی بلوک‌های تازه‌تر</translation>
+    </message>
+    <message>
+        <source>Up to date</source>
+        <translation>به‌روز</translation>
+    </message>
+    <message>
+        <source>BLOCK HEIGHT</source>
+        <translation>ارتفاع بلوک</translation>
+    </message>
+    <message>
+        <source>%1 inbound</source>
+        <translation>%1 ورودی</translation>
+    </message>
+    <message>
+        <source>%1 outbound</source>
+        <translation>%1 خروجی</translation>
+    </message>
+    <message>
+        <source>Show all peers</source>
+        <translation>نمایش همهٔ همتاها</translation>
+    </message>
+    <message>
+        <source>Your node</source>
+        <translation>گره شما</translation>
+    </message>
+    <message>
+        <source>Network</source>
+        <translation>شبکه</translation>
+    </message>
     <message>
         <source>PEERS</source>
         <translation>همتاها</translation>
