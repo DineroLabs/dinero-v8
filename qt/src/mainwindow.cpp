@@ -152,6 +152,7 @@
 #include <QPolygonF>
 #include <QRandomGenerator>
 #include <QScrollBar>
+#include <QStyle>
 #include <QFontDatabase>
 #include <QFocusEvent>
 #include <QResizeEvent>
@@ -529,7 +530,13 @@ class NumberedItem final : public QTableWidgetItem {
 public:
   using QTableWidgetItem::QTableWidgetItem;
   bool operator<(const QTableWidgetItem& other) const override {
-    static const QCollator order = [] { QCollator c; c.setNumericMode(true); return c; }();
+    static const QCollator order = [] {
+      QCollator c;
+      // Qt's C locale compares digits lexically even with numeric mode on.
+      if (c.locale().language() == QLocale::C) c.setLocale(QLocale(QLocale::English));
+      c.setNumericMode(true);
+      return c;
+    }();
     return order.compare(text(), other.text()) < 0;
   }
 };
@@ -546,6 +553,8 @@ public:
     horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     connect(horizontalHeader(), &QHeaderView::sortIndicatorChanged, this, [this] { fitColumns(); });
     setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
+    connect(horizontalScrollBar(), &QScrollBar::rangeChanged, this, [this] { sizeForSixRows(); },
+            Qt::QueuedConnection);
     connect(verticalScrollBar(), &QScrollBar::valueChanged, this, [this] { updateRange(); });
     connect(verticalScrollBar(), &QScrollBar::rangeChanged, this, [this] { updateRange(); });
   }
@@ -566,8 +575,13 @@ public:
     updateRange();
   }
   void sizeForSixRows() {
+    // A non-overlay horizontal scrollbar takes space below the last row.
+    auto* bar = horizontalScrollBar();
+    const bool reserveBar = bar->maximum() > bar->minimum()
+                            && !bar->style()->styleHint(QStyle::SH_ScrollBar_Transient, nullptr, bar);
     const int height = 2 * frameWidth() + horizontalHeader()->sizeHint().height()
-                       + 6 * verticalHeader()->defaultSectionSize();
+                       + 6 * verticalHeader()->defaultSectionSize()
+                       + (reserveBar ? bar->sizeHint().height() : 0);
     setFixedHeight(height);
   }
 

@@ -521,10 +521,14 @@ private Q_SLOTS:
         };
         window.resize(1920, 1400);
         QTRY_COMPARE(list->horizontalScrollBar()->maximum(), 0);
+        QTRY_COMPARE(range->text(), QString("1–6 of 12"));
+        QTRY_COMPARE(list->viewport()->height(), 6 * list->verticalHeader()->defaultSectionSize());
         QVERIFY(readable(6));
         QCOMPARE(list->horizontalHeader()->length(), list->viewport()->width());
         list->setMaximumWidth(360);
         QTRY_VERIFY(list->horizontalScrollBar()->maximum() > 0);
+        QTRY_COMPARE(range->text(), QString("1–6 of 12"));
+        QTRY_COMPARE(list->viewport()->height(), 6 * list->verticalHeader()->defaultSectionSize());
         QVERIFY(readable(7));
         list->horizontalScrollBar()->setValue(list->horizontalScrollBar()->maximum());
         QCoreApplication::processEvents();
