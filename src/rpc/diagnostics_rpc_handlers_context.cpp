@@ -94,6 +94,7 @@ din::Json rpc_context_node_info(const ExecutionContext& ctx, const din::Json& pa
     if (ctx.daemon && ctx.daemon->p2p) {
         auto p2p = std::dynamic_pointer_cast<dinero::P2PService>(ctx.daemon->p2p);
         if (p2p) {
+            result["user_agent"] = p2p->AdvertisedUserAgent();
             int peer_count = static_cast<int>(p2p->GetPeerCount());
             result["peer_count"] = peer_count;
             result["connections"] = peer_count;  // GUI compatibility

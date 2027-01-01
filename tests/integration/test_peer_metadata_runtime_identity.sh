@@ -127,6 +127,7 @@ start_node() {
     local rpc_port="$2"
     local p2p_port="$3"
     local logfile="$4"
+    shift 4
 
     mkdir -p "${datadir}"
     "${DINEROD}" \
@@ -139,13 +140,14 @@ start_node() {
         --mining.readiness.allow_isolated=false \
         --mining.readiness.min_peers=1 \
         --mining.readiness.require_recent_peer_activity=false \
+        "$@" \
         >"${logfile}" 2>&1 &
     printf '%s\n' "$!"
 }
 
 require_tools
 
-PID_A="$(start_node "${DATA_A}" "${NODE_A_RPC}" "${NODE_A_P2P}" "${LOG_A}")"
+PID_A="$(start_node "${DATA_A}" "${NODE_A_RPC}" "${NODE_A_P2P}" "${LOG_A}" "--p2p.name=Archive_2 West")"
 PID_B="$(start_node "${DATA_B}" "${NODE_B_RPC}" "${NODE_B_P2P}" "${LOG_B}")"
 
 wait_rpc "${NODE_A_RPC}" "${DATA_A}" || fail "Node A RPC did not come up"
@@ -155,6 +157,21 @@ pass "Both regtest nodes are up"
 rpc_call "${NODE_B_RPC}" "${DATA_B}" "addnode" "[\"127.0.0.1:${NODE_A_P2P}\",\"onetry\"]" >/dev/null
 wait_condition "[[ \$(rpc_call \"${NODE_B_RPC}\" \"${DATA_B}\" \"getconnectioncount\" '[]' | jq -r '.result // 0') -ge 1 ]]" "Node B never connected to node A"
 pass "Node B connected to node A"
+
+# Use both ends of a real handshake. The name is a display hint in the
+# existing version string. A peer with the option unset keeps the old format.
+BASE_AGENT="$(rpc_call "${NODE_B_RPC}" "${DATA_B}" getnetworkinfo '[]' | jq -r '.result.subversion')"
+[[ "${BASE_AGENT}" =~ ^/dinerod:[A-Za-z0-9._-]+/$ ]] || fail "Unexpected default user agent"
+NAMED_AGENT="${BASE_AGENT%/} (Archive_2 West)/"
+[[ "$(rpc_call "${NODE_A_RPC}" "${DATA_A}" getnetworkinfo '[]' | jq -r '.result.subversion')" == "${NAMED_AGENT}" ]] ||
+    fail "Node A did not report its public name"
+rpc_call "${NODE_B_RPC}" "${DATA_B}" getpeerinfo '[]' |
+    jq -e --arg ua "${NAMED_AGENT}" 'any(.result[]; .subver == $ua and .user_agent == $ua)' >/dev/null ||
+    fail "Node B did not receive the named client string"
+rpc_call "${NODE_A_RPC}" "${DATA_A}" getpeerinfo '[]' |
+    jq -e --arg ua "${BASE_AGENT}" 'any(.result[]; .subver == $ua and .user_agent == $ua)' >/dev/null ||
+    fail "Node A did not receive the unchanged default client string"
+pass "The optional name is visible only on the peer that set it"
 
 ADDR_A="$(rpc_call "${NODE_A_RPC}" "${DATA_A}" "wallet.createhd" '["peer-metadata"]' | jq -r '.result.first_address')"
 [[ -n "${ADDR_A}" && "${ADDR_A}" != "null" ]] || fail "Failed to create mining wallet on node A"

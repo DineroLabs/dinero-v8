@@ -33,6 +33,7 @@
 #include "p2p/peer_governor.h"
 #include "p2p/peer_quality.h"
 #include "p2p/peer_quality_derivation.h"
+#include "p2p/peer_name.h"
 #include "storage/chain_db.h"
 #include "common/ilogger.h"  // For ILogger interface dependency injection
 #include "network/types.h"   // For dinero::ServiceFlags
@@ -2030,6 +2031,25 @@ bool P2PService::Init(DaemonContext& ctx) {
         }
         // Create P2PManager instance
         p2p_mgr_ = std::make_unique<::P2PManager>(listen_port_, external_ip_);
+        // Configure the version string once, before connections or RPC readers start.
+        const auto profile = LowerAscii(config_->GetString("sync-profile", ""));
+        advertised_user_agent_ = p2p_mgr_->get_user_agent();
+        if (profile == "ios_utreexo") {
+            advertised_user_agent_ = "/dinerod-ios-utreexo/";
+        } else if (profile == "mac_fullblock") {
+            advertised_user_agent_ = "/dinerod-mac-fullblock/";
+        }
+        const auto name = config_->GetString("p2p.name", "");
+        if (!name.empty()) {
+            if (!p2p::ValidPeerName(name)) {
+                logger_interface_->error("[P2PService] Invalid p2p.name. Use up to 24 ASCII letters, "
+                                         "digits, hyphens, underscores or single interior spaces.");
+                return false;
+            }
+            advertised_user_agent_.insert(advertised_user_agent_.size() - 1, " (" + name + ")");
+        }
+        p2p_mgr_->set_user_agent(advertised_user_agent_);
+        logger_interface_->info("[P2PService] User agent set to " + advertised_user_agent_);
         p2p_mgr_->set_listen_enabled(config_->GetBool("p2p.listen", true));
         const int max_connections = config_->GetInt("p2p.maxconnections", 125);
         if (max_connections < 1 || max_connections > 10000) {
@@ -2875,21 +2895,6 @@ bool P2PService::Start() {
                          ", bridge=" + std::string(bridge_enabled ? "true" : "false") +
                          ", relay_mode=" + RelayMode() +
                          ", relay=" + std::string(IsRelayRoleEnabled() ? "true" : "false") + ")");
-        }
-
-        {
-            std::string sync_profile = config_->GetString("sync-profile", "");
-            std::transform(sync_profile.begin(), sync_profile.end(), sync_profile.begin(),
-                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-
-            std::string user_agent = p2p_mgr_->get_user_agent();
-            if (sync_profile == "ios_utreexo") {
-                user_agent = "/dinerod-ios-utreexo/";
-            } else if (sync_profile == "mac_fullblock") {
-                user_agent = "/dinerod-mac-fullblock/";
-            }
-            p2p_mgr_->set_user_agent(user_agent);
-            logger_interface_->info("[P2PService] User agent set to " + user_agent);
         }
 
         StartOrchardHistoryWorkers();

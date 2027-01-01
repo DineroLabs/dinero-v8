@@ -375,6 +375,7 @@ public:
     // Protocol constants (Dinero-specific)
     static constexpr uint32_t GetProtocolVersion() { return 70016; }
     static std::string GetUserAgent() { return DineroUserAgent(); }
+    const std::string& AdvertisedUserAgent() const { return advertised_user_agent_; }
 
 private:
     // Allows the lifecycle regression to install a real manager and a
@@ -405,6 +406,7 @@ private:
 
     // P2P configuration
     uint16_t listen_port_ = 20999;
+    std::string advertised_user_agent_ = DineroUserAgent();
     std::string external_ip_;
     std::string peers_file_path_;
     std::string relay_hints_file_path_;
