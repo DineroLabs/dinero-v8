@@ -6,6 +6,7 @@
 #include <ws2tcpip.h>
 #else
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -35,6 +36,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iomanip>
 #include <map>
 #include <memory>
@@ -246,6 +248,31 @@ public:
             return nullptr;
         }
         return P2PMessage::deserialize(frame);
+    }
+
+    // Nothing more fits into the connection until Drain() reads from it.
+    void Fill() {
+#ifdef _WIN32
+        u_long on = 1;
+        ioctlsocket(client_, FIONBIO, &on);
+#else
+        fcntl(client_, F_SETFL, fcntl(client_, F_GETFL) | O_NONBLOCK);
+#endif
+        const std::vector<char> block(65536);
+        // What was written keeps moving to the reading side for a moment.
+        for (int full = 0; full < 5;) {
+            bool wrote = false;
+            for (const size_t size : {block.size(), size_t{1}}) {
+                while (send(client_, block.data(), static_cast<int>(size), 0) > 0) wrote = true;
+            }
+            full = wrote ? 0 : full + 1;
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+    }
+    void Drain(const std::atomic<bool>& done) {
+        std::vector<char> block(65536);
+        while (recv(server_, block.data(), static_cast<int>(block.size()), 0) > 0 || !done) {
+        }
     }
 
 private:
@@ -1290,6 +1317,25 @@ struct RelayWorld {
     void Ack(const std::string& endpoint) {
         manager->handle_relay_register_ok(endpoint, P2PMessage::create_relay_register_ok(3600));
     }
+    // The relay's answer is handled while `send`, which registers with it, is still sending.
+    void AckWhileSending(const std::string& endpoint, const std::function<void()>& send) {
+        sockets[endpoint]->Fill();
+        std::atomic<bool> done{false};
+        std::thread sender([&] {
+            send();
+            done = true;
+        });
+        const auto give_up = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        bool sending = false;
+        while (!sending && std::chrono::steady_clock::now() < give_up) {
+            sending = manager->send_would_wait(endpoint);
+        }
+        Ack(endpoint);
+        const bool still_sending = !done;
+        sockets[endpoint]->Drain(done);
+        sender.join();
+        ASSERT_TRUE(sending && still_sending) << "the registration did not have to wait";
+    }
     // Answers the relay ping the manager sent to `endpoint`.
     void Pong(const std::string& endpoint) {
         auto ping = Next(endpoint, "relaypng");
@@ -1869,6 +1915,30 @@ TEST(RelayRegistration, UnackedRegistrationIsReplaced) {
     // Still skipped while the 30-minute penalty runs.
     w.Tick(std::chrono::minutes(10));
     EXPECT_FALSE(ContainsEndpoint(w.Relays(), "9.9.20.2:20999"));
+}
+
+TEST(RelayRegistration, AckBeforeTheSendReturnsCounts) {
+    RelayWorld w;
+    w.Connect("8.8.10.1:20999", true);
+    w.AckWhileSending("8.8.10.1:20999",
+                      [&] { w.manager->test_maybe_auto_register_with_relays(); });
+    EXPECT_EQ(w.manager->test_confirmed_relay_count(), 1u);
+    w.clock->AdvanceSteady(std::chrono::seconds(31));
+    w.manager->test_relay_registration_tick();
+    EXPECT_EQ(w.manager->test_confirmed_relay_count(), 1u) << "a relay that answered was dropped";
+}
+
+TEST(RelayRegistration, RefreshAckBeforeTheSendReturnsKeepsTheRelay) {
+    RelayWorld w;
+    w.Connect("8.8.10.1:20999", true);
+    w.manager->test_maybe_auto_register_with_relays();
+    w.Ack("8.8.10.1:20999");
+    ASSERT_EQ(w.manager->test_confirmed_relay_count(), 1u);
+    w.clock->AdvanceSteady(std::chrono::hours(2));  // past the refresh interval
+    w.AckWhileSending("8.8.10.1:20999", [&] { w.manager->test_refresh_relay_registrations(); });
+    w.clock->AdvanceSteady(std::chrono::seconds(31));
+    w.manager->test_relay_registration_tick();
+    EXPECT_EQ(w.manager->test_confirmed_relay_count(), 1u) << "a relay that answered was dropped";
 }
 
 TEST(RelayRegistration, DeadRelayDetectedByMissedPingsAndReplaced) {

@@ -16,12 +16,27 @@ from test_orchard_daemon_wallet_cycle import RpcError
 from test_orchard_multinode_cycle import Follower, Miner, follow, state
 
 CATCHING_UP = "Legacy transparent wallet is catching up to the selected chain"
+NO_JOB_YET = "Selected Orchard mining construction unavailable"
 
 class WalletMiner(Miner):
     # The existing lifecycle helper retries a signed request after a cold
     # restart. Select accounts explicitly since the recovery wallet has only 0.
     def restart(self, reindex=False, accounts=None):
         super().restart(reindex, self.accounts if accounts is None else accounts)
+
+    def solve(self, address):
+        # The funding node may still be busy with the block before. Its answer
+        # for that is the only one waited out.
+        def job_ready():
+            try:
+                self.rpc("mining.getjob", {"address": address})
+            except RpcError as refusal:
+                if refusal.rpc_message != NO_JOB_YET:
+                    raise
+                return False
+            return True
+        self.wait(job_ready, "a mining job for the next block", seconds=60)
+        return super().solve(address)
 
 def restored_at_tip(wallet, expected_tip):
     # Unlock starts recovery. Let it finish before asking the same wallet to

@@ -3668,16 +3668,30 @@ void P2PManager::SendRelayRegisterIfConfigured(PeerInfo* peer) {
                   << " — will retry next handshake" << std::endl;
         return;
     }
-    if (!send_peer_message(peer, msg)) {
+    if (!SendRelayRegister(peer, msg)) {
         std::cout << "[P2P] relay-register: send failed to " << key << std::endl;
         return;
     }
-    // Counted only once the relay acks (relayrok); see RelayRegistrationTick.
-    peer->relay_register_pending = true;
-    peer->relay_register_pending_since = clock_->SteadyNow();
-    peer->last_register_sent_at = clock_->SteadyNow();
     std::cout << "[P2P] relay-register: sent to " << key << " (ttl="
               << kRelayRegisterTtlSeconds << "s)" << std::endl;
+}
+
+bool P2PManager::SendRelayRegister(PeerInfo* peer, const P2PMessage& message) {
+    // Counted only once the relay acks (relayrok); see RelayRegistrationTick.
+    // Waiting for the ack starts before the send: it can be here before the
+    // send returns, and one that nobody waits for is ignored.
+    {
+        std::lock_guard<std::mutex> lock(peers_mutex_);
+        peer->relay_register_pending = true;
+        peer->relay_register_pending_since = clock_->SteadyNow();
+    }
+    if (!send_peer_message(peer, message)) {
+        std::lock_guard<std::mutex> lock(peers_mutex_);
+        peer->relay_register_pending = false;
+        return false;
+    }
+    peer->last_register_sent_at = clock_->SteadyNow();
+    return true;
 }
 
 // NAT traversal Phase C3 slice 4a: walk connected peers and re-send
@@ -3714,12 +3728,9 @@ void P2PManager::RefreshRelayRegistrations() {
         auto msg = P2PMessage::create_relay_register(
             *node_identity_, peer->their_nonce, kRelayRegisterTtlSeconds);
         if (msg.payload.empty()) continue;
-        if (send_peer_message(peer.get(), msg)) {
-            peer->last_register_sent_at = now;
-            // A relay that stopped serving won't ack; RelayRegistrationTick
-            // then drops it like an unconfirmed one.
-            peer->relay_register_pending = true;
-            peer->relay_register_pending_since = now;
+        // A relay that stopped serving won't ack; RelayRegistrationTick
+        // then drops it like an unconfirmed one.
+        if (SendRelayRegister(peer.get(), msg)) {
             std::cout << "[P2P] relay-register: refreshed " << peer->to_string()
                       << " (ttl=" << kRelayRegisterTtlSeconds << "s)" << std::endl;
         }
