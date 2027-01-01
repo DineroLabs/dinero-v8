@@ -133,7 +133,7 @@ din::Json rpc_context_getnetworkinfo(const ExecutionContext& ctx, const din::Jso
     const auto network_name = dinero::Params().name;
 
     result["version"] = 80000;
-    result["subversion"] = dinero::P2PService::GetUserAgent();
+    result["subversion"] = p2p ? p2p->AdvertisedUserAgent() : dinero::P2PService::GetUserAgent();
     result["protocolversion"] = static_cast<int>(dinero::P2PService::GetProtocolVersion());
     result["network"] = network_name;
     result["localrelay"] = false;

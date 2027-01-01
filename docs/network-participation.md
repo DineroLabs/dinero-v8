@@ -27,6 +27,21 @@ Every Dinero node:
 None of this is gated on mining, on the `p2p.relay=*` setting, or on
 operator opt-in. If you launched the daemon, you are a P2P participant.
 
+### Optional public name
+
+To show a nickname to connected peers, add `p2p.name=Archive West` to
+`dinero.conf` or start the daemon with `--p2p.name="Archive West"`.
+Use up to 24 ASCII letters, digits, underscores, hyphens or single spaces
+between words. Omit the option or leave it empty to keep the default
+client string. Restart the daemon to change or remove the name.
+
+Peers receive the name in the version handshake and can see it in
+`getpeerinfo` under `subver`. Check your own string with `getnetworkinfo`.
+Choose a name you are comfortable associating publicly with your address.
+Anyone can copy a nickname. Verify the expected node ID and
+`identity_proven` when identity matters. The name has no role in discovery,
+peer selection, service approvals or consensus.
+
 ## Tier 2 — NAT-fallback target (default on, never depends on mining)
 
 If direct inbound fails — the router won't open port 20999, CGNAT is in
