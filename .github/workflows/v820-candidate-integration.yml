@@ -40,6 +40,9 @@ jobs:
           repository: DineroLabs/dinero-sv2
           ref: ${{ steps.pins.outputs.mining_source }}
           path: sv2
+      - name: Check the desktop miner patch against the pinned source
+        working-directory: sv2
+        run: git apply --check ../core/tools/patches/sv2-qt-samples.patch
       - uses: dtolnay/rust-toolchain@stable
       - name: Install build dependencies
         run: |
