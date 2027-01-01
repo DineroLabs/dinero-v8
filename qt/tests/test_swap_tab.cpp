@@ -3,6 +3,7 @@
 // hidden until there is one, a form beside its live review at 3:2, and spare
 // height below the content. Offline: no node answers, nothing is sent.
 #include <QtTest/QtTest>
+#include "swaplaunchpolicy.h"
 
 #include <QApplication>
 #include <QFrame>
@@ -299,6 +300,55 @@ private Q_SLOTS:
     }
 
     // --- The "Enable swaps" switch ---
+    void towerSelectionRequiresConsentAndRespectsManualApprovals() {
+        auto* button = Find<QPushButton>(tab_, "swapSwitchButton");
+        QSettings settings;
+        const auto key = SwapLaunchPolicy::discoveredKey();
+        tab_->setEnableConfirmer([] { return false; });
+        button->click();
+        QVERIFY(!settings.contains(key));
+        tab_->setEnableConfirmer([] { return true; });
+        button->click();
+        QCOMPARE(settings.value(key).toString(), SwapLaunchPolicy::defaultTowers());
+        QVERIFY(SwapLaunchPolicy::daemonArgs(settings.value(SwapLaunchPolicy::enabledKey()).toBool(), false,
+                                             settings.value(key).toString())
+                    .contains("--swap.tower_url=p2p:" + SwapLaunchPolicy::defaultTowers()));
+        button->click();
+        const QString custom = QString(40, 'd') + ":" + QString(64, '3') + "," +
+                               QString(40, 'a') + ":" + QString(64, '4');
+        settings.setValue(key, custom);
+        button->click();
+        QCOMPARE(settings.value(key).toString(), custom);
+        Q_EMIT rpc_->rpcResult("swaptab.list", QJsonArray{});
+        QVERIFY(!Find<QLabel>(tab_, "swapSwitchText")->text().contains("DineroTX is selected"));
+    }
+
+    void choosingLegacyHttpsPersistsAcrossDisablingAndEnabling() {
+        QSettings settings;
+        settings.setValue(SwapLaunchPolicy::discoveredKey(), QString());
+        tab_->setEnableConfirmer([] { return true; });
+        auto* button = Find<QPushButton>(tab_, "swapSwitchButton");
+        button->click();
+        QVERIFY(settings.value(SwapLaunchPolicy::enabledKey()).toBool());
+        QVERIFY(settings.value(SwapLaunchPolicy::discoveredKey()).toString().isEmpty());
+        QVERIFY(SwapLaunchPolicy::enableQuestion(QString()).contains("the DineroTX watchtower"));
+    }
+
+    void partialDeliveryIsVisibleUntilTheSecondTowerReceivesItsCopy() {
+        QJsonObject swap{{"state","btc-lock-broadcast"}, {"id","000000000000abcd"}, {"role","btc-seller"},
+                         {"chain","btc"}, {"tower_delivery_pending",true}, {"btc_funding_pending",true}};
+        Q_EMIT rpc_->rpcResult("swaptab.list", QJsonArray{swap});
+        auto* table = Find<QTableWidget>(tab_, "swapTable");
+        table->selectRow(0);
+        QVERIFY(table->item(0, 2)->text().contains("1 of 2 copies"));
+        QVERIFY(table->item(0, 2)->text().contains("BTC funding pending"));
+        QVERIFY(Find<QPlainTextEdit>(tab_, "swapEvents")->toPlainText().contains("retry the other"));
+        swap["tower_delivery_pending"] = false;
+        Q_EMIT rpc_->rpcResult("swaptab.list", QJsonArray{swap});
+        QCOMPARE(table->item(0, 2)->text(), QStringLiteral("BTC funding pending"));
+        QVERIFY(!Find<QPlainTextEdit>(tab_, "swapEvents")->toPlainText().contains("retry the other"));
+    }
+
     void theSwitchAsksStoresAndExplains() {
         auto* text = Find<QLabel>(tab_, "swapSwitchText");
         auto* button = Find<QPushButton>(tab_, "swapSwitchButton");
@@ -335,14 +385,14 @@ private Q_SLOTS:
         QVERIFY2(text->text().contains("still open"), qPrintable(text->text()));
         QVERIFY(!button->isEnabled());
         Q_EMIT rpc_->rpcResult("swaptab.list", QJsonArray{QJsonObject{{"id", "aa"}, {"state", "done"}}});
-        QCOMPARE(text->text(), QString("Swaps are on."));
+        QVERIFY(text->text().contains("DineroTX is selected"));
         QVERIFY(button->isEnabled());
 
         // The same refusal arriving inside a result is read the same way.
         Q_EMIT rpc_->rpcResult("swaptab.list", QJsonObject{{"error", "swaps are disabled: swap.btc_backend must be core or light"}});
         QVERIFY2(text->text().contains("cannot start here: swap.btc_backend must be core or light"), qPrintable(text->text()));
         Q_EMIT rpc_->rpcResult("swaptab.list", QJsonArray{});
-        QCOMPARE(text->text(), QString("Swaps are on."));
+        QVERIFY(text->text().contains("DineroTX is selected"));
 
         button->click();  // turning off needs no question
         QCOMPARE(asked, 2);

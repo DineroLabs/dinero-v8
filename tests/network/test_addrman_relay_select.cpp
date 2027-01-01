@@ -43,6 +43,29 @@ static bool has(const std::vector<NetworkAddress>& v, const char* ip) {
 }
 
 int main() {
+    // The first successful handshake promotes the address. Its track record
+    // must survive that move, including any attempts before the first success.
+    {
+        AddressManager am;
+        const auto early = mk("8.8.10.1", 20999, kNodeNetwork);
+        const auto retry = mk("9.9.30.3", 20999, kNodeNetwork);
+        am.addAddress(early);
+        am.addAddress(retry);
+        am.markGood(early);
+        check(am.getStats().tried_addresses == 1 && am.getStats().avg_success_rate == 1.0,
+              "first success is counted in the tried pool");
+        am.markAttempt(retry, false);
+        am.markGood(retry);
+        check(am.getStats().tried_addresses == 2 && am.getStats().avg_success_rate == 0.75,
+              "promotion keeps both the earlier failure and the success");
+        const auto first = am.getAdvertisableAddresses(1);
+        check(first.size() == 1 && first.front().ip == early.ip,
+              "stronger connection record ranks first among recent peers");
+        am.markAttempt(early, false);
+        check(am.getStats().avg_success_rate == 0.5,
+              "a later failure reduces the tried peer success rate");
+    }
+
     // Selection: only NODE_RELAY peers, spread across distinct /16s.
     {
         AddressManager am;

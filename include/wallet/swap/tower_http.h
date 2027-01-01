@@ -25,9 +25,11 @@
 
 #include "wallet/swap/btc_esplora.h"  // BtcHttp
 #include "wallet/swap/tower.h"
+#include "wallet/swap/tower_delivery.h"
 
 #include <functional>
 #include <string>
+#include <vector>
 
 namespace dinero::swap {
 
@@ -53,5 +55,23 @@ std::string TowerUrlProblem(const std::string& url);
 std::function<void(const std::string& package_text)> MakeHttpTowerSink(std::string url, BtcHttp http);
 std::function<bool(const std::string& swap_id, const std::string& package_hash)> MakeHttpTowerAck(std::string url,
                                                                                                 BtcHttp http);
+
+// A delivery target identifies an approved recipient across restarts.
+// Discovery looks up the current address separately for each request.
+struct TowerRecipient {
+    std::string target;
+    std::function<void(const std::string&)> store;
+    std::function<bool(const std::string&, const std::string&)> armed;
+};
+struct TowerClient {
+    TowerDelivery deliver;
+    std::function<bool(const std::string&, const std::string&)> armed;
+};
+
+// Try every recipient on the initial upload and only the missing one on retry.
+// A fresh acknowledgement of the exact package from either tower is required.
+TowerClient MakeTowerClient(std::vector<TowerRecipient> recipients);
+TowerClient MakeHttpTowerPair(std::string first, BtcHttp primary, std::string second, BtcHttp backup,
+                              const std::string& backup_pin);
 
 }  // namespace dinero::swap

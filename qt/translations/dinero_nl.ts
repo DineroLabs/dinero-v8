@@ -910,7 +910,126 @@ Er wordt niets verzonden en je oude wallet blijft zoals hij is.</translation>
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>P2P-pools en wachttorens</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Controleer elke node-ID en servicesleutel bij de beheerder via een vertrouwd kanaal. De handtekening bevestigt wie de vermelding heeft gepubliceerd. Kosten en beschikbaarheid zijn opgaven van de beheerder.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>SV2-pool</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Reservepool</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Wachttoren voor swaps</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Tweede wachttoren</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Selecteer een vermelding om de volledige beheerders-ID en de servicesleutel te bekijken.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Het vermelde tarief wordt uw maximum voor die pool. Wijzigingen gelden wanneer u het minen opnieuw start. Na een herstart van Dinero ontvangen de gekozen wachttorens de swapvoorwaarden en vooraf ondertekende transacties. Behoud uw huidige wachttorens tot alle lopende swaps zijn afgerond.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Vernieuwen</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Openbare Noise-sleutel</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>Geen actuele vermeldingen op het hoofdnetwerk. Maak verbinding met een peer die services kan vinden en vernieuw de lijst.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>%1 actuele vermeldingen. De tijden zijn lokaal.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>Alleen DineroTX (oude HTTPS-verbinding)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Geen</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   verloopt om %4</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   goedkeuring opgeslagen, geen exacte overeenkomst</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Services controleren</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Kies eerst een primaire service. Reserveservices moeten andere beheerders-ID’s en sleutels hebben.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Deze services opslaan? Adressen kunnen veranderen. Voor een nieuwe sleutel is uw goedkeuring vereist.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Na de herstart gebruiken swaps alleen het oude HTTPS-adres van DineroTX.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Beheerders-ID’s en sleutels bevestigen</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>P2P-pools en wachttorens…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Gevonden · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Keur pools goed via Netwerk → P2P-pools en wachttorens.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Kies een pool</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Keur eerst een pool goed via Netwerk → P2P-pools en wachttorens.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Primaire pool %1, opgegeven kosten %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Reservepool %1, opgegeven kosten %2%</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>Walletgeschiedenis controleren…</translation>

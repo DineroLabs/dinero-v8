@@ -2,6 +2,8 @@
 // Wires DaemonContext to RPC server and registers context-aware handlers
 
 #include "daemon/daemon_context.h"
+#include "daemon/services/p2p_service.h"
+#include <ctime>
 #include "daemon/http_rpc_server.h"
 #include "daemon/services/config_service.h"  // For ConfigService::DataDir()
 #include "daemon/services/wallet_service.h"
@@ -331,6 +333,27 @@ bool WireRpcContext(DaemonContext& ctx, HttpRpcServer* http_server) {
         // Diagnostics namespace (node.info, rpc.methods) - November 8, 2025
         WireDiagnosticsRpcContext();
         dinero::g_logger.info("[RPC Context] ✅ Diagnostics context-aware handlers registered");
+
+        // A local view of candidates. These are neither endorsed nor
+        // automatically contacted. Never expose operator approval state.
+        http_server->register_method("services.list",
+            [&ctx](const Json::Value&) -> Json::Value {
+                Json::Value rows(Json::arrayValue);
+                if (!ctx.p2p) return rows;
+                const auto now = static_cast<uint32_t>(std::time(nullptr));
+                for (const auto& ad : ctx.p2p->service_directory()->List(now)) {
+                    Json::Value row(Json::objectValue);
+                    row["kind"] = ad.service.kind == dinero::p2p::ServiceKind::Pool ? "pool" : "tower";
+                    row["node"] = ad.node;
+                    row["key"] = ad.service.key;
+                    row["endpoint"] = ad.endpoint();
+                    row["fee_bps"] = ad.service.fee_bps;
+                    row["issued"] = ad.issued;
+                    row["expires"] = ad.expires;
+                    rows.append(std::move(row));
+                }
+                return rows;
+            });
 
         // Task 6: Dynamic P2P observe — live DPP mode/governor/peer-quality snapshot.
         // ctx.p2p is already the fully-wired P2PService; pass as raw ptr (handler owns nothing).

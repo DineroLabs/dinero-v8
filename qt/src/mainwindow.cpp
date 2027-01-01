@@ -133,6 +133,7 @@
 #include <QTimeZone>
 #include <QDesktopServices>
 #include "swaplaunchpolicy.h"
+#include "servicediscoverydialog.h"
 #include "sendmaxpolicy.h"
 #include "portmappolicy.h"
 #include <QSettings>
@@ -2499,6 +2500,12 @@ void MainWindow::setupUI() {
   // On unless the user turned it off (PortMapPolicy). Takes effect on the
   // next daemon restart.
   auto *networkMenu = menuBar->addMenu(tr("&Network"));
+  auto *services = networkMenu->addAction(tr("P2P pools and watchtowers…"));
+  connect(services, &QAction::triggered, this, [this]() {
+    if (rpc_ && ServiceDiscoveryPolicy::editServices(this, rpc_->datadir()) && cmbMiningMode_) {
+      cmbMiningMode_->setCurrentIndex(cmbMiningMode_->findData("sv2_discovered"));
+    }
+  });
   auto *portmapAction = networkMenu->addAction(tr("Enable router port mapping (UPnP/NAT-PMP)"));
   portmapAction->setCheckable(true);
   portmapAction->setChecked(PortMapPolicy::enabled(QSettings()));
@@ -4983,6 +4990,9 @@ void MainWindow::setupUI() {
     cmbMiningMode_->addItem(QStringLiteral("Stratum V1"), "pool");
     cmbMiningMode_->setItemData(0, sv2PoolEndpointDefault(), Qt::ToolTipRole);
     cmbMiningMode_->setItemData(2, tr("Legacy Stratum V1 uses an unencrypted connection."), Qt::ToolTipRole);
+    cmbMiningMode_->addItem(tr("Discovered · SV2"), "sv2_discovered");
+    cmbMiningMode_->setItemData(cmbMiningMode_->count() - 1,
+        tr("Approve pools under Network → P2P pools and watchtowers."), Qt::ToolTipRole);
     modeRow->addWidget(cmbMiningMode_, 3);
     auto* poolRow = new QHBoxLayout;
     poolRow->setSpacing(7);
@@ -5060,6 +5070,9 @@ void MainWindow::setupUI() {
       if (!qEnvironmentVariableIsEmpty("DINERO_SV2_POOL") || !qEnvironmentVariableIsEmpty("DINERO_SV2_SERVER_PUBKEY")
           || QSettings().value("mining/sv2_use_custom", true).toBool()) cmbMiningMode_->setCurrentIndex(1);
     }
+
+    if (QSettings().value(ServiceDiscoveryPolicy::usePoolKey(), false).toBool())
+      cmbMiningMode_->setCurrentIndex(cmbMiningMode_->findData("sv2_discovered"));
 
     cmbSv2Backend_ = selector(tr("Miner:"));
     cmbSv2Backend_->addItem("CPU", "cpu");
@@ -15054,18 +15067,30 @@ void MainWindow::startSv2Miner() {
     if (!ok || threads < 0) threads = 0;
   }
 
-  const QString endpoint = selectedPoolEndpoint();
-  const QString pubkey = selectedPoolKey();
-  if (!dinero::qt::pool::validEndpoint(endpoint) || !dinero::qt::pool::validServerKey(pubkey)) {
-    QMessageBox::warning(this, tr("Check pool settings"),
-      tr("SV2 Pool:") + " host:port\n" + tr("SV2 Pubkey:") + " " + tr("64 hexadecimal characters"));
-    return;
-  }
-
+  const bool discovered = cmbMiningMode_->currentData() == "sv2_discovered";
+  QString endpoint, pubkey;
   QStringList args;
-  args << "--pool" << endpoint
-       << "--server-pubkey" << pubkey
-       << "--payout-script-hex" << payoutScript
+  if (discovered) {
+    const auto saved = QSettings().value(ServiceDiscoveryPolicy::poolKey()).toString();
+    args = ServiceDiscoveryPolicy::minerArgs(rpc_ ? rpc_->datadir() : QString(), saved);
+    if (args.isEmpty()) {
+      QMessageBox::warning(this, tr("Choose a pool"),
+          tr("Approve a pool under Network → P2P pools and watchtowers first."));
+      return;
+    }
+    endpoint = "p2p:" + saved.section(':', 0, 0);
+    pubkey = saved.section(':', 1, 1);
+  } else {
+    endpoint = selectedPoolEndpoint();
+    pubkey = selectedPoolKey();
+    if (!dinero::qt::pool::validEndpoint(endpoint) || !dinero::qt::pool::validServerKey(pubkey)) {
+      QMessageBox::warning(this, tr("Check pool settings"),
+        tr("SV2 Pool:") + " host:port\n" + tr("SV2 Pubkey:") + " " + tr("64 hexadecimal characters"));
+      return;
+    }
+    args << "--pool" << endpoint << "--server-pubkey" << pubkey;
+  }
+  args << "--payout-script-hex" << payoutScript
        << "--reward-mode" << rewardMode
        << "--user-agent" << "dinero-qt"
        << "--no-save" << "--json";
@@ -15165,6 +15190,13 @@ void MainWindow::startSv2Miner() {
             .arg(compactSv2Value(obj.value("share_target").toString(), 12, 8)),
           "#d8c27a",
           obj.value("block_target").toString());
+      } else if (event == "pool_discovered") {
+        appendSv2EventLine(txtMiningOutput_, "discovery",
+          (obj.value("backup").toBool() ? tr("Backup pool %1, declared fee %2%")
+                                       : tr("Primary pool %1, declared fee %2%"))
+            .arg(obj.value("pool").toString())
+            .arg(obj.value("fee_bps").toInt() / 100.0, 0, 'f', 2),
+          "#78d6c6", obj.value("pool").toString());
       } else if (event == "connected") {
         const QString backendHint = obj.value("backend").toString();
         appendSv2EventLine(txtMiningOutput_, "link",
@@ -15305,6 +15337,7 @@ void MainWindow::startSv2Miner() {
     settings.setValue("mining/sv2_server_pubkey", pubkey);
   }
   settings.setValue("mining/sv2_use_custom", customPoolSelected());
+  settings.setValue(ServiceDiscoveryPolicy::usePoolKey(), discovered);
   resetPoolSession();
   mining_stats_.blocks_found = 0;
   mining_stats_.mining_started = QDateTime::currentMSecsSinceEpoch();
@@ -16281,7 +16314,8 @@ bool MainWindow::startDaemonWithOptions(bool showFeedback, bool openLogWindow) {
   }
   // The Swap tab's "Enable swaps" switch.
   args << SwapLaunchPolicy::daemonArgs(QSettings().value(SwapLaunchPolicy::enabledKey(), false).toBool(),
-                                        QSettings().value(SwapLaunchPolicy::bitcoinWalletKey(), false).toBool());
+                                        QSettings().value(SwapLaunchPolicy::bitcoinWalletKey(), false).toBool(),
+                                        QSettings().value(SwapLaunchPolicy::discoveredKey()).toString());
   args << "-addnode=173.249.200.59:20999";
   args << "-addnode=172.93.167.32:20999";
   args << "-addnode=92.118.190.62:20999";

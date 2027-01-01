@@ -334,6 +334,15 @@ listen=true
 
 ---
 
+### p2p.service_discovery
+
+Enabled by default. The node verifies and relays short-lived SV2 pool and swap watchtower listings.
+Publication requires the service operator's explicit configuration. See
+[P2P service discovery](P2P_SERVICE_DISCOVERY.md) for the public key options, fee declaration,
+client approvals, tower certificate requirements and opt-out instructions.
+
+---
+
 ### p2p.addnode
 
 **Flat Alias:** `addnode`
@@ -909,6 +918,7 @@ creates no swap files. See `docs/design/din-btc-atomic-swaps.md`.
 | `swap.btc_rpc` | (required) | Bitcoin Core RPC `HOST:PORT`. Bob's BTC funding uses that node's wallet, so load exactly one wallet. |
 | `swap.btc_rpc_user` / `swap.btc_rpc_pass` | | Bitcoin Core RPC credentials. The password is never logged. |
 | `swap.tick_seconds` | `30` | How often each swap is advanced |
+| `swap.tower_url` | (none) | HTTPS tower URL or [one or two approved P2P watchtowers](P2P_SERVICE_DISCOVERY.md). |
 | `swap.tower_inbox` | (none) | Directory of a `dinero-swap-tower` inbox. When set, Bob's swaps arm the watchtower. |
 | `swap.din_fee_una` | `100000` | DIN claim/refund fee when T_din is 24 h or more away |
 | `swap.din_fee_urgent_una` | `1000000` | DIN claim fee within 6 h of T_din (linear in between) |
@@ -920,6 +930,14 @@ restored from its seed can resume and refund. The wallet must be encrypted and
 unlocked to start a swap. While it is locked, swaps are paused and
 `swap.status` says so. Bob should run a watchtower if his wallet may be locked
 or offline near a deadline.
+
+The desktop wallet offers [DineroTX as the default watchtower](P2P_SERVICE_DISCOVERY.md#automatic-protection-for-dinbtc-swaps)
+when enabling DIN/BTC swaps. In `swap.list` and `swap.status`, `tower_delivery_pending`
+indicates that one approved tower still needs a copy. The existing `tower_armed`
+field records receipt of the package. Funding separately requires a fresh
+acknowledgment of that exact package. While `btc_funding_pending` is true, the wallet
+retains a prepared transaction without a successful broadcast response. A missing
+response cannot prove that a transaction was never sent.
 
 `swap.offer`, `swap.accept` and `swap.cancel` are admin methods (refused under
 `--rpc-readonly`). Never expose them on a public RPC endpoint.

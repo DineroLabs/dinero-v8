@@ -910,7 +910,126 @@ Der sendes intet, og din gamle tegnebog bliver, som den er.</translation>
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>P2P-puljer og vagttårne</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Bekræft hvert node-id og hver tjenestenøgle hos operatøren via en betroet kanal. Signaturen viser, hvem der har offentliggjort opslaget. Gebyrer og oppetid er operatørens egne oplysninger.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>SV2-pulje</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Reservepulje</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Vagttårn til byttehandler</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Andet vagttårn</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Vælg et opslag for at se operatørens fulde id og tjenestens nøgle.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Det oplyste gebyr bliver din øvre grænse for puljen. Ændringerne gælder næste gang, du starter mining. Når Dinero genstartes, modtager de valgte vagttårne byttevilkårene og de forhåndsunderskrevne transaktioner. Behold dine nuværende vagttårne, indtil de igangværende byttehandler er afsluttet.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Opdater</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Offentlig Noise-nøgle</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>Ingen aktuelle opslag på hovednettet. Opret forbindelse til en node, der understøtter tjenesteregistrering, og opdater listen.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>%1 aktuelle opslag. Tiderne er lokale.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>Kun DineroTX (tidligere HTTPS)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Ingen</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   udløber %4</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   godkendelse gemt, intet nøjagtigt match</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Kontrollér tjenesterne</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Vælg først en primær tjeneste. Reservetjenester skal have andre operatør-id&apos;er og nøgler.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Vil du gemme de valgte tjenester? Adresser kan ændre sig. En ny nøgle kræver din godkendelse.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Efter genstart bruges kun den tidligere HTTPS-adresse for DineroTX til byttehandler.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Bekræft operatør-id&apos;er og nøgler</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>P2P-puljer og vagttårne…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Fundet · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Godkend puljer under Netværk → P2P-puljer og vagttårne.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Vælg en pulje</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Godkend først en pulje under Netværk → P2P-puljer og vagttårne.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Primær pulje %1, oplyst gebyr %2 %</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Reservepulje %1, oplyst gebyr %2 %</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>Kontrollerer tegnebogens historik…</translation>

@@ -661,6 +661,9 @@ TEST(SwapManager, CancelWhileBobsFundingIsPreparedButUnsent) {
     auto s = EncryptedFileSwapStore::Load(path, key);
     s.record.state = SwapState::BtcLockBroadcast;
     s.btc_funding_raw = "0200";  // signed, never sent (the tower did not confirm)
+    s.tower_armed = true;
+    s.tower_package_hash = std::string(64, 'b');
+    s.pending_tower = std::string(64, 'c');
     EncryptedFileSwapStore(path, key).Save(s);
     // Bitcoin Core: the prepared input is still unspent, so nothing was sent.
     const BtcRpc unsent = [](const std::string& m, const Json::Value&) -> std::optional<Json::Value> {
@@ -677,8 +680,12 @@ TEST(SwapManager, CancelWhileBobsFundingIsPreparedButUnsent) {
         return std::nullopt;
     };
     SwapManager bob(Config(db.path), wb.Deriver(), kNoDin, unsent);
+    EXPECT_TRUE(bob.Status(id).tower_delivery_pending);
+    EXPECT_TRUE(bob.Status(id).btc_funding_pending);
     EXPECT_NO_THROW(bob.Cancel(id));
     EXPECT_EQ(bob.Status(id).state, SwapState::Aborted);
+    EXPECT_FALSE(bob.Status(id).tower_delivery_pending);
+    EXPECT_FALSE(bob.Status(id).btc_funding_pending);
 
     s.record.state = SwapState::BtcLockBroadcast;
     s.btc_funding_raw.clear();  // sent: BTC may be locked

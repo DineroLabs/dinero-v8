@@ -1340,7 +1340,126 @@ Po vnosu veljavnega deskriptorja kliknite »Uvozi ključ Taproot«.</translation
         </message>
     </context>
     <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>Rudarski pooli in nadzorni stolpi P2P</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Pri upravljavcu po zaupanja vredni poti preverite vsak ID vozlišča in ključ storitve. Podpis objave potrjuje, kdo jo je objavil. Podatke o provizijah in razpoložljivosti navaja upravljavec.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>Pool SV2</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Rezervni pool</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Nadzorni stolp za menjave</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Drugi stolp</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Izberite objavo, da si ogledate celoten ID upravljavca in ključ storitve.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Objavljena provizija je najvišja, ki jo sprejmete za ta pool. Spremembe se uveljavijo ob naslednjem zagonu rudarjenja. Po ponovnem zagonu aplikacije Dinero bodo izbrani stolpi prejeli pogoje menjav in vnaprej podpisane transakcije. Trenutna stolpa obdržite do konca aktivnih menjav.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Osveži</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Javni ključ za Noise</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>V glavnem omrežju ni veljavnih objav. Povežite se z vozliščem, ki podpira odkrivanje storitev, in osvežite seznam.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>Število veljavnih objav je %1. Prikazan je lokalni čas.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>Samo DineroTX (stari HTTPS)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Brez</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   poteče ob %4</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   odobritev je shranjena, ni ustrezne objave</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Preverite storitve</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Najprej izberite glavno storitev. Rezervne storitve zahtevajo različne ID-je upravljavcev in ključe.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Želite shraniti izbrane storitve? Naslovi se lahko spremenijo. Nov ključ morate odobriti.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Po ponovnem zagonu se bo za menjave uporabljal le stari naslov HTTPS storitve DineroTX.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Potrdite ID-je upravljavcev in ključe</translation>
+    </message>
+</context>
+    <context>
         <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>Rudarski pooli in nadzorni stolpi P2P…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Odkriti · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Odobrite poole v meniju Omrežje → Rudarski pooli in nadzorni stolpi P2P.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Izberite pool</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Najprej odobrite pool v meniju Omrežje → Rudarski pooli in nadzorni stolpi P2P.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Glavni pool %1, navedena provizija %2 %</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Rezervni pool %1, navedena provizija %2 %</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>Preverjanje zgodovine denarnice…</translation>

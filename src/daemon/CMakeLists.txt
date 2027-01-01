@@ -198,6 +198,7 @@ option(DINERO_SWAP_LIGHT_BTC "dinerod: DIN<->BTC swaps without Bitcoin Core (lin
 if(DINERO_SWAP_LIGHT_BTC)
   target_sources(dinerod PRIVATE
     ${CMAKE_SOURCE_DIR}/src/daemon/swap_light_btc_install.cpp
+    ${CMAKE_SOURCE_DIR}/src/wallet/swap/discovered_towers.cpp
     ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_light_chain_io.cpp
     ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_light_backend.cpp
     ${CMAKE_SOURCE_DIR}/src/wallet/swap/btc_light_transport.cpp

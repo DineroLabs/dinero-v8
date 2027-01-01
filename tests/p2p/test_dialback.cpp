@@ -44,7 +44,9 @@ struct Node {
     std::filesystem::path dir;
     uint16_t port;
     std::unique_ptr<P2PManager> mgr;
-    explicit Node(const char* name, bool dialback = true) : port(FreePort()) {
+    explicit Node(const char* name, bool dialback = true,
+                  std::shared_ptr<dinero::p2p::ServiceDirectory> services = nullptr,
+                  std::vector<dinero::p2p::ServiceSpec> local = {}) : port(FreePort()) {
         dir = std::filesystem::temp_directory_path() /
               ("dialback-" + std::string(name) + "-" + std::to_string(::getpid()));
         std::filesystem::create_directories(dir);
@@ -52,7 +54,12 @@ struct Node {
         auto id = std::make_shared<dinero::daemon::NodeIdentity>();
         EXPECT_TRUE(id->initialize(dir.string()));
         mgr->set_node_identity(id);
-        mgr->set_service_flags_provider([dialback] { return Services(dialback); });
+        if (services) {
+            mgr->configure_service_discovery(services, std::move(local), (dir / "p2p-services-v1.json").string());
+        }
+        mgr->set_service_flags_provider([dialback, advertise = bool(services)] {
+            return Services(dialback) | (advertise ? dinero::ServiceFlags::NODE_SERVICE_ADS : 0);
+        });
         mgr->set_height_provider([] { return 10u; });
         mgr->set_quic_enabled(false);
         mgr->set_dialback_min_groups(1);
@@ -418,4 +425,41 @@ TEST(DialBack, FailedSendDoesNotStrandTheCandidate) {
     m.get_peer_info("44.55.66.77")->socket_fd = -1;
     close(sockets[0]);
     close(sockets[1]);
+}
+
+TEST(DialBack, ServiceDiscoveryCrossesTwoAuthenticatedLoopbackConnections) {
+    using namespace dinero::p2p;
+    auto first = std::make_shared<ServiceDirectory>();
+    auto middle = std::make_shared<ServiceDirectory>();
+    auto last = std::make_shared<ServiceDirectory>();
+    const ServiceSpec pool{ServiceKind::Pool, 4444, 125, std::string(64, 'a')};
+    const ServiceSpec tower{ServiceKind::Tower, 443, 0, std::string(64, 'b')};
+    Node a("svc-a", true, first, {pool, tower}), b("svc-b", true, middle), c("svc-c", true, last);
+    ASSERT_TRUE(a.mgr->connect_to_peer("127.0.0.1", b.port));
+    ASSERT_TRUE(b.mgr->connect_to_peer("127.0.0.1", c.port));
+    ASSERT_TRUE(WaitProven(*a.mgr, b.Key()));
+    ASSERT_TRUE(WaitProven(*b.mgr, c.Key()));
+    // The simulated address is only listing data. All TCP traffic stays on loopback.
+    a.mgr->add_advertised_address("44.8.8.8", a.port, true);
+    a.mgr->test_service_tick();
+    ASSERT_TRUE(first->List(std::time(nullptr)).empty());
+    a.mgr->test_mark_self_verified("44.8.8.8", a.port);
+    const auto await_pair = [](P2PManager& source, const ServiceDirectory& dest) {
+        for (int i = 0; i < 80; ++i) {
+            source.test_service_tick();
+            if (dest.List(std::time(nullptr)).size() == 2) return true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+        return false;
+    };
+    ASSERT_TRUE(await_pair(*a.mgr, *middle));
+    ASSERT_TRUE(await_pair(*b.mgr, *last));
+    const auto signer = a.mgr->get_local_node_id_hex();
+    const auto now = std::time(nullptr);
+    const auto found = last->Resolve(ServiceKind::Pool, {signer, pool.key}, now);
+    ASSERT_TRUE(found);
+    EXPECT_EQ(found->endpoint(), "44.8.8.8:4444");
+    EXPECT_EQ(found->service.fee_bps, 125);
+    EXPECT_TRUE(last->Resolve(ServiceKind::Tower, {signer, tower.key}, now));
+    EXPECT_FALSE(last->Resolve(ServiceKind::Pool, {b.mgr->get_local_node_id_hex(), pool.key}, now));
 }

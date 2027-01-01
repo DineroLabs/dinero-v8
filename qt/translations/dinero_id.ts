@@ -910,7 +910,126 @@ Tidak ada yang dikirim, dan dompet lama Anda tetap seperti semula.</translation>
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>Pool dan menara pengawas P2P</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Cocokkan setiap ID simpul dan kunci layanan dengan operator melalui saluran tepercaya. Tanda tangan pada pengumuman membuktikan siapa yang menerbitkannya. Biaya dan waktu aktif merupakan pernyataan operator.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>Pool SV2</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Pool cadangan</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Menara pengawas pertukaran</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Menara kedua</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Pilih pengumuman untuk melihat ID operator lengkap dan kunci layanan.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Biaya yang tertera menjadi batas maksimum Anda untuk pool tersebut. Perubahan berlaku saat penambangan berikutnya dimulai. Setelah Dinero dimulai ulang, menara yang dipilih menerima ketentuan pertukaran dan transaksi yang sudah ditandatangani. Pertahankan menara saat ini hingga pertukaran aktif selesai.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Segarkan</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Kunci publik Noise</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>Tidak ada pengumuman aktif di jaringan utama. Hubungkan ke simpul yang mendukung penemuan layanan, lalu segarkan.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>Ada %1 pengumuman aktif. Waktu ditampilkan dalam waktu setempat.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>Hanya DineroTX (HTTPS lama)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Tidak ada</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   berakhir pukul %4</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   persetujuan tersimpan, tidak ada pengumuman yang cocok persis</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Periksa layanan</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Pilih layanan utama dahulu. Layanan cadangan harus memiliki ID operator dan kunci yang berbeda.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Simpan pilihan layanan ini? Alamat dapat berubah. Kunci baru memerlukan persetujuan Anda.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Setelah aplikasi dimulai ulang, pertukaran hanya akan menggunakan alamat HTTPS lama DineroTX.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Konfirmasi ID operator dan kunci</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>Pool dan menara pengawas P2P…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Ditemukan · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Setujui pool di Jaringan → Pool dan menara pengawas P2P.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Pilih pool</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Setujui satu pool terlebih dahulu di Jaringan → Pool dan menara pengawas P2P.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Pool utama %1, biaya yang dinyatakan %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Pool cadangan %1, biaya yang dinyatakan %2%</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>Memeriksa riwayat dompet…</translation>

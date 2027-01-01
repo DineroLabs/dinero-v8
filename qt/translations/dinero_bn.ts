@@ -910,7 +910,126 @@ Nothing is sent, and your old wallet stays as it is.</source>
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>P2P পুল ও ওয়াচটাওয়ার</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>বিশ্বস্ত মাধ্যমে অপারেটরের সঙ্গে প্রতিটি নোডের আইডি ও পরিষেবার কী মিলিয়ে নিন। স্বাক্ষর থেকে জানা যায় কে বিজ্ঞপ্তি প্রকাশ করেছেন। ফি ও সচল থাকার সময় অপারেটরের দেওয়া তথ্য।</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>SV2 পুল</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>বিকল্প পুল</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>বিনিময়ের ওয়াচটাওয়ার</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>দ্বিতীয় টাওয়ার</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>অপারেটরের পুরো আইডি ও পরিষেবার কী দেখতে একটি বিজ্ঞপ্তি বেছে নিন।</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>ঘোষিত ফি ওই পুলের জন্য আপনার সর্বোচ্চ সীমা হবে। পরের বার মাইনিং শুরু করলে পরিবর্তন কার্যকর হবে। Dinero আবার চালু করলে নির্বাচিত টাওয়ারগুলো বিনিময়ের শর্ত ও আগে থেকে স্বাক্ষরিত লেনদেন পাবে। চলমান বিনিময় শেষ না হওয়া পর্যন্ত বর্তমান টাওয়ারগুলো রাখুন।</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>হালনাগাদ করুন</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Noise এর পাবলিক কী</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>মূল নেটওয়ার্কে এখন কোনো বৈধ বিজ্ঞপ্তি নেই। পরিষেবা খুঁজতে পারে এমন একটি পিয়ারের সঙ্গে যুক্ত হয়ে তালিকা হালনাগাদ করুন।</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>এখন %1টি বৈধ বিজ্ঞপ্তি আছে। সময় স্থানীয়।</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>শুধু DineroTX (পুরোনো HTTPS)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>কোনোটিই নয়</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   মেয়াদ শেষ %4</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   অনুমোদন সংরক্ষিত, হুবহু মেলে এমন বিজ্ঞপ্তি নেই</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>পরিষেবাগুলো যাচাই করুন</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>প্রথমে প্রধান পরিষেবা বেছে নিন। বিকল্প পরিষেবার অপারেটর আইডি ও কী আলাদা হতে হবে।</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>এই পরিষেবাগুলো সংরক্ষণ করবেন? ঠিকানা বদলাতে পারে। নতুন কীর জন্য আপনার অনুমোদন প্রয়োজন।</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>আবার চালু করার পর বিনিময়ে শুধু DineroTX এর পুরোনো HTTPS ঠিকানা ব্যবহার করা হবে।</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>অপারেটর আইডি ও কী নিশ্চিত করুন</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>P2P পুল ও ওয়াচটাওয়ার…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>খুঁজে পাওয়া · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>নেটওয়ার্ক → P2P পুল ও ওয়াচটাওয়ার থেকে পুল অনুমোদন করুন।</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>একটি পুল বেছে নিন</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>প্রথমে নেটওয়ার্ক → P2P পুল ও ওয়াচটাওয়ার থেকে একটি পুল অনুমোদন করুন।</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>প্রধান পুল %1, ঘোষিত ফি %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>বিকল্প পুল %1, ঘোষিত ফি %2%</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>ওয়ালেটের ইতিহাস যাচাই করা হচ্ছে…</translation>

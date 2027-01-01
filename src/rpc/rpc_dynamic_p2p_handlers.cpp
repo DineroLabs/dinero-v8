@@ -89,6 +89,9 @@ din::Json HandleDynamicP2PObserve(dinero::P2PService* p2p_service) {
         row["addr"]    = peer.address + ":" + std::to_string(peer.port);
         row["quality"] = QualityToJson(
             dinero::p2p::BuildDynamicP2PQualitySnapshot(peer));
+        // Separate from the transient connection-quality score. This
+        // multiplier only affects the node's own weighted draws.
+        row["proof_selection_weight"] = p2p_service->get().proof_preference(peer.to_string());
         peers.append(row);
     }
     out["peers"] = peers;

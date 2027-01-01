@@ -1964,6 +1964,34 @@ Po wprowadzeniu prawidłowego deskryptora kliknij przycisk „Importuj klucz Tap
 <context>
     <name>MainWindow</name>
     <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>Pule i wieże strażnicze P2P…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Wykryte · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Zatwierdź pule w menu Sieć → Pule i wieże strażnicze P2P.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Wybierz pulę</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Najpierw zatwierdź pulę w menu Sieć → Pule i wieże strażnicze P2P.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Pula główna %1, deklarowana opłata %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Pula zapasowa %1, deklarowana opłata %2%</translation>
+    </message>
+    <message>
         <source>Checking wallet history…</source>
         <translation>Sprawdzanie historii portfela…</translation>
     </message>
@@ -7607,6 +7635,94 @@ Kontynuuj dopiero po sprawdzeniu jej wyniku. To zdejmuje lokalną blokadę; nicz
 </context>
 <context>
     <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>Pule i wieże strażnicze P2P</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Porównaj każdy identyfikator węzła i klucz usługi z danymi od operatora uzyskanymi zaufanym kanałem. Podpis ogłoszenia potwierdza, kto je opublikował. Opłaty i dostępność deklaruje operator.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>Pula SV2</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Pula zapasowa</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Wieża strażnicza wymian</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Druga wieża</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Wybierz ogłoszenie, aby zobaczyć pełny identyfikator operatora i klucz usługi.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Podana opłata staje się limitem dla tej puli. Zmiany zaczną obowiązywać przy kolejnym uruchomieniu wydobycia. Po ponownym uruchomieniu Dinero wybrane wieże otrzymają warunki wymian i wstępnie podpisane transakcje. Zachowaj obecne wieże do zakończenia trwających wymian.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Odśwież</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Klucz publiczny Noise</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>Brak aktualnych ogłoszeń w sieci głównej. Połącz się z węzłem obsługującym wykrywanie usług i odśwież listę.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>Liczba aktualnych ogłoszeń wynosi %1. Podano czas lokalny.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>Tylko DineroTX (dotychczasowy HTTPS)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Brak</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   wygasa o %4</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   zgoda zapisana, brak zgodnego ogłoszenia</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Sprawdź usługi</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Najpierw wybierz usługę główną. Usługi zapasowe wymagają różnych identyfikatorów operatorów i kluczy.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Zapisać wybrane usługi? Adresy mogą się zmienić. Każdy nowy klucz wymaga zatwierdzenia.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Po ponownym uruchomieniu wymiany będą korzystać wyłącznie z dotychczasowego adresu HTTPS DineroTX.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Potwierdź identyfikatory operatorów i klucze</translation>
+    </message>
     <message>
         <location filename="../src/main.cpp" line="1120"/>
         <source>Running from Disk Image</source>

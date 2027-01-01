@@ -910,7 +910,126 @@ Nothing is sent, and your old wallet stays as it is.</source>
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>P2P プールとウォッチタワー</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>信頼できる連絡手段で、各ノード ID とサービスキーを運営者に確認してください。署名によって掲載者を確認できます。手数料と稼働時間は運営者の自己申告です。</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>SV2 プール</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>予備プール</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>スワップ用ウォッチタワー</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>2 番目のタワー</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>掲載情報を選ぶと、運営者 ID の全文とサービスキーが表示されます。</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>掲載された手数料が、そのプールで許容する上限になります。マイニング設定の変更は次回のマイニング開始時に適用されます。Dinero を再起動すると、選択したタワーにスワップ条件と署名済みのトランザクションが送られます。進行中のスワップが完了するまで現在のタワーを変更しないでください。</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>更新</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Noise 公開鍵</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>メインネットに有効な掲載情報がありません。サービス検出に対応するピアに接続し、更新してください。</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>有効な掲載情報は %1 件です。時刻は現地時間です。</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>DineroTX のみ（従来の HTTPS）</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>なし</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   有効期限 %4</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   承認済み、一致する掲載情報なし</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>サービスを確認</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>まずメインのサービスを選んでください。予備のサービスには異なる運営者 ID とキーが必要です。</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>この選択を保存しますか？アドレスは変わる場合があります。新しいキーには承認が必要です。</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>再起動後のスワップには DineroTX の従来の HTTPS アドレスのみが使われます。</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>運営者 ID とキーを確認</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>P2P プールとウォッチタワー…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>検出済み · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>「ネットワーク → P2P プールとウォッチタワー」でプールを承認してください。</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>プールを選択</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>まず「ネットワーク → P2P プールとウォッチタワー」でプールを承認してください。</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>メインプール %1、申告手数料 %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>予備プール %1、申告手数料 %2%</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>ウォレットの履歴を確認しています…</translation>

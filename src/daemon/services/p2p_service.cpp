@@ -2422,6 +2422,43 @@ bool P2PService::Start() {
 
         const std::string connect_config = config_ ? config_->GetString("p2p.connect", "") : "";
         const bool connect_only = !connect_config.empty();
+        // Discovery is passive by default. Publishing requires an explicit
+        // public service key, and an explicit fee declaration for a pool.
+        const bool discovery = config_->GetBool("p2p.service_discovery", true);
+        const std::string pool_key = config_->GetString("p2p.pool_key", "");
+        const std::string tower_key = config_->GetString("p2p.tower_key", "");
+        if (!discovery && (!pool_key.empty() || !tower_key.empty())) {
+            logger_interface_->error("Cannot publish services with p2p.service_discovery disabled");
+            return false;
+        }
+        if (discovery) {
+            std::vector<p2p::ServiceSpec> services;
+            const auto number = [this](const char* key, int fallback) {
+                const auto text = config_->GetString(key, std::to_string(fallback));
+                if (text.empty() || text.size() > 5 || text.find_first_not_of("0123456789") != std::string::npos)
+                    return -1;
+                return std::stoi(text);
+            };
+            const auto offer = [&](p2p::ServiceKind kind, const std::string& key, int port, int fee) {
+                if (port <= 0 || port > 65535 || fee < 0 || fee > 10000) return false;
+                services.push_back({kind, static_cast<uint16_t>(port), static_cast<uint16_t>(fee), key});
+                return p2p::ValidService(services.back());
+            };
+            if ((!pool_key.empty() && !offer(p2p::ServiceKind::Pool, pool_key, number("p2p.pool_port", 4444),
+                                             number("p2p.pool_fee_bps", -1))) ||
+                (!tower_key.empty() && !offer(p2p::ServiceKind::Tower, tower_key, number("p2p.tower_port", 443), 0))) {
+                logger_interface_->error("Invalid service public key, port or missing p2p.pool_fee_bps");
+                return false;
+            }
+            if (!services.empty() && p2p_mgr_->get_local_node_id_hex().empty()) {
+                logger_interface_->error("Service publication requires a persistent node identity");
+                return false;
+            }
+            p2p_mgr_->configure_service_discovery(service_directory_, std::move(services),
+                config_->DataDir() + "/p2p-services-v1.json");
+        } else {
+            p2p_mgr_->configure_service_discovery(nullptr, {}, config_->DataDir() + "/p2p-services-v1.json");
+        }
         std::vector<std::string> configured_connect_nodes;
         std::vector<std::pair<std::string, uint16_t>> allowed_dials;
         if (connect_only) {
@@ -2592,7 +2629,8 @@ bool P2PService::Start() {
             // Resolve first, then drop any A records that point at our own interfaces. Only
             // register the hostname if at least one non-local A record remains — otherwise the
             // hostname resolves entirely to us and would create a self-loop on every reconnect.
-            auto dns_seeds = dinero::config::getDnsSeeds(network);
+            const auto dns_seeds = config_->GetBool("p2p.dnsseed", true)
+                ? dinero::config::getDnsSeeds(network) : std::vector<std::string>{};
             for (const auto& dns_seed : dns_seeds) {
                 struct addrinfo hints{}, *result = nullptr;
                 hints.ai_family = AF_INET;
@@ -2831,6 +2869,7 @@ bool P2PService::Start() {
                 }
                 // NAT traversal Phase 1A: announce post-verack dineroid capability.
                 flags |= ServiceFlags::NODE_DINERO_V2;
+                if (p2p_mgr_->service_discovery_enabled()) flags |= ServiceFlags::NODE_SERVICE_ADS;
                 if (IsRelayRoleEnabled()) {
                     flags |= ServiceFlags::NODE_RELAY;
                 }

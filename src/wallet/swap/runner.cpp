@@ -126,6 +126,11 @@ std::string EncodeSession(const SwapSession& s) {
         << "tower_armed=" << (s.tower_armed ? 1 : 0) << "\n"
         << "tower_package_hash=" << s.tower_package_hash << "\n"
         << "btc_funding_vout=" << s.btc_funding_vout << "\n";
+    if (!s.pending_tower.empty()) {
+        if (!s.tower_armed || !IsTowerPackageHash(s.tower_package_hash) || !IsTowerPackageHash(s.pending_tower))
+            Refuse("inconsistent watchtower delivery");
+        out << "pending_tower=" << s.pending_tower << "\n";
+    }
     if (!s.din_funding_raw.empty())
         out << "din_funding_raw=" << s.din_funding_raw << "\n"
             << "din_funding_submitted=" << (s.din_funding_submitted ? 1 : 0) << "\n";
@@ -197,11 +202,14 @@ SwapSession DecodeSession(const std::string& text) {
         if (h > UINT32_MAX) Refuse("bad DIN scan height");
         s.din_scan_from_height = static_cast<uint32_t>(h);
     }
+    s.pending_tower = txid_field("pending_tower");
     s.tower_package_hash = txid_field("tower_package_hash");  // 64 hex, like a txid
     if (kv.count("tower_armed")) {  // absent in sessions saved before the tower existed
         if (kv["tower_armed"] != "0" && kv["tower_armed"] != "1") Refuse("bad tower_armed");
         s.tower_armed = kv["tower_armed"] == "1";
     }
+    if (!s.pending_tower.empty() && (!s.tower_armed || !IsTowerPackageHash(s.tower_package_hash)))
+        Refuse("inconsistent watchtower delivery");
     if (kv.count("btc_funding_vout")) {  // absent in sessions saved before it existed
         const std::string& v = kv["btc_funding_vout"];
         if (v != "-1" && (v.empty() || v.size() > 9 || v.find_first_not_of("0123456789") != std::string::npos)) {
@@ -444,13 +452,13 @@ std::optional<bool> RpcSwapChainIo::DinOutputUnspent(const TxId& txid, uint32_t 
     return !r->isNull();
 }
 
-void SwapChainIo::ArmTower(const std::string&) {
+std::string SwapChainIo::ArmTower(const std::string&, const std::string&) {
     throw std::runtime_error("no watchtower configured");
 }
 
-void RpcSwapChainIo::ArmTower(const std::string& package_text) {
+std::string RpcSwapChainIo::ArmTower(const std::string& package_text, const std::string& target) {
     if (!tower_sink_) throw std::runtime_error("no watchtower configured");
-    tower_sink_(package_text);
+    return tower_sink_(package_text, target);
 }
 
 DinWatchReport RpcSwapChainIo::ObserveDin() { return din_watcher_->Observe(); }
@@ -585,6 +593,7 @@ TickReport SwapRunner::Tick(uint32_t wall_clock_unix) {
         return report;
     }
     report.observed = true;
+    const bool retry_tower = !session_.pending_tower.empty();
     if(session_.record.role==Role::DinSeller && session_.din_funding_txid.empty() &&
        session_.record.state==SwapState::DinLockBroadcast) {
         // Old interrupted records may be recovered only from an already
@@ -655,7 +664,37 @@ TickReport SwapRunner::Tick(uint32_t wall_clock_unix) {
          (session_.record.state == SwapState::BtcLockBroadcast && !session_.btc_funding_raw.empty()))) {
         ArmTower(din, btc, report.events);
     }
+    // Never delay a claim, refund or funding check for a second receipt.
+    if (retry_tower) RetryMissingTower(din, btc, wall_clock_unix, report.events);
     return report;
+}
+
+void SwapRunner::RetryMissingTower(const DinWatchReport& din, const BtcWatchReport& btc, uint32_t now,
+                                   std::vector<std::string>& events) {
+    const auto& r = session_.record;
+    if (!config_.use_tower || session_.pending_tower.empty() || now < next_tower_retry_ ||
+        r.role != Role::BtcSeller || (r.state != SwapState::BtcLockBroadcast && r.state != SwapState::BtcLocked) ||
+        !din.funding || din.htlc.spent || btc.htlc.spent) return;
+    const auto funding = ArmedBtcFunding(btc);
+    if (!funding) return;
+    next_tower_retry_ = uint64_t(now) + 30;
+    try {
+        // A restart may change the local policy, keys, or observed outpoints.
+        // Only ever send the exact same package to the missing approved tower.
+        const auto text = EncodeTowerPackage(MyTowerPackage(*din.funding, *funding));
+        if (TowerPackageHash(text) != session_.tower_package_hash) {
+            events.push_back("Second watchtower delivery paused because the package changed.");
+            return;
+        }
+        if (!io_.ArmTower(text, session_.pending_tower).empty()) return;
+        SwapSession next = session_;
+        next.pending_tower.clear();
+        store_.Save(next);
+        session_ = std::move(next);
+        events.push_back("Both watchtowers have stored this swap package.");
+    } catch (const std::exception&) {
+        events.push_back("One watchtower delivery is pending. Keep the wallet open to retry.");
+    }
 }
 
 void SwapRunner::ArmTower(const DinWatchReport& din, const BtcWatchReport& btc, std::vector<std::string>& events) {
@@ -713,8 +752,9 @@ bool SwapRunner::ArmTowerWith(const FundingOutput& din_funding, const BtcFunding
     try {
         const auto package = MyTowerPackage(din_funding, btc_funding);
         const std::string text = EncodeTowerPackage(package);
-        io_.ArmTower(text);
+        const auto pending = io_.ArmTower(text);
         SwapSession next = session_;
+        next.pending_tower = pending;
         next.tower_armed = true;
         next.tower_package_hash = TowerPackageHash(text);
         next.btc_funding_vout = static_cast<int32_t>(btc_funding.vout);
@@ -723,7 +763,9 @@ bool SwapRunner::ArmTowerWith(const FundingOutput& din_funding, const BtcFunding
         }
         store_.Save(next);
         session_ = std::move(next);
-        events.push_back("watchtower armed: " + std::to_string(package.din_claims.size()) + " DIN claim and " +
+        if (!pending.empty())
+            events.push_back("One watchtower stored the package. Keep the wallet open to reach the other.");
+        events.push_back("watchtower package stored: " + std::to_string(package.din_claims.size()) + " DIN claim and " +
                          std::to_string(package.btc_refunds.size()) + " BTC refund rungs");
         return true;
     } catch (const std::exception& e) {
@@ -787,6 +829,10 @@ void SwapRunner::SendPreparedFunding(const DinWatchReport& din, const BtcWatchRe
         const auto oid = OfferId(r.offer);
         return ToHex(std::vector<uint8_t>(oid.begin(), oid.begin() + 8));
     }();
+    if ((config_.require_tower || session_.tower_armed) && !config_.use_tower) {
+        events.push_back("ALERT: watchtower unavailable after restart. BTC funding is paused.");
+        return;
+    }
     if (config_.use_tower && (!session_.tower_armed || !io_.TowerAcknowledged(id, session_.tower_package_hash))) {
         if (now > r.state_since_unix + 30 * 60) {
             events.push_back("ALERT: the watchtower has not confirmed this swap; your BTC was NOT sent. "
@@ -1021,6 +1067,14 @@ void SwapRunner::Execute(const Action& action, const DinWatchReport& din, const 
                                                                io_.CounterSpendFee(session_, config_, now))));
         case ActionKind::ClaimDin: {
             if (!din.funding) throw std::runtime_error("DIN HTLC output unknown");
+            // On return the buyer can learn the secret and observe the tower's
+            // mined claim in the same tick. Sweep its actual output below.
+            // Stay in DinClaimBroadcast so a reorg still retries the claim.
+            if (session_.tower_armed && din.htlc.spent && din.htlc.spent_by_claim &&
+                din.htlc.spend_confirmations > 0) {
+                events.push_back("DIN claim already confirmed. Checking the payout.");
+                return;
+            }
             std::vector<uint8_t> raw;
             const auto armed_btc = ArmedBtcFunding(btc);
             if (session_.tower_armed && armed_btc && session_.din_sweep_pubkey != Bytes32{}) {

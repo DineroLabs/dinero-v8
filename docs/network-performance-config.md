@@ -36,6 +36,26 @@ struct AddressManager {
 };
 ```
 
+### How the node remembers reliable peers
+
+When a client successfully dials a peer, it records the result in its own address book. Recent successes and a higher fraction of successful attempts increase that endpoint's chance of being drawn again. The node periodically saves this history beside `peers.dat` and saves it again at shutdown. Traffic on an established outbound connection keeps that contact current without counting extra handshakes. An address advertised by another node cannot refresh this record.
+
+Clients that validate Utreexo proofs also track which peers supplied them. After a requested proof is applied, or a block with a proof is accepted into the active chain, the client checks the precise outbound session and its proven identity. The first accepted proof at a higher height refreshes a single preference. Retries at that height cannot stack it. Changing the proven identity at the endpoint clears the preference.
+
+| Time since the last qualifying proof | Relative selection weight |
+| --- | --- |
+| Immediately | 1.25 |
+| 3½ days | 1.125 |
+| 7 days or longer | 1.0 |
+
+The weight declines linearly. It affects the weighted draw among previously tried endpoints and the starting peer for a round of fallback proof requests. A multiplier of 1.25 gives a peer 25% more weight in that draw. The actual probability depends on the other candidates. Bridge requests still go to every eligible bridge. New peers have their own opportunities to connect. Bans, subnet limits, block validation and proof validation still apply.
+
+Use the private RPC `dynamic_p2p.observe` to inspect `peers[].proof_selection_weight` separately from connection quality. `addrman.stats` reports the number of tried contacts and the average connection success rate.
+
+* `peers.dat` is the portable list of contacts. Sharing it can reveal IP addresses. A fresh client needs at least one reachable contact from some source.
+* `peers.dat.history` is private. Keep this file on the originating machine. It can include endpoint addresses, connection counts, times, a proven identity and the latest credited proof height. The node ignores records older than 30 days, invalid rows and addresses missing from its address book. Removing just this file while the client is stopped resets learned preferences. This has no effect on chain data or wallet data.
+* No scores travel between nodes. A high rating grants no special authority and cannot turn a peer into a configured seed.
+
 ### Compact Block Relay Configuration
 
 ```cpp

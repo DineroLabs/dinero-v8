@@ -189,6 +189,8 @@ struct SwapSummary {
     // true records an acknowledgement, not confirmation or continued admission.
     std::optional<bool> din_funding_submission_acknowledged;
     bool tower_armed{false};
+    bool tower_delivery_pending{false};  // another approved tower still needs a copy
+    bool btc_funding_pending{false};     // prepared, without a successful broadcast response
     bool pending_accept{false};  // Alice's offer, Bob has not answered yet
     bool wallet_locked{false};   // session not readable: wallet locked, swap paused
     bool sweep_pending{false};   // Bob: done on chain, DIN not yet swept to the wallet
@@ -393,6 +395,7 @@ public:
     DepositInfo PrepareDeposit(const std::string& offer_text, const std::string& zec_refund_address, uint32_t now_unix);
 
     // Optional: deliver tower packages (Bob) to this sink; enables the tower.
+    void SetTowerDelivery(TowerDelivery sink);
     void SetTowerSink(std::function<void(const std::string&)> sink);
     void SetTowerAck(std::function<bool(const std::string& id, const std::string& package_hash)> ack);
 
@@ -429,7 +432,7 @@ private:
     DinRpc din_;
     BtcRpc btc_;
     DinFundingOwner funding_;
-    std::function<void(const std::string&)> tower_sink_;
+    TowerDelivery tower_sink_;
     std::function<bool(const std::string&, const std::string&)> tower_ack_;
     std::optional<ZecSupport> zec_;
     std::optional<LightBtcSupport> light_btc_;

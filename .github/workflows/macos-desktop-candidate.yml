@@ -38,7 +38,7 @@ concurrency:
   group: macos-desktop-candidate-${{ inputs.candidate_source || github.ref }}
   cancel-in-progress: false
 env:
-  SV2_REF: 4f3d0c64b903c521c1fedbd4b7f22ab9394f677f
+  SV2_REF: 64a2b0975ff53bf784eacb40390567b6ab16175e
 jobs:
   shielded-candidate:
     if: github.event_name == 'workflow_dispatch' && inputs.candidate_source != ''

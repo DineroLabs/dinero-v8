@@ -910,7 +910,126 @@ Mitään ei lähetetä, ja vanha lompakkosi pysyy ennallaan.</translation>
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>P2P-louhintapoolit ja vartiotornit</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Tarkista jokaisen solmun tunnus ja palveluavain ylläpitäjältä luotettavaa kanavaa pitkin. Allekirjoitus todistaa, kuka julkaisi ilmoituksen. Maksut ja käytettävyys ovat ylläpitäjän ilmoittamia tietoja.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>SV2-pooli</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Varapooli</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Vaihtojen vartiotorni</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Toinen vartiotorni</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Valitse ilmoitus nähdäksesi ylläpitäjän koko tunnuksen ja palveluavaimen.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Ilmoitettu maksu on suurin kyseiselle poolille hyväksymäsi maksu. Muutokset tulevat voimaan, kun seuraavan kerran käynnistät louhinnan. Kun käynnistät Dineron uudelleen, valitut vartiotornit saavat vaihtojen ehdot ja ennalta allekirjoitetut tapahtumat. Säilytä nykyiset tornit, kunnes käynnissä olevat vaihdot ovat valmiit.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Päivitä</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Julkinen Noise-avain</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>Pääverkossa ei ole voimassa olevia ilmoituksia. Muodosta yhteys palveluhakua tukevaan vertaissolmuun ja päivitä luettelo.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>Voimassa olevia ilmoituksia on %1. Ajat ovat paikallista aikaa.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>Vain DineroTX (vanha HTTPS)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Ei mitään</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   vanhenee %4</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   hyväksyntä tallennettu, vastaavaa ilmoitusta ei ole</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Tarkista palvelut</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Valitse ensin ensisijainen palvelu. Varapalvelujen ylläpitäjätunnusten ja avainten on oltava erilaiset.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Tallennetaanko valitut palvelut? Osoitteet voivat muuttua. Uusi avain edellyttää hyväksyntääsi.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Uudelleenkäynnistyksen jälkeen vaihdoissa käytetään vain DineroTX:n vanhaa HTTPS-osoitetta.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Vahvista ylläpitäjätunnukset ja avaimet</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>P2P-louhintapoolit ja vartiotornit…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Löydetyt · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Hyväksy poolit kohdassa Verkko → P2P-louhintapoolit ja vartiotornit.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Valitse louhintapooli</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Hyväksy ensin pooli kohdassa Verkko → P2P-louhintapoolit ja vartiotornit.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Ensisijainen pooli %1, ilmoitettu maksu %2 %</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Varapooli %1, ilmoitettu maksu %2 %</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>Tarkistetaan lompakon historiaa…</translation>

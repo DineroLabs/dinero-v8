@@ -79,6 +79,8 @@ din::Json ToJson(const SwapSummary& s) {
     j["din_funding_submission_status"] = !s.din_funding_submission_acknowledged ? "unknown" :
         *s.din_funding_submission_acknowledged ? "acknowledged" : "unconfirmed";
     j["tower_armed"] = s.tower_armed;
+    j["tower_delivery_pending"] = s.tower_delivery_pending;
+    j["btc_funding_pending"] = s.btc_funding_pending;
     j["events"] = Json::Value(Json::arrayValue);
     for (const auto& e : s.last_events) j["events"].append(e);
     return j;

@@ -135,6 +135,7 @@
 #include <atomic>
 #include <cassert>
 #include <algorithm>
+#include <random>
 #include <cctype>
 #include <map>
 #include <mutex>
@@ -3354,6 +3355,16 @@ bool DaemonApp::Init(int argc, char** argv) {
                                 return;
                             }
 
+                            // Keep the round robin for a whole batch. Only the
+                            // first slot is drawn by local verified-proof history.
+                            std::vector<double> weights;
+                            weights.reserve(utreexo_peers.size());
+                            for (const auto& key : utreexo_peers) {
+                                weights.push_back(p2p_service->get().proof_preference(key));
+                            }
+                            static thread_local std::mt19937 rng(std::random_device{}());
+                            std::discrete_distribution<size_t> draw(weights.begin(), weights.end());
+                            const size_t first = draw(rng);
                             size_t fallback_sent = 0;
                             for (size_t i = 0; i < block_hashes.size(); ++i) {
                                 const auto req = proof_gossip->CreateProofRequest(block_hashes[i]);
@@ -3362,7 +3373,7 @@ bool DaemonApp::Init(int argc, char** argv) {
                                 fallback_msg.payload = req.Serialize();
                                 fallback_msg.checksum = 0;
 
-                                const std::string& peer_key = utreexo_peers[i % utreexo_peers.size()];
+                                const std::string& peer_key = utreexo_peers[(first + i) % utreexo_peers.size()];
                                 if (p2p_service->get().send_to_peer(peer_key, fallback_msg)) {
                                     fallback_sent++;
                                 }
@@ -4346,6 +4357,11 @@ bool DaemonApp::Init(int argc, char** argv) {
                         return;
                     }
 
+                    // onProofResponse returned true only after applying the
+                    // requested proof. Receipt, announcements and cache hits
+                    // alone carry no local preference.
+                    p2p_service->get().record_verified_proof(
+                        peer_addr, msg.source_session, proof_msg.block_height);
                     g_logger.info("[ProofGossip] Received proofdata for block " +
                                   data.block_hash.GetHex().substr(0, 16) + "... from " + peer_addr);
                 };
@@ -4632,6 +4648,7 @@ bool DaemonApp::Init(int argc, char** argv) {
                         UtreexoProofMessage proof_msg;
                         std::string peer_addr;
                         std::optional<consensus::UtreexoTransitionProof> transition_proof;
+                        uint64_t source_session{0};
                         FilePosition stored_pos;
                     };
                     struct CsnReorgValidationState {
@@ -4747,7 +4764,7 @@ bool DaemonApp::Init(int argc, char** argv) {
                             return true;
                         };
 
-                    auto csn_drain_step = [stateless_node, chainstate_service, block_relay,
+                    auto csn_drain_step = [stateless_node, chainstate_service, block_relay, p2p_service_for_csn,
                                            block_download_for_csn, pending_blocks, buffer_mutex,
                                            reorg_state, header_chain_for_csn,
                                            next_validate_height, retry_counts,
@@ -5262,6 +5279,8 @@ bool DaemonApp::Init(int argc, char** argv) {
                                             ancestor->hash == pending.proof_msg.block_hash) {
                                             stateless_node->SyncToForestState(connected_tip->height);
                                             activation_lock.unlock();
+                                            p2p_service_for_csn->get().record_verified_proof(
+                                                pending.peer_addr, pending.source_session, h);
                                             chainstate_service->DispatchQueuedCsnBodyRefetches();
                                             {
                                                 std::lock_guard<std::mutex> rl(*buffer_mutex);
@@ -5334,6 +5353,10 @@ bool DaemonApp::Init(int argc, char** argv) {
                         activation_lock.unlock();
                         chainstate_service->DispatchQueuedCsnBodyRefetches();
                         if (valid) {
+                            // Block ingress committed this validated proof. Never
+                            // take the peer lock while holding the activation lock.
+                            p2p_service_for_csn->get().record_verified_proof(
+                                pending.peer_addr, pending.source_session, h);
                             csn_request_frontier_headers(pending.peer_addr, h);
                             {
                                 std::lock_guard<std::mutex> rl(*buffer_mutex);
@@ -5614,7 +5637,7 @@ bool DaemonApp::Init(int argc, char** argv) {
                             }
                             reorg_state->pending[block_height] = PendingUtxoBlock{
                                 std::move(block), std::move(proof_msg), peer_addr,
-                                std::move(transition_proof), stored_pos
+                                std::move(transition_proof), msg.source_session, stored_pos
                             };
                             pending_count_for_scheduler->store(
                                 pending_blocks->size() + reorg_state->pending.size(),
@@ -5697,7 +5720,7 @@ bool DaemonApp::Init(int argc, char** argv) {
                         // Buffer block+proof for ordered validation
                         (*pending_blocks)[block_height] = PendingUtxoBlock{
                             std::move(block), std::move(proof_msg), peer_addr,
-                            std::move(transition_proof)
+                            std::move(transition_proof), msg.source_session, {}
                         };
                         pending_count_for_scheduler->store(
                             pending_blocks->size(), std::memory_order_relaxed);

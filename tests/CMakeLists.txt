@@ -508,6 +508,7 @@ set_tests_properties(SelfReachability PROPERTIES LABELS "p2p;reachability" TIMEO
 add_executable(test_relay_hint_v2
   tests/p2p/test_relay_hint_v2.cpp
   src/p2p/relay_hint_v2.cpp
+  src/p2p/service_directory.cpp
   src/p2p/addr_v2.cpp
   src/daemon/node_identity.cpp
   src/common/logger.cpp
@@ -553,6 +554,7 @@ add_executable(test_hole_punch
   src/daemon/p2p_manager.cpp
   src/p2p/self_reachability.cpp
   src/p2p/relay_hint_v2.cpp
+  src/p2p/service_directory.cpp
   src/network/relay_hints_eviction.cpp
   src/network/relay_registry.cpp
   src/network/quic_endpoint.cpp
@@ -3949,11 +3951,13 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_p2p_manager_ts1_integration.cpp)
     tests/p2p/test_p2p_manager_ts1_integration.cpp
     tests/p2p/test_release_peer_cutoff.cpp
     tests/p2p/test_addr_relay_known.cpp
+    tests/p2p/test_service_discovery.cpp
     tests/p2p/test_orchard_peer_cutoff.cpp
     src/daemon/p2p_manager.cpp
     src/p2p/self_reachability.cpp
     src/p2p/hole_punch.cpp
     src/p2p/relay_hint_v2.cpp
+    src/p2p/service_directory.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp # Required by NAT C3 relay registry member in P2PManager
     src/network/quic_endpoint.cpp
@@ -4041,6 +4045,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_p2p_idle_peer_reap.cpp)
     src/p2p/self_reachability.cpp
     src/p2p/hole_punch.cpp
     src/p2p/relay_hint_v2.cpp
+    src/p2p/service_directory.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
     src/network/quic_endpoint.cpp
@@ -4111,6 +4116,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_relay_virtual_transport.cpp)
     src/p2p/self_reachability.cpp
     src/p2p/hole_punch.cpp
     src/p2p/relay_hint_v2.cpp
+    src/p2p/service_directory.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
     src/network/quic_endpoint.cpp
@@ -4182,6 +4188,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_relay_virtual_transport.cpp)
     src/p2p/self_reachability.cpp
     src/p2p/hole_punch.cpp
     src/p2p/relay_hint_v2.cpp
+    src/p2p/service_directory.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
     src/network/quic_endpoint.cpp
@@ -4252,6 +4259,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_relay_virtual_transport.cpp)
     src/p2p/self_reachability.cpp
     src/p2p/hole_punch.cpp
     src/p2p/relay_hint_v2.cpp
+    src/p2p/service_directory.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
     src/network/quic_endpoint.cpp
@@ -4318,6 +4326,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_relay_virtual_transport.cpp)
     src/p2p/self_reachability.cpp
     src/p2p/hole_punch.cpp
     src/p2p/relay_hint_v2.cpp
+    src/p2p/service_directory.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
     src/network/quic_endpoint.cpp
@@ -4383,6 +4392,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_relay_virtual_transport.cpp)
     src/p2p/self_reachability.cpp
     src/p2p/hole_punch.cpp
     src/p2p/relay_hint_v2.cpp
+    src/p2p/service_directory.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
     src/network/quic_endpoint.cpp
@@ -4442,12 +4452,17 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_relay_virtual_transport.cpp)
 
   add_test(NAME PeerKeyIpv6 COMMAND test_peer_key_ipv6)
   set_tests_properties(PeerKeyIpv6 PROPERTIES LABELS "p2p;ipv6" TIMEOUT 60)
+  endif() # DINERO_ENABLE_QUIC
+
+  # Service gossip and the dial-back gate work over ordinary TCP too.
+  if(UNIX OR DINERO_ENABLE_QUIC)
   add_executable(test_dialback
     tests/p2p/test_dialback.cpp
     src/daemon/p2p_manager.cpp
     src/p2p/self_reachability.cpp
     src/p2p/hole_punch.cpp
     src/p2p/relay_hint_v2.cpp
+    src/p2p/service_directory.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
     src/network/quic_endpoint.cpp
@@ -11806,6 +11821,7 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/integration/test_codebase_verifica
     src/p2p/self_reachability.cpp
     src/p2p/hole_punch.cpp
     src/p2p/relay_hint_v2.cpp
+    src/p2p/service_directory.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
     src/network/quic_session.cpp
@@ -12002,6 +12018,7 @@ if(FALSE AND EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_mining_comprehensive.c
     src/p2p/self_reachability.cpp
     src/p2p/hole_punch.cpp
     src/p2p/relay_hint_v2.cpp
+    src/p2p/service_directory.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
     src/network/quic_endpoint.cpp
@@ -12357,6 +12374,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/mining/test_mining_smoke.cpp)
     src/p2p/self_reachability.cpp  # For P2PMessage::create_inv() and P2PManager
     src/p2p/hole_punch.cpp
     src/p2p/relay_hint_v2.cpp
+    src/p2p/service_directory.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp # Required by NAT C3 relay registry member in P2PManager
     src/network/quic_session.cpp   # Required by relay virtual-peer QUIC members in P2PManager
@@ -14994,6 +15012,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_handshake_simple.cpp)
     src/p2p/self_reachability.cpp
     src/p2p/hole_punch.cpp
     src/p2p/relay_hint_v2.cpp
+    src/p2p/service_directory.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
     src/network/quic_endpoint.cpp
@@ -15059,6 +15078,7 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_ping_pong.cpp)
     src/p2p/self_reachability.cpp
     src/p2p/hole_punch.cpp
     src/p2p/relay_hint_v2.cpp
+    src/p2p/service_directory.cpp
     src/network/relay_hints_eviction.cpp
     src/network/relay_registry.cpp
     src/network/quic_endpoint.cpp
@@ -18143,9 +18163,21 @@ target_include_directories(test_swap_engine PRIVATE
 add_test(NAME SwapEngine COMMAND test_swap_engine)
 set_tests_properties(SwapEngine PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT 30)
 
+# Signed discovery and in-process HTTP intake for wallet failover tests.
+set(SWAP_TOWER_TEST_SOURCES
+  src/wallet/swap/discovered_towers.cpp
+  src/p2p/service_directory.cpp
+  src/p2p/relay_hint_v2.cpp
+  src/p2p/addr_v2.cpp
+  src/daemon/node_identity.cpp
+  src/common/logger.cpp
+  src/wallet/swap/tower_http.cpp
+)
+
 # Swap runner: executor contract around the engine (milestone 5).
 add_executable(test_swap_runner
   tests/wallet/test_swap_runner.cpp
+  ${SWAP_TOWER_TEST_SOURCES}
   src/wallet/swap/runner.cpp
   src/wallet/swap/tower.cpp
   src/wallet/swap/fee_ladder.cpp
@@ -18157,7 +18189,7 @@ add_executable(test_swap_runner
   src/wallet/swap/htlc.cpp
 )
 add_dependencies(test_swap_runner gtest gtest_main)
-target_link_libraries(test_swap_runner PRIVATE dinero_consensus gtest gtest_main)
+target_link_libraries(test_swap_runner PRIVATE dinero_consensus gtest gtest_main dinero_crypto secp256k1 OpenSSL::Crypto)
 link_zstd_if_needed(test_swap_runner)
 target_include_directories(test_swap_runner PRIVATE
   ${CMAKE_SOURCE_DIR}/include
@@ -18222,7 +18254,7 @@ set_tests_properties(SwapTower PROPERTIES LABELS "wallet;swap;mandatory" TIMEOUT
 # to each other without a socket.
 add_executable(test_swap_tower_http
   tests/wallet/test_swap_tower_http.cpp
-  src/wallet/swap/tower_http.cpp
+  ${SWAP_TOWER_TEST_SOURCES}
   src/wallet/swap/tower.cpp
   src/wallet/swap/runner.cpp
   src/wallet/swap/fee_ladder.cpp
@@ -18234,7 +18266,7 @@ add_executable(test_swap_tower_http
   src/wallet/swap/htlc.cpp
 )
 add_dependencies(test_swap_tower_http gtest gtest_main)
-target_link_libraries(test_swap_tower_http PRIVATE dinero_consensus gtest gtest_main)
+target_link_libraries(test_swap_tower_http PRIVATE dinero_consensus gtest gtest_main dinero_crypto secp256k1 OpenSSL::Crypto)
 link_zstd_if_needed(test_swap_tower_http)
 target_compile_definitions(test_swap_tower_http PRIVATE
   SWAP_TEST_DATA_DIR="${CMAKE_SOURCE_DIR}/tests/wallet/data")
@@ -18878,6 +18910,7 @@ endif()
 # Two-chain end-to-end swap: Alice and Bob runners on dinerod + bitcoind regtest (milestone 5).
 add_executable(swap_e2e_tool
   tests/wallet/swap_e2e_tool.cpp
+  ${SWAP_TOWER_TEST_SOURCES}
   src/wallet/swap/encrypted_store.cpp
   src/crypto/wallet_crypto.cpp
   src/wallet/swap/runner.cpp
@@ -18890,7 +18923,9 @@ add_executable(swap_e2e_tool
   src/wallet/swap/offer.cpp
   src/wallet/swap/htlc.cpp
 )
-target_link_libraries(swap_e2e_tool PRIVATE dinero_rpc_client dinero_consensus argon2 OpenSSL::Crypto)
+target_link_libraries(swap_e2e_tool PRIVATE dinero_rpc_client dinero_consensus argon2
+  dinero_crypto secp256k1 OpenSSL::Crypto dinero_swap_light_http)
+dinero_keep_static_openssl_private(swap_e2e_tool)
 link_zstd_if_needed(swap_e2e_tool)
 target_include_directories(swap_e2e_tool PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src ${CMAKE_SOURCE_DIR}/external)
 # Manual rehearsal against the public Bitcoin testnet4 (not a ctest: it needs
@@ -18926,6 +18961,17 @@ if(TARGET dinerod AND TARGET dinero-swap-tower AND DINERO_BITCOIND)
   # The twelve scenarios launch independent Bitcoin, bridge, CSN and tower
   # processes; run them clear of other daemon topologies in the full CTest run.
   set_tests_properties(SwapE2ERegtest PROPERTIES LABELS "wallet;swap;regtest" TIMEOUT 900 RUN_SERIAL TRUE)
+  if(TARGET dinero-swap-tower-intake)
+    foreach(_slot first second)
+      add_test(NAME SwapTowerFailover_${_slot}
+        COMMAND ${CMAKE_SOURCE_DIR}/tests/wallet/swap_e2e_regtest.sh $<TARGET_FILE:swap_e2e_fixture_daemon>
+                $<TARGET_FILE:swap_e2e_tool> $<TARGET_FILE:dinero-swap-tower> tower-${_slot}-down
+                $<TARGET_FILE:dinero-swap-tower-intake>)
+      set_tests_properties(SwapTowerFailover_${_slot} PROPERTIES LABELS "wallet;swap;regtest"
+        TIMEOUT 600 RUN_SERIAL TRUE PASS_REGULAR_EXPRESSION "SWAP E2E: PASS"
+        FAIL_REGULAR_EXPRESSION "FAIL |syntax error")
+    endforeach()
+  endif()
   # The same watchtower without Bitcoin Core: the buyer's node is offline, the seller claims the
   # BTC, and the tower learns the secret through the light backend and claims the DIN.
   if(DINERO_SWAP_LIGHT_BTC)

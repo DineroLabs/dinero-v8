@@ -910,7 +910,126 @@ Nothing is sent, and your old wallet stays as it is.</source>
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>مجمّعات التعدين وأبراج المراقبة عبر P2P</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>تأكّد من كل معرّف عقدة ومفتاح خدمة مع المشغّل عبر قناة موثوقة. يثبت توقيع الإعلان هوية ناشره. الرسوم ومدة التشغيل معلومات يصرّح بها المشغّل.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>مجمّع SV2</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>مجمّع احتياطي</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>برج مراقبة المبادلات</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>البرج الثاني</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>اختر إعلاناً للاطلاع على معرّف المشغّل بالكامل ومفتاح الخدمة.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>تصبح الرسوم المعلنة الحد الأقصى الذي تقبله لهذا المجمّع. تُطبّق التغييرات عند بدء التعدين في المرة التالية. بعد إعادة تشغيل Dinero، تتلقى الأبراج المختارة شروط المبادلات والمعاملات الموقّعة مسبقاً. أبقِ على الأبراج الحالية حتى تكتمل المبادلات الجارية.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>تحديث</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>مفتاح Noise العام</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>لا توجد إعلانات سارية على الشبكة الرئيسية. اتصل بنظير يدعم اكتشاف الخدمات ثم حدّث القائمة.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>عدد الإعلانات السارية %1. الأوقات محلية.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>DineroTX فقط (اتصال HTTPS القديم)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>لا يوجد</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   تنتهي الصلاحية في %4</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   تم حفظ الموافقة، ولا يوجد إعلان مطابق تماماً</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>مراجعة الخدمات</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>اختر خدمة أساسية أولاً. يجب أن تختلف معرّفات المشغّلين والمفاتيح للخدمات الاحتياطية.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>هل تريد حفظ هذه الخدمات؟ قد تتغير العناوين. يتطلب كل مفتاح جديد موافقتك.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>بعد إعادة التشغيل، ستستخدم المبادلات عنوان HTTPS القديم لخدمة DineroTX فقط.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>تأكيد معرّفات المشغّلين والمفاتيح</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>مجمّعات التعدين وأبراج المراقبة عبر P2P…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>المكتشفة · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>اعتمد المجمّعات من الشبكة ← مجمّعات التعدين وأبراج المراقبة عبر P2P.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>اختر مجمّع تعدين</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>اعتمد أولاً مجمّعاً من الشبكة ← مجمّعات التعدين وأبراج المراقبة عبر P2P.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>المجمّع الأساسي %1، الرسوم المعلنة %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>المجمّع الاحتياطي %1، الرسوم المعلنة %2%</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>جارٍ التحقق من سجل المحفظة…</translation>

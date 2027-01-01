@@ -1964,6 +1964,34 @@ Click the &apos;Import Taproot Key&apos; button after entering a valid descripto
 <context>
     <name>MainWindow</name>
     <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>P2P 矿池和瞭望塔…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>已发现 · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>请在「网络 → P2P 矿池和瞭望塔」中批准矿池。</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>选择矿池</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>请先在「网络 → P2P 矿池和瞭望塔」中批准一个矿池。</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>主矿池 %1，申报费率 %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>备用矿池 %1，申报费率 %2%</translation>
+    </message>
+    <message>
         <source>Checking wallet history…</source>
         <translation>正在检查钱包历史记录…</translation>
     </message>
@@ -7607,6 +7635,94 @@ Only continue after checking its outcome. This clears the local hold; it does no
 </context>
 <context>
     <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>P2P 矿池和瞭望塔</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>请通过可信渠道与运营方逐一核对节点 ID 和服务密钥。签名能证明公告由谁发布。费率和在线时间均由运营方自行申报。</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>SV2 矿池</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>备用矿池</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>兑换瞭望塔</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>第二座瞭望塔</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>选择一条公告，查看完整的运营方 ID 和服务密钥。</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>公告中的费率将成为您为该矿池接受的最高费率。挖矿设置的更改在下次启动挖矿时生效。重启 Dinero 后，选中的瞭望塔会收到兑换条款和预签名交易。请等到正在进行的兑换全部完成后再更换瞭望塔。</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>刷新</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Noise 公钥</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>主网暂无有效公告。请连接到支持服务发现的对等节点，然后刷新。</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>当前有 %1 条有效公告。时间均为本地时间。</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>仅 DineroTX（旧版 HTTPS）</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>无</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   到期时间 %4</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   已保存批准信息，暂无完全匹配的公告</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>检查服务</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>请先选择主服务。备用服务的运营方 ID 和密钥都必须与主服务不同。</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>要保存所选服务吗？地址可能变更。新密钥需要您批准。</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>重启后，兑换将仅使用 DineroTX 旧版 HTTPS 地址。</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>确认运营方 ID 和密钥</translation>
+    </message>
     <message>
         <location filename="../src/main.cpp" line="1120"/>
         <source>Running from Disk Image</source>

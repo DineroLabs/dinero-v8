@@ -964,6 +964,12 @@ if(APPLE AND TARGET WrapOpenGL::WrapOpenGL)
   endif()
 endif()
 
+# An order-only dependency alone leaves POST_BUILD copies stale when just
+# dinerod changes. Re-link the launcher so the bundle is refreshed and signed.
+if(TARGET dinerod)
+  set_property(TARGET dinero-qt APPEND PROPERTY LINK_DEPENDS "$<TARGET_FILE:dinerod>")
+endif()
+
 # ═══════════════════════════════════════════════════════════════════════════════
 # macOS Bundle Configuration
 # ═══════════════════════════════════════════════════════════════════════════════

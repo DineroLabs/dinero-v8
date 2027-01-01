@@ -910,7 +910,126 @@ Akukho okuthunyelwayo, futhi isikhwama sakho esidala sihlala sinjalo.</translati
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>Amaqoqo ezimayini nemibhoshongo yokuqapha ye-P2P</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Qinisekisa i-ID yenodi ngayinye nokhiye wesevisi nomsebenzisi ophethe isevisi ngesiteshi esithembekile. Isiginesha iqinisekisa ukuthi ubani oshicilele isimemezelo. Izindleko nesikhathi sokusebenza kushiwo umphathi wesevisi.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>Iqoqo le-SV2</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Iqoqo eliyisipele</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Umbhoshongo wokuqapha ukushintshisana</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Umbhoshongo wesibili</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Khetha isimemezelo ukuze ubone i-ID ephelele yomphathi nokhiye wesevisi.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Imali eshiwo iba umkhawulo ozowamukela kulelo qoqo. Izinguquko zisebenza uma uphinda uqala ukumba. Lapho uqala kabusha i-Dinero, imibhoshongo ekhethiwe izothola imigomo yokushintshisana nemisebenzi esayinwe kusengaphambili. Gcina imibhoshongo yamanje kuze kuphele konke ukushintshisana okuqhubekayo.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Vuselela</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Ukhiye womphakathi we-Noise</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>Azikho izimemezelo ezisebenzayo kunethiwekhi eyinhloko. Xhuma kunodi esekela ukutholwa kwamasevisi bese uvuselela uhlu.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>Kunezimemezelo ezisebenzayo ezingu-%1. Kusetshenziswa isikhathi sendawo.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>I-DineroTX kuphela (i-HTTPS endala)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Akukho</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   kuphelelwa yisikhathi ngo-%4</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   imvume ilondoloziwe, asikho isimemezelo esifana ncamashi</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Hlola amasevisi</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Khetha isevisi eyinhloko kuqala. Amasevisi ayisipele adinga ama-ID abaphathi ahlukile nokhiye abahlukile.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Ulondoloze la masevisi? Amakheli angashintsha. Ukhiye omusha udinga imvume yakho.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Ngemva kokuqala kabusha, ukushintshisana kuzosebenzisa kuphela ikheli elidala le-HTTPS le-DineroTX.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Qinisekisa ama-ID abaphathi nokhiye</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>Amaqoqo ezimayini nemibhoshongo yokuqapha ye-P2P…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Okutholakele · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Gunyaza amaqoqo ngaphansi kokuthi Inethiwekhi → Amaqoqo ezimayini nemibhoshongo yokuqapha ye-P2P.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Khetha iqoqo</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Qala ngokugunyaza iqoqo ngaphansi kokuthi Inethiwekhi → Amaqoqo ezimayini nemibhoshongo yokuqapha ye-P2P.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Iqoqo eliyinhloko %1, imali eshiwo %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Iqoqo eliyisipele %1, imali eshiwo %2%</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>Kuhlolwa umlando wesikhwama…</translation>

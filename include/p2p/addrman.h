@@ -11,6 +11,7 @@
 #include <atomic>
 #include <cstdint>
 #include <random>
+#include <iosfwd>
 
 namespace dinero {
 namespace p2p {
@@ -47,6 +48,12 @@ struct AddressEntry {
     std::chrono::system_clock::time_point last_try;
     std::chrono::system_clock::time_point last_success;
     
+    // Local observations. Remote service advertisements cannot set these.
+    std::string proven_identity;
+    uint32_t last_proof_height{0};
+    std::chrono::system_clock::time_point last_proof{};
+    uint32_t consecutive_failures{0};
+
     uint32_t attempts;          // Connection attempts
     uint32_t successes;         // Successful connections
     uint32_t ref_count;         // Reference count from other peers
@@ -60,6 +67,7 @@ struct AddressEntry {
                     success_rate(0.0), is_terrible(false), is_banned(false) {}
     
     void updateSuccessRate();
+    double proofPreference(std::chrono::system_clock::time_point now) const;
     bool shouldRetry() const;
     std::chrono::seconds getRetryDelay() const;
 };
@@ -129,12 +137,21 @@ public:
     /**
      * Mark connection attempt result
      */
-    void markAttempt(const NetworkAddress& addr, bool success);
+    void markAttempt(const NetworkAddress& addr, bool success,
+                     const std::string& proven_identity = {});
     
     /**
      * Mark address as good (successful connection)
      */
-    void markGood(const NetworkAddress& addr);
+    void markGood(const NetworkAddress& addr, const std::string& proven_identity = {});
+
+    // Only after local validation, with the identity from the actual session.
+    bool recordVerifiedProof(const NetworkAddress& addr, const std::string& identity,
+                             uint32_t height);
+    double proofPreference(const NetworkAddress& addr) const;
+    // The time comes from our receive loop, never a remote timestamp.
+    void recordConnectedActivity(const std::string& endpoint,
+                                 std::chrono::system_clock::time_point last_message);
     
     /**
      * Mark address as terrible (persistent failures)
@@ -175,8 +192,9 @@ public:
     /**
      * Persistence
      */
-    bool saveToFile(const std::string& filename) const;
-    bool loadFromFile(const std::string& filename);
+    // Separate from the portable peers.dat. Restore only existing addresses.
+    std::string localHistory() const;
+    void restoreLocalHistory(std::istream& input);
     
     /**
      * Configuration

@@ -135,6 +135,11 @@ BtcHttpResponse Perform(const BtcHttpOptions& options, Handles& handles, const s
     curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 0L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+    if (!options.pinned_public_key.empty() &&
+        (!https || curl_easy_setopt(curl, CURLOPT_PINNEDPUBLICKEY, options.pinned_public_key.c_str()) != CURLE_OK)) {
+        handles.Return(curl);
+        return response;
+    }
     if (!options.ca_bundle_path.empty()) curl_easy_setopt(curl, CURLOPT_CAINFO, options.ca_bundle_path.c_str());
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, options.connect_timeout_seconds);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, options.total_timeout_seconds);

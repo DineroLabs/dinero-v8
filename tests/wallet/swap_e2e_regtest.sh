@@ -7,6 +7,8 @@
 # spend, and the 60-second-block rules activate at height 130 (mid-swap).
 # Bob's watchtower runs as its own process (dinero-swap-tower) on an inbox dir.
 #   usage: swap_e2e_regtest.sh <dinerod> <swap_e2e_tool> <dinero-swap-tower>
+#   append tower-first-down or tower-second-down and the intake executable
+#   to test signed discovery and failover with two separate local watchers.
 # SWAP_TOWER_LIGHT=1 runs the watchtower without Bitcoin Core (a tower built with
 # DINERO_SWAP_LIGHT_BTC): Bitcoin headers and broadcasts over Bitcoin P2P, lookups
 # to an Esplora server. For scenarios that keep Bitcoin's clock at the wall clock
@@ -26,10 +28,13 @@ if [[ $# -eq 3 ]]; then
 fi
 SCENARIO=${4:?scenario}
 case "$SCENARIO" in
+  tower-first-down|tower-second-down) INTAKE=${5:?dinero-swap-tower-intake} ;;
   happy|din-cpfp|stale-clocks|tower-claim|tower-silent|din-sign-first|din-race|race-late-reveal|race-reorg|offline|tower-refund|race-refund-overtaken) ;;
   *) echo "Unknown swap fixture scenario: $SCENARIO" >&2; exit 1 ;;
 esac
-DIR=$(mktemp -d)
+# macOS mktemp without a template can ignore a test-specific TMPDIR.
+# The fixture daemon verifies the datadir is beneath its own temporary root.
+DIR=$(mktemp -d "${TMPDIR:-/tmp}/din-swap.XXXXXXXX")
 # This topology owns five listeners through base+23. Probe the whole range
 # before starting it: another CTest daemon may already own a randomly chosen
 # RPC port, in which case the CSN silently waits for a node that never starts.
@@ -39,11 +44,18 @@ CPORT=$((DPORT + 21)); CP2P=$((DPORT + 23))
 BP2P=$((DPORT + 15)); EPORT=$((DPORT + 17))   # light tower only: bitcoind's P2P port, the Esplora test server
 CONSENSUS=(--consensus-contextual-locks-height=1 --consensus-sixty-second-height=130)
 BCLI=(bitcoin-cli -regtest -datadir="$DIR/btc" -rpcport=$BPORT -rpcuser=test -rpcpassword=test)
-cleanup() { [[ -n "${TPID:-}" ]] && kill "$TPID" 2>/dev/null || true
+cleanup() { local status=$?
+            for pid in "${WPID:-}" "${FPID:-}" "${FIPID:-}" "${IPID:-}" "${TPID:-}"; do
+              [[ -n "$pid" ]] && kill "$pid" 2>/dev/null || true
+            done
             [[ -n "${EPID:-}" ]] && kill "$EPID" 2>/dev/null || true
             "${BCLI[@]}" stop >/dev/null 2>&1 || true
             [[ -n "${CPID:-}" ]] && kill "$CPID" 2>/dev/null || true
-            [[ -n "${NPID:-}" ]] && kill "$NPID" 2>/dev/null || true; sleep 1; [[ -n "${KEEP_LOGS:-}" ]] && cp "$DIR"/*.log "$KEEP_LOGS"/ 2>/dev/null; rm -rf "$DIR"; }
+            [[ -n "${NPID:-}" ]] && kill "$NPID" 2>/dev/null || true
+            sleep 1
+            if [[ -n "${KEEP_LOGS:-}" ]]; then cp "$DIR"/*.log "$KEEP_LOGS"/ 2>/dev/null || true; fi
+            rm -rf "$DIR"
+            exit "$status"; }
 trap cleanup EXIT
 dcall() {  # <method> <params-json> -> result (exits on error)
   local body; body=$(python3 -c 'import sys,json;print(json.dumps({"jsonrpc":"2.0","id":1,"method":sys.argv[1],"params":json.loads(sys.argv[2])}))' "$1" "$2")
@@ -62,7 +74,11 @@ BTC_NET=(-listen=0)
 [[ -n "${SWAP_TOWER_LIGHT:-}" ]] && BTC_NET=(-listen=1 -bind=127.0.0.1 -port=$BP2P -txindex=1 -dnsseed=0 -fixedseeds=0)
 bitcoind -regtest -datadir="$DIR/btc" "${BTC_NET[@]}" -rpcport=$BPORT -rpcuser=test -rpcpassword=test \
   -daemon -fallbackfee=0.0002 >/dev/null
-for _ in $(seq 1 90); do dcall getblockcount '[]' >/dev/null 2>&1 && break; sleep 1; done
+for _ in $(seq 1 90); do
+  if ! kill -0 "$NPID" 2>/dev/null; then tail -5 "$DIR/din.log"; exit 1; fi
+  dcall getblockcount '[]' >/dev/null 2>&1 && break
+  sleep 1
+done
 swap_require_regtest dinerod "$(dcall getblockchaininfo '[]')"
 for _ in $(seq 1 60); do "${BCLI[@]}" getblockchaininfo >/dev/null 2>&1 && break; sleep 0.5; done
 swap_require_regtest bitcoind "$("${BCLI[@]}" getblockchaininfo)"
@@ -101,13 +117,54 @@ if [[ -n "${SWAP_TOWER_LIGHT:-}" ]]; then
 else
   TOWER_BTC=(--btc-rpc 127.0.0.1:$BPORT --btc-auth test:test)
 fi
-"$TOWER" --inbox "$DIR/inbox" --din-rpc 127.0.0.1:$DPORT --din-auth test:test \
-  "${TOWER_BTC[@]}" --din-hrp rdin --btc-chain regtest --interval 1 --escalate-after 5 \
-  >"$DIR/tower.log" 2>&1 & TPID=$!
+TOWER_ARGS=(--din-rpc 127.0.0.1:$DPORT --din-auth test:test "${TOWER_BTC[@]}"
+            --din-hrp rdin --btc-chain regtest --interval 1 --escalate-after 5)
+"$TOWER" --inbox "$DIR/inbox" "${TOWER_ARGS[@]}" >"$DIR/tower.log" 2>&1 & TPID=$!
 
 rc=0
 echo "=== $SCENARIO ==="
-"$TOOL" "$SCENARIO" "$DIR/swaps" "$DPORT" "$BPORT" test test "$DADDR" "$BADDR" "$DIR/inbox" || rc=1
+WALLET=("$TOOL" "$SCENARIO" "$DIR/swaps" "$DPORT" "$BPORT" test test "$DADDR" "$BADDR" "$DIR/inbox")
+if [[ "$SCENARIO" == tower-first-down || "$SCENARIO" == tower-second-down ]]; then
+  # Two independent intakes and watchers. Only stop children of this fixture,
+  # after both processes have acknowledged the exact same package on disk.
+  mkdir -m 700 "$DIR/other" "$DIR/swaps/first" "$DIR/swaps/second"
+  FIRST=$((DPORT + 18)); SECOND=$((DPORT + 19))
+  LIVE=$FIRST; DROP=$SECOND
+  if [[ "$SCENARIO" == tower-first-down ]]; then LIVE=$SECOND; DROP=$FIRST; fi
+  "$TOWER" --inbox "$DIR/other" "${TOWER_ARGS[@]}" >"$DIR/other.log" 2>&1 & FPID=$!
+  "$INTAKE" --inbox "$DIR/inbox" --listen 127.0.0.1:$LIVE --network regtest >"$DIR/live-http.log" 2>&1 & IPID=$!
+  "$INTAKE" --inbox "$DIR/other" --listen 127.0.0.1:$DROP --network regtest >"$DIR/drop-http.log" 2>&1 & FIPID=$!
+  for p in "$FIRST" "$SECOND"; do
+    for _ in $(seq 1 50); do
+      curl -fsS -m 2 "http://127.0.0.1:$p/v1/health" 2>/dev/null | grep -q '"ok":true' && break
+      sleep 0.2
+    done
+    curl -fsS -m 2 "http://127.0.0.1:$p/v1/health" | grep -q '"ok":true'
+  done
+  "${WALLET[@]}" "$FIRST" "$SECOND" & WPID=$!
+  ready=0
+  for _ in $(seq 1 600); do
+    kill -0 "$WPID" 2>/dev/null || break
+    for ack in "$DIR/inbox/"*.armed; do
+      [[ -f "$ack" && -f "$DIR/other/${ack##*/}" ]] || continue
+      pkg=${ack%.armed}.pkg
+      cmp -s "$pkg" "$DIR/other/${pkg##*/}" && ready=1
+    done
+    [[ "$ready" == 1 ]] && break
+    sleep 0.2
+  done
+  if [[ "$ready" != 1 ]]; then echo "FAIL two matching armed packages were required"; exit 1; fi
+  kill "$FIPID" "$FPID"
+  wait "$FIPID" 2>/dev/null || true; FIPID=
+  wait "$FPID" 2>/dev/null || true; FPID=
+  if curl -s -m 2 "http://127.0.0.1:$DROP/v1/health" >/dev/null; then echo "FAIL tower still answers"; exit 1; fi
+  curl -fsS -m 2 "http://127.0.0.1:$LIVE/v1/health" | grep -q '"ok":true'
+  echo "  OK   both watchers armed identical copies, then $SCENARIO verified over HTTP"
+  touch "$DIR/swaps/tower-stopped"
+  wait "$WPID" || rc=1; WPID=
+else
+  "${WALLET[@]}" || rc=1
+fi
 echo "=== CSN node ==="
 TIP=$(dcall getbestblockhash '[]'); HEIGHT=$(dcall getblockcount '[]')
 for _ in $(seq 1 120); do [[ "$(ccall getbestblockhash '[]' 2>/dev/null)" == "$TIP" ]] && break; sleep 1; done

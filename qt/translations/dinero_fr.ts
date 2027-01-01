@@ -910,7 +910,126 @@ Rien n’est envoyé, et votre ancien portefeuille reste tel quel.</translation>
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>Pools et tours de guet P2P</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>Vérifiez chaque identifiant de nœud et chaque clé de service auprès de l’opérateur par un canal de confiance. La signature d’une annonce en atteste l’auteur. Les frais et la disponibilité sont déclarés par l’opérateur.</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>Pool SV2</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>Pool de secours</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>Tour de guet des échanges</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>Seconde tour</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>Sélectionnez une annonce pour consulter l’identifiant complet de l’opérateur et la clé du service.</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>Les frais annoncés deviennent votre plafond pour ce pool. Les changements prendront effet au prochain démarrage du minage. Après le redémarrage de Dinero, les tours choisies recevront les conditions des échanges et les transactions présignées. Conservez vos tours actuelles jusqu’à la fin des échanges en cours.</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>Actualiser</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>Clé publique Noise</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>Aucune annonce en cours sur le réseau principal. Connectez-vous à un pair prenant en charge la découverte de services et actualisez la liste.</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>Annonces en cours %1. Les heures sont locales.</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>DineroTX uniquement (ancien accès HTTPS)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>Aucun</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   expire à %4</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   autorisation enregistrée, aucune annonce correspondante</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>Vérifier les services</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>Choisissez d’abord un service principal. Les services de secours doivent avoir des identifiants d’opérateur et des clés distincts.</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>Enregistrer ces services ? Les adresses peuvent changer. Toute nouvelle clé nécessite votre accord.</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>Après le redémarrage, les échanges utiliseront uniquement l’ancienne adresse HTTPS de DineroTX.</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>Confirmer les identifiants des opérateurs et les clés</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>Pools et tours de guet P2P…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>Détectés · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>Autorisez les pools dans Réseau → Pools et tours de guet P2P.</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>Choisir un pool</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>Autorisez d’abord un pool dans Réseau → Pools et tours de guet P2P.</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>Pool principal %1, frais annoncés de %2 %</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>Pool de secours %1, frais annoncés de %2 %</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>Vérification de l’historique du portefeuille…</translation>

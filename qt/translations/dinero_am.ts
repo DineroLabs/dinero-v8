@@ -910,7 +910,126 @@ Nothing is sent, and your old wallet stays as it is.</source>
     </message>
 </context>
 <context>
+    <name>QObject</name>
+    <message>
+        <source>P2P pools and watchtowers</source>
+        <translation>የP2P ማዕድን ማውጫ ገንዳዎችና የጥበቃ ማማዎች</translation>
+    </message>
+    <message>
+        <source>Compare each node ID and service key with the operator through a trusted channel. A signed listing proves who published it. Fees and uptime are claims by the operator.</source>
+        <translation>የእያንዳንዱን ኖድ መለያና የአገልግሎት ቁልፍ በታመነ የግንኙነት መንገድ ከአስተዳዳሪው ጋር ያረጋግጡ። ፊርማው ማስታወቂያውን ማን እንዳወጣው ያረጋግጣል። ክፍያውንና አገልግሎቱ የሚሰራበትን ጊዜ የሚገልጸው አስተዳዳሪው ነው።</translation>
+    </message>
+    <message>
+        <source>SV2 pool</source>
+        <translation>የSV2 ገንዳ</translation>
+    </message>
+    <message>
+        <source>Backup pool</source>
+        <translation>ተጠባባቂ ገንዳ</translation>
+    </message>
+    <message>
+        <source>Swap watchtower</source>
+        <translation>የልውውጥ ጥበቃ ማማ</translation>
+    </message>
+    <message>
+        <source>Second tower</source>
+        <translation>ሁለተኛ ማማ</translation>
+    </message>
+    <message>
+        <source>Select a listing to inspect its full operator ID and service key.</source>
+        <translation>የአስተዳዳሪውን ሙሉ መለያና የአገልግሎት ቁልፍ ለማየት ማስታወቂያ ይምረጡ።</translation>
+    </message>
+    <message>
+        <source>The listed pool fee becomes your maximum for that pool. Mining changes apply on the next start. Selected watchtowers receive swap terms and pre-signed transactions after restarting Dinero. Keep your current towers until active swaps finish.</source>
+        <translation>የተገለጸው ክፍያ ለዚያ ገንዳ የሚቀበሉት ከፍተኛ ክፍያ ይሆናል። ለውጦቹ ማዕድን ማውጣትን በሚቀጥለው ጊዜ ሲጀምሩ ይተገበራሉ። Dinero እንደገና ሲጀምር የተመረጡት ማማዎች የልውውጥ ውሎችንና አስቀድመው የተፈረሙ ግብይቶችን ይቀበላሉ። በሂደት ላይ ያሉ ልውውጦች እስኪጠናቀቁ ድረስ የአሁኑን ማማዎች ያቆዩ።</translation>
+    </message>
+    <message>
+        <source>Refresh</source>
+        <translation>አድስ</translation>
+    </message>
+    <message>
+        <source>Noise public key</source>
+        <translation>የNoise ይፋዊ ቁልፍ</translation>
+    </message>
+    <message>
+        <source>HTTPS SPKI SHA-256</source>
+        <translation>HTTPS SPKI SHA-256</translation>
+    </message>
+    <message>
+        <source>No current mainnet listings. Connect to a discovery peer and refresh.</source>
+        <translation>በዋናው አውታረ መረብ ላይ ወቅታዊ ማስታወቂያ የለም። አገልግሎቶችን ከሚያገኝ ኖድ ጋር ይገናኙና ዝርዝሩን ያድሱ።</translation>
+    </message>
+    <message>
+        <source>%1 current listings. Times are local.</source>
+        <translation>%1 ወቅታዊ ማስታወቂያዎች አሉ። ሰዓቱ የአካባቢው ነው።</translation>
+    </message>
+    <message>
+        <source>DineroTX only (legacy HTTPS)</source>
+        <translation>DineroTX ብቻ (የቀድሞው HTTPS)</translation>
+    </message>
+    <message>
+        <source>None</source>
+        <translation>የለም</translation>
+    </message>
+    <message>
+        <source>%1   %2%3   expires %4</source>
+        <translation>%1   %2%3   በ%4 ያበቃል</translation>
+    </message>
+    <message>
+        <source>%1   saved approval, no exact listing</source>
+        <translation>%1   ፈቃዱ ተቀምጧል፣ ሙሉ በሙሉ የሚዛመድ ማስታወቂያ የለም</translation>
+    </message>
+    <message>
+        <source>Check services</source>
+        <translation>አገልግሎቶችን ይፈትሹ</translation>
+    </message>
+    <message>
+        <source>Choose a primary first. Backups require distinct operator IDs and keys.</source>
+        <translation>መጀመሪያ ዋናውን አገልግሎት ይምረጡ። ተጠባባቂዎቹ የተለያዩ የአስተዳዳሪ መለያዎችና ቁልፎች ሊኖሯቸው ይገባል።</translation>
+    </message>
+    <message>
+        <source>Save these service choices? Addresses can change. A new key needs your approval.</source>
+        <translation>የመረጧቸውን አገልግሎቶች ይቀመጡ? አድራሻዎች ሊለወጡ ይችላሉ። አዲስ ቁልፍ የእርስዎን ፈቃድ ይፈልጋል።</translation>
+    </message>
+    <message>
+        <source>Swaps will use only the legacy DineroTX HTTPS address after restart.</source>
+        <translation>እንደገና ከተጀመረ በኋላ ልውውጦች የDineroTX የቀድሞውን የHTTPS አድራሻ ብቻ ይጠቀማሉ።</translation>
+    </message>
+    <message>
+        <source>Confirm operator IDs and keys</source>
+        <translation>የአስተዳዳሪዎቹን መለያዎችና ቁልፎች ያረጋግጡ</translation>
+    </message>
+</context>
+<context>
     <name>MainWindow</name>
+    <message>
+        <source>P2P pools and watchtowers…</source>
+        <translation>የP2P ማዕድን ማውጫ ገንዳዎችና የጥበቃ ማማዎች…</translation>
+    </message>
+    <message>
+        <source>Discovered · SV2</source>
+        <translation>የተገኙ · SV2</translation>
+    </message>
+    <message>
+        <source>Approve pools under Network → P2P pools and watchtowers.</source>
+        <translation>ገንዳዎችን በአውታረ መረብ → የP2P ማዕድን ማውጫ ገንዳዎችና የጥበቃ ማማዎች ውስጥ ያጽድቁ።</translation>
+    </message>
+    <message>
+        <source>Choose a pool</source>
+        <translation>ገንዳ ይምረጡ</translation>
+    </message>
+    <message>
+        <source>Approve a pool under Network → P2P pools and watchtowers first.</source>
+        <translation>መጀመሪያ በአውታረ መረብ → የP2P ማዕድን ማውጫ ገንዳዎችና የጥበቃ ማማዎች ውስጥ አንድ ገንዳ ያጽድቁ።</translation>
+    </message>
+    <message>
+        <source>Primary pool %1, declared fee %2%</source>
+        <translation>ዋና ገንዳ %1፣ የተገለጸው ክፍያ %2%</translation>
+    </message>
+    <message>
+        <source>Backup pool %1, declared fee %2%</source>
+        <translation>ተጠባባቂ ገንዳ %1፣ የተገለጸው ክፍያ %2%</translation>
+    </message>
     <message>
         <source>Checking wallet history…</source>
         <translation>የቦርሳ ታሪክ በማረጋገጥ ላይ…</translation>

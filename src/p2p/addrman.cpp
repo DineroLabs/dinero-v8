@@ -25,6 +25,17 @@ namespace p2p {
 // NetworkAddress implementation
 namespace {
 
+using Clock = std::chrono::system_clock;
+constexpr auto kProofLifetime = std::chrono::hours(7 * 24);
+constexpr uint32_t kMaxAttempts = 256;
+constexpr const char* kHistoryHeader = "# DINERO_LOCAL_PEER_HISTORY_V1";
+
+bool ValidIdentity(const std::string& identity) {
+    return identity.size() == 40 &&
+           identity.find_first_not_of("0123456789abcdef") == std::string::npos &&
+           identity.find_first_not_of('0') != std::string::npos;
+}
+
 bool ParseV6(const std::string& ip, in6_addr* out) {
     return ip.find(':') != std::string::npos && inet_pton(AF_INET6, ip.c_str(), out) == 1;
 }
@@ -143,6 +154,15 @@ void AddressEntry::updateSuccessRate() {
     }
 }
 
+double AddressEntry::proofPreference(Clock::time_point now) const {
+    // One non-stacking routing preference, fading to neutral over a week.
+    if (last_proof_height == 0 || last_proof > now || now - last_proof >= kProofLifetime) {
+        return 1.0;
+    }
+    const auto age = std::chrono::duration<double>(now - last_proof);
+    return 1.0 + 0.25 * (1.0 - age / kProofLifetime);
+}
+
 bool AddressEntry::shouldRetry() const {
     if (is_banned || is_terrible) return false;
     
@@ -154,7 +174,8 @@ bool AddressEntry::shouldRetry() const {
 
 std::chrono::seconds AddressEntry::getRetryDelay() const {
     // Exponential backoff based on failures
-    uint32_t failures = attempts - successes;
+    // Historical failures influence weight, not the next session's retry timer.
+    const uint32_t failures = consecutive_failures;
     if (failures == 0) return std::chrono::seconds(60);  // 1 minute for successful addresses
     
     // Exponential backoff: 2^failures minutes, capped at 24 hours
@@ -238,8 +259,8 @@ std::vector<NetworkAddress> AddressManager::getAddresses(size_t count) {
     std::unordered_set<std::string> used_subnets;  // Eclipse prevention: subnet diversity
 
     // Try to get addresses from both pools
-    size_t tried_count = count / 2;
-    size_t new_count = count - tried_count;
+    const size_t tried_count = new_addresses_.empty() ? count : (count + 1) / 2;
+    const size_t new_count = count;  // Fill any unused tried slots from new peers.
 
     // Get from tried pool first (more reliable)
     // Allow up to 3x attempts to find diverse subnets
@@ -383,12 +404,18 @@ std::vector<NetworkAddress> AddressManager::getAdvertisableAddresses(size_t coun
     return result;
 }
 
-void AddressManager::markAttempt(const NetworkAddress& addr, bool success) {
+void AddressManager::markAttempt(const NetworkAddress& addr, bool success,
+                                 const std::string& proven_identity) {
     std::lock_guard<std::mutex> lock(mutex_);
     
     AddressEntry* entry = findAddress(addr);
     if (!entry) return;
     
+    // Bound the influence of old sessions and prevent counter overflow.
+    if (entry->attempts >= kMaxAttempts) {
+        entry->attempts /= 2;
+        entry->successes /= 2;
+    }
     entry->attempts++;
     entry->last_try = std::chrono::system_clock::now();
     total_attempts_++;
@@ -397,24 +424,69 @@ void AddressManager::markAttempt(const NetworkAddress& addr, bool success) {
         entry->successes++;
         entry->last_success = entry->last_try;
         total_successes_++;
-        
-        // Move to tried pool if it was in new pool
-        std::string key = getAddressKey(addr);
-        if (new_addresses_.find(key) != new_addresses_.end()) {
-            moveToTried(addr);
+        entry->consecutive_failures = 0;
+        if (entry->proven_identity != proven_identity) {
+            entry->last_proof = {};
+            entry->last_proof_height = 0;
+            entry->proven_identity = ValidIdentity(proven_identity) ? proven_identity : "";
         }
+    } else {
+        entry->consecutive_failures = std::min(entry->consecutive_failures + 1, 10u);
     }
-    
+
     entry->updateSuccessRate();
     
     // Mark as terrible if too many failures
     if (entry->attempts >= terrible_threshold_ && entry->success_rate < 0.1) {
         entry->is_terrible = true;
     }
+
+    // Promotion copies the entry and can erase its original storage. Finish
+    // recording the outcome first so the tried pool inherits the full history.
+    if (success) {
+        moveToTried(addr);
+    }
 }
 
-void AddressManager::markGood(const NetworkAddress& addr) {
-    markAttempt(addr, true);
+void AddressManager::markGood(const NetworkAddress& addr, const std::string& proven_identity) {
+    markAttempt(addr, true, proven_identity);
+}
+
+bool AddressManager::recordVerifiedProof(const NetworkAddress& addr,
+                                         const std::string& identity, uint32_t height) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = tried_addresses_.find(getAddressKey(addr));
+    if (it == tried_addresses_.end()) return false;
+    auto& entry = it->second;
+    if (identity.empty() || entry.proven_identity != identity ||
+        entry.is_banned || entry.is_terrible || height <= entry.last_proof_height) {
+        return false;
+    }
+    entry.last_proof = Clock::now();
+    entry.last_proof_height = height;
+    return true;
+}
+
+double AddressManager::proofPreference(const NetworkAddress& addr) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = tried_addresses_.find(getAddressKey(addr));
+    if (it == tried_addresses_.end() || it->second.is_banned || it->second.is_terrible) {
+        return 1.0;
+    }
+    return it->second.proofPreference(Clock::now());
+}
+
+void AddressManager::recordConnectedActivity(const std::string& endpoint,
+                                              Clock::time_point last_message) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = tried_addresses_.find(endpoint);
+    if (it == tried_addresses_.end() || last_message > Clock::now()) return;
+    auto& entry = it->second;
+    if (entry.is_banned || entry.is_terrible || last_message <= entry.last_success) return;
+    // A long-lived session is still reachable. Do not count a message as
+    // another successful dial or as another proof.
+    entry.last_success = last_message;
+    entry.last_seen = std::max(entry.last_seen, last_message);
 }
 
 void AddressManager::markTerrible(const NetworkAddress& addr) {
@@ -484,6 +556,76 @@ AddressManager::AddrmanStats AddressManager::getStats() const {
     stats.avg_success_rate = success_rate_count > 0 ? total_success_rate / success_rate_count : 0.0;
     
     return stats;
+}
+
+std::string AddressManager::localHistory() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto now = Clock::now();
+    std::ostringstream out;
+    out << kHistoryHeader << '\n';
+    for (const auto& [key, entry] : tried_addresses_) {
+        if (entry.is_banned || entry.is_terrible || !entry.successes ||
+            entry.last_success > now || now - entry.last_success > ADDRESS_EXPIRE_TIME) {
+            continue;
+        }
+        out << key << ' ' << entry.attempts << ' ' << entry.successes << ' '
+            << Clock::to_time_t(entry.last_success);
+        if (entry.proofPreference(now) > 1.0) {
+            out << ' ' << entry.proven_identity << ' ' << entry.last_proof_height
+                << ' ' << Clock::to_time_t(entry.last_proof);
+        } else {
+            out << " - 0 0";
+        }
+        out << '\n';
+    }
+    return out.str();
+}
+
+void AddressManager::restoreLocalHistory(std::istream& input) {
+    // Called at startup *after* peers.dat. A history record can never create
+    // an address, mark it as a seed, provide services or override a current try.
+    std::string line;
+    if (!std::getline(input, line) || line != kHistoryHeader) return;
+    const auto now = Clock::now();
+    const int64_t latest = Clock::to_time_t(now);
+    const int64_t oldest = Clock::to_time_t(now - ADDRESS_EXPIRE_TIME);
+    const int64_t proof_cutoff = Clock::to_time_t(now - kProofLifetime);
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (size_t i = 0; i < max_tried_addresses_ && std::getline(input, line); ++i) {
+        if (line.size() > 192) continue;
+        std::istringstream row(line);
+        std::string key, identity, extra;
+        int64_t attempts, successes, success_time, height, proof_time;
+        if (!(row >> key >> attempts >> successes >> success_time >> identity >> height >> proof_time) ||
+            (row >> extra) || attempts < 1 || attempts > kMaxAttempts ||
+            successes < 1 || successes > attempts || success_time < oldest || success_time > latest ||
+            height < 0 || height > UINT32_MAX || proof_time < 0 || proof_time > latest) {
+            continue;
+        }
+        if (height == 0 ? (identity != "-" || proof_time != 0)
+                        : (!ValidIdentity(identity) || proof_time == 0)) continue;
+        const auto it = new_addresses_.find(key);
+        if (it == new_addresses_.end() || it->second.attempts || it->second.is_banned ||
+            it->second.is_terrible || !it->second.addr.isRoutable()) continue;
+
+        // Promotion still applies the normal per-network limits. Do not keep
+        // a reference into new_addresses_ across this call.
+        const NetworkAddress addr = it->second.addr;
+        moveToTried(addr);
+        auto restored = tried_addresses_.find(key);
+        if (restored == tried_addresses_.end()) continue;
+        auto& entry = restored->second;
+        entry.attempts = static_cast<uint32_t>(attempts);
+        entry.successes = static_cast<uint32_t>(successes);
+        entry.last_success = Clock::from_time_t(success_time);
+        entry.last_seen = entry.last_success;
+        entry.updateSuccessRate();
+        if (height > 0 && proof_time > proof_cutoff) {
+            entry.proven_identity = identity;
+            entry.last_proof_height = static_cast<uint32_t>(height);
+            entry.last_proof = Clock::from_time_t(proof_time);
+        }
+    }
 }
 
 void AddressManager::performMaintenance() {
@@ -559,6 +701,7 @@ NetworkAddress AddressManager::selectFromNew() {
     std::uniform_int_distribution<size_t> dist(0, new_addresses_.size() - 1);
     auto it = new_addresses_.begin();
     std::advance(it, dist(rng_));
+    if (it->second.is_banned || it->second.is_terrible) return {};
     return it->second.addr;
 }
 
@@ -568,21 +711,18 @@ NetworkAddress AddressManager::selectFromTried() {
     // Weighted selection based on success rate
     std::vector<std::pair<double, NetworkAddress>> candidates;
     
+    const auto now = Clock::now();
     for (const auto& [key, entry] : tried_addresses_) {
-        if (!entry.is_terrible && !entry.is_banned && entry.shouldRetry()) {
-            double priority = calculatePriority(entry);
+        if (entry.shouldRetry()) {
+            // Only the local dial draw sees proof preference. Never gossip it.
+            const double priority = calculatePriority(entry) * entry.proofPreference(now);
             candidates.emplace_back(priority, entry.addr);
         }
     }
-    
-    if (candidates.empty()) {
-        // Fallback to random selection
-        std::uniform_int_distribution<size_t> dist(0, tried_addresses_.size() - 1);
-        auto it = tried_addresses_.begin();
-        std::advance(it, dist(rng_));
-        return it->second.addr;
-    }
-    
+
+    // An empty eligible set must not bypass bans or retry delays.
+    if (candidates.empty()) return {};
+
     // Weighted random selection
     double total_weight = 0.0;
     for (const auto& [weight, addr] : candidates) {

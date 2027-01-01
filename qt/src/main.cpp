@@ -116,7 +116,8 @@ void appendDaemonNetworkArgs(QStringList& args) {
     }
     // The Swap tab's "Enable swaps" switch.
     args << SwapLaunchPolicy::daemonArgs(QSettings().value(SwapLaunchPolicy::enabledKey(), false).toBool(),
-                                        QSettings().value(SwapLaunchPolicy::bitcoinWalletKey(), false).toBool());
+                                        QSettings().value(SwapLaunchPolicy::bitcoinWalletKey(), false).toBool(),
+                                        QSettings().value(SwapLaunchPolicy::discoveredKey()).toString());
 }
 
 QStringList currentBootstrapAddnodes() {
