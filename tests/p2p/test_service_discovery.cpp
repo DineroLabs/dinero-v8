@@ -7,6 +7,7 @@
 #include <fstream>
 #include <gtest/gtest.h>
 #ifndef _WIN32
+#include <fcntl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -139,6 +140,49 @@ TEST_F(ServiceDiscovery, TwoRolesMoveReplayAndReapproval) {
               "{\"version\":1,\"network\":\"mainnet\",\"services\":[]}\n");
 }
 #ifndef _WIN32
+TEST_F(ServiceDiscovery, CatchUpResumesWhenTheConnectionIsReady) {
+    using namespace std::chrono_literals;
+    const std::string key = "8.8.4.4:20999";
+    const auto directory = std::make_shared<ServiceDirectory>();
+    const auto packet = SignService(id, magic, tower, "8.8.4.4", now);
+    ASSERT_TRUE(directory->Accept(packet, magic, now));
+    int fd[2];
+    ASSERT_EQ(::socketpair(AF_UNIX, SOCK_STREAM, 0, fd), 0);
+    ASSERT_EQ(::fcntl(fd[0], F_SETFL, ::fcntl(fd[0], F_GETFL) | O_NONBLOCK), 0);
+    P2PManager sender(20999), receiver(20999);
+    sender.configure_service_discovery(directory, {}, "");
+    sender.test_install_connected_direct_peer(key, fd[0], true, true, id.get_node_id_bytes());
+    receiver.test_install_connected_direct_peer(key, fd[1], true, true, id.get_node_id_bytes());
+    sender.test_set_release_capability(key, true, true);
+    sender.test_set_peer_services(key, dinero::ServiceFlags::NODE_SERVICE_ADS);
+    sender.test_set_send_limits(150ms, 1s);
+    std::array<char, 8192> buffer{};
+    while (::send(fd[0], buffer.data(), buffer.size(), 0) > 0) {}
+    while (::send(fd[0], buffer.data(), 1, 0) > 0) {}
+    sender.test_service_tick();
+    EXPECT_FALSE(sender.send_would_wait(key));
+    P2PMessage control{};
+    control.command = "control";
+    EXPECT_FALSE(sender.send_to_peer(key, control));
+    EXPECT_TRUE(sender.send_would_wait(key));
+    sender.test_set_send_limits(2500ms, 3s);
+    const auto start = std::chrono::steady_clock::now();
+    sender.test_service_tick();
+    EXPECT_LT(std::chrono::steady_clock::now() - start, 1500ms);
+    while (::recv(fd[1], buffer.data(), buffer.size(), MSG_DONTWAIT) > 0) {}
+    ASSERT_TRUE(sender.send_to_peer(key, control));
+    sender.test_service_tick();
+    for (const auto expected : {"control", "control", "svcann"}) {
+        const auto msg = receiver.test_receive_peer_message(key, 500ms);
+        ASSERT_TRUE(msg);
+        EXPECT_EQ(msg->command, expected);
+        if (msg->command == "svcann") EXPECT_EQ(msg->payload, packet);
+    }
+    sender.test_service_tick();
+    EXPECT_LT(::recv(fd[1], buffer.data(), 1, MSG_DONTWAIT | MSG_PEEK), 0);
+    sender.test_cleanup_peer(key);
+    receiver.test_cleanup_peer(key);
+}
 TEST_F(ServiceDiscovery, AuthenticatedNegotiationGossipOnceAndPrivateSnapshot) {
     const std::string key = "8.8.4.4:20999";
     auto relay = std::make_shared<ServiceDirectory>(), receiver = std::make_shared<ServiceDirectory>();

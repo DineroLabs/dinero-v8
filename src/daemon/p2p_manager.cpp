@@ -2734,7 +2734,7 @@ void P2PManager::ServiceDiscoveryTick() {
     // the original signature. Forwarding does not extend the expiration.
     auto updates = service_directory_->Updates(0, now);
     if (updates.empty()) return;
-    struct Recipient { std::shared_ptr<PeerInfo> peer; uint64_t cursor; };
+    struct Recipient { std::string key; std::shared_ptr<PeerInfo> peer; uint64_t cursor; };
     std::vector<Recipient> peers;
     {
         std::lock_guard lock(peers_mutex_);
@@ -2742,10 +2742,48 @@ void P2PManager::ServiceDiscoveryTick() {
             if (peer->is_connected && peer->release_handshake_complete.load(std::memory_order_acquire) &&
                 peer->identity_proven && (peer->service_flags & ServiceFlags::NODE_SERVICE_ADS) &&
                 !peer->is_feeler && peer->service_cursor < updates.back().serial) {
-                peers.push_back({peer, peer->service_cursor});
+                peers.push_back({key, peer, peer->service_cursor});
             }
         }
     }
+    const auto try_send = [this](const Recipient& dest, const P2PMessage& message) {
+        if (send_would_wait(dest.key)) return false;
+        if (dest.peer->quic_direct || dest.peer->via_relay)
+            return send_peer_message(dest.peer.get(), message);
+        if (!release_peer_allowed(*dest.peer)) return false;
+        const auto [fd, socket] = peer_socket(*dest.peer);
+        if (fd < 0) return false;
+        const auto sender = get_socket_sender(fd);
+        SendStep step;
+        size_t bytes = 0;
+        {
+            std::unique_lock lock(sender->mutex, std::try_to_lock);
+            if (!lock || sender->message) return false;
+            sender->message = std::make_shared<const std::vector<uint8_t>>(message.serialize());
+            step = send_some(fd, *sender, bytes);
+            if (bytes == 0) {
+                sender->message.reset();
+                sender->blocked_since.reset();
+                return false;
+            }
+        }
+        {
+            std::lock_guard lock(peers_mutex_);
+            dest.peer->bytes_sent += bytes;
+        }
+        if (step == SendStep::Blocked) {
+            // A frame has already begun. The outbox finishes it on this
+            // session only, using the same writer as normal broadcasts.
+            OutMsg continuation;
+            continuation.peer_id = dest.key;
+            continuation.peer = dest.peer;
+            continuation.queued_at = std::chrono::steady_clock::now();
+            std::lock_guard lock(outbox_mutex_);
+            outbox_queue_.push_back(std::move(continuation));
+            outbox_cv_.notify_one();
+        }
+        return step != SendStep::Failed;
+    };
     for (const auto& dest : peers) {
         uint64_t sent = dest.cursor;
         size_t budget = 16;
@@ -2755,7 +2793,7 @@ void P2PManager::ServiceDiscoveryTick() {
             P2PMessage msg{};
             msg.command = "svcann";
             msg.payload = item.wire;
-            if (!send_peer_message(dest.peer.get(), msg)) break;
+            if (!try_send(dest, msg)) break;
             sent = item.serial;
             if (--budget == 0) break;
         }
