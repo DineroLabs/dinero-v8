@@ -804,6 +804,7 @@ void print_usage(const char* program_name) {
     std::cout << "  --torcontrol=<host:port>   Tor control endpoint for --listenonion (default 127.0.0.1:9051)\n";
     std::cout << "  --torcontrolpassword=<pw>  Tor control password fallback when COOKIE auth is unavailable\n";
     std::cout << "  --externalip=<host[:port]> Advertise a reachable clearnet or onion endpoint\n";
+    std::cout << "  --p2p.name=<name>          Public peer nickname, up to 24 characters (default: off)\n";
     std::cout << "  --wallet-socket-port=<port> Wallet socket server port (default: 50051)\n";
     std::cout << "  --regtest                  Use regression test network\n";
 #ifdef DINERO_SHIELDED_REGTEST_FORK

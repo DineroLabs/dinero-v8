@@ -6,21 +6,29 @@
 #include "dinerosign.h"
 
 #include <QBrush>
+#include <QCoreApplication>
 #include <QFont>
 #include <QGraphicsEllipseItem>
 #include <QGraphicsLineItem>
 #include <QGraphicsScene>
 #include <QGraphicsTextItem>
 #include <QGraphicsView>
+#include <QHBoxLayout>
+#include <QKeySequence>
 #include <QLabel>
 #include <QMenu>
 #include <QPainter>
 #include <QPalette>
 #include <QPen>
 #include <QRegularExpression>
+#include <QResizeEvent>
+#include <QShortcut>
 #include <QStringList>
+#include <QTextDocument>
+#include <QToolButton>
 #include <QVariant>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 
 #include <algorithm>
 #include <cmath>
@@ -28,10 +36,99 @@
 namespace dinero::qt::dashboard {
 
 namespace {
-constexpr double kPi = 3.14159265358979323846;
 constexpr double kNodeRadius = 16.0;
-constexpr double kSceneHalfWidth = 260.0;
-constexpr double kSceneHalfHeight = 170.0;
+}
+
+// Zoom is relative to the scale that fits the current graph in this window.
+class TopologyView final : public QGraphicsView {
+public:
+    using QGraphicsView::QGraphicsView;
+
+    void zoomBy(double factor) {
+        zoom_ = std::clamp(zoom_ * factor, 1.0, 12.0);
+        refit();
+    }
+
+    void refit() {
+        const auto area = sceneRect();
+        if (area.isEmpty() || viewport()->width() < 8 || viewport()->height() < 8) return;
+        const auto center = mapToScene(viewport()->rect()).boundingRect().center();
+        const double fit = std::min({1.0, (viewport()->width() - 6.0) / area.width(),
+                                     (viewport()->height() - 6.0) / area.height()});
+        setTransform(QTransform::fromScale(fit * zoom_, fit * zoom_));
+        setDragMode(zoom_ > 1.0 ? ScrollHandDrag : NoDrag);
+        centerOn(zoom_ > 1.0 ? center : area.center());
+        placeLabels();
+    }
+
+protected:
+    void resizeEvent(QResizeEvent* event) override {
+        QGraphicsView::resizeEvent(event);
+        refit();
+    }
+    void wheelEvent(QWheelEvent* event) override {
+        if (event->modifiers().testFlag(Qt::ControlModifier) && event->angleDelta().y()) {
+            zoomBy(event->angleDelta().y() > 0 ? 1.25 : 0.8);
+            event->accept();
+        } else {
+            QGraphicsView::wheelEvent(event);
+        }
+    }
+
+private:
+    // Keep text readable when the dots shrink. Try the other side of a
+    // node when the first choice would obscure a neighbor or its label.
+    void placeLabels() {
+        const auto items = scene()->items(Qt::AscendingOrder);
+        QVector<QRectF> occupied;
+        for (auto* item : items) {
+            if (item->type() == QGraphicsEllipseItem::Type)
+                occupied.push_back(item->sceneBoundingRect().adjusted(-2, -2, 2, 2));
+        }
+        const double scale = 1.0 / transform().m11();
+        const double pad = kNodeRadius + 4.0;
+        for (auto* item : items) {
+            if (item->type() != QGraphicsTextItem::Type) continue;
+            item->setScale(scale);
+            const auto size = item->boundingRect().size() * scale;
+            const auto p = item->data(1).toPointF();
+            item->hide();
+            for (const QPointF offset : {QPointF(-size.width()/2, pad),
+                                         QPointF(-size.width()/2, -pad - size.height()),
+                                         QPointF(pad, -size.height()/2),
+                                         QPointF(-pad - size.width(), -size.height()/2)}) {
+                const QRectF label(p + offset, size);
+                if (!sceneRect().contains(label)) continue;
+                if (std::any_of(occupied.begin(), occupied.end(),
+                        [&](const QRectF& box) { return label.intersects(box); })) continue;
+                item->setPos(label.topLeft());
+                item->show();
+                occupied.push_back(label);
+                break;
+            }
+        }
+    }
+
+    double zoom_{1.0};
+};
+
+namespace {
+constexpr double kPi = 3.14159265358979323846;
+
+class TopologyLabel final : public QGraphicsTextItem {
+public:
+    using QGraphicsTextItem::QGraphicsTextItem;
+    void paint(QPainter* painter, const QStyleOptionGraphicsItem* option, QWidget* widget) override {
+        const auto bg = defaultTextColor().lightness() > 127 ? QColor(22, 31, 42, 230)
+                                                              : QColor(250, 251, 253, 230);
+        painter->save();
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(bg);
+        painter->drawRoundedRect(boundingRect(), 3, 3);
+        painter->restore();
+        QGraphicsTextItem::paint(painter, option, widget);
+    }
+};
 
 class TopologyDot final : public QGraphicsEllipseItem {
 public:
@@ -101,14 +198,32 @@ TopologySection::TopologySection(QWidget* parent) : QFrame(parent) {
     QFont f = header_label_->font();
     f.setBold(true);
     header_label_->setFont(f);
-    root->addWidget(header_label_);
+    auto* heading = new QHBoxLayout;
+    heading->addWidget(header_label_, 1);
+    root->addLayout(heading);
 
     scene_ = new QGraphicsScene(this);
-    scene_->setSceneRect(-kSceneHalfWidth, -kSceneHalfHeight,
-                         kSceneHalfWidth * 2.0, kSceneHalfHeight * 2.0);
-
-    view_ = new QGraphicsView(scene_, this);
+    view_ = new TopologyView(scene_, this);
+    const auto addZoom = [this, heading](const QString& id, const QString& label,
+                                        QKeySequence key, double factor) {
+        auto* button = new QToolButton(this);
+        button->setObjectName(id);
+        button->setText(label);
+        button->setToolTip(key.toString(QKeySequence::NativeText));
+        button->setMinimumSize(30, 26);
+        auto* shortcut = new QShortcut(key, this);
+        shortcut->setContext(Qt::WidgetWithChildrenShortcut);
+        connect(shortcut, &QShortcut::activated, button, &QToolButton::click);
+        connect(button, &QToolButton::clicked, view_, [this, factor] { view_->zoomBy(factor); });
+        heading->addWidget(button);
+    };
+    addZoom("topologyZoomOut", "−", QKeySequence::ZoomOut, 0.8);
+    addZoom("topologyZoomIn", "+", QKeySequence::ZoomIn, 1.25);
+    addZoom("topologyFit", QCoreApplication::translate("DesktopShell", "Fit content"),
+            QKeySequence(QStringLiteral("Ctrl+0")), 0.0);
     view_->setRenderHint(QPainter::Antialiasing, true);
+    view_->setFocusPolicy(Qt::StrongFocus);
+    view_->setResizeAnchor(QGraphicsView::AnchorViewCenter);
     view_->setFrameShape(QFrame::NoFrame);
     view_->setMinimumHeight(260);
     view_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -143,22 +258,31 @@ void TopologySection::setTopologySnapshot(const TopologySnapshot& snapshot) {
         QStringLiteral("fleet"),
         QStringLiteral("relay_virtual"),
     });
-    for (int i = 0; i < connected.size(); ++i) {
-        positions.insert(connected[i].id,
-                         positionFor(i, connected.size(), 104.0, -kPi / 2.0));
-    }
-
     const auto hints = nodesOfKind(snapshot, {QStringLiteral("hint")});
-    for (int i = 0; i < hints.size(); ++i) {
-        positions.insert(hints[i].id,
-                         positionFor(i, hints.size(), 154.0, -kPi / 3.0));
-    }
+    // Give each dot room for its hit target. Connected peers occupy the
+    // inner rings and relay hints start on a separate ring.
+    double radius = 96.0;
+    const auto place = [&](const QVector<TopologyNode>& nodes, double phase) {
+        for (int first = 0; first < nodes.size();) {
+            const int capacity = int(2 * kPi * radius / 46.0);
+            const int count = std::min(capacity, int(nodes.size()) - first);
+            for (int i = 0; i < count; ++i)
+                positions.insert(nodes[first + i].id, positionFor(i, count, radius, phase));
+            first += count;
+            radius += 54.0;
+            phase += kPi / count;
+        }
+    };
+    place(connected, -kPi / 2.0);
+    place(hints, -kPi / 3.0);
 
     for (const auto& edge : snapshot.edges) {
         if (!positions.contains(edge.from_id) || !positions.contains(edge.to_id)) {
             continue;
         }
-        QPen pen(colorForEdge(edge));
+        auto color = colorForEdge(edge);
+        color.setAlpha(snapshot.nodes.size() > 30 ? 88 : 200);
+        QPen pen(color);
         pen.setWidthF(edge.kind == QStringLiteral("hint") ? 1.1 : 1.8);
         if (edge.kind == QStringLiteral("relay_virtual")) {
             pen.setStyle(Qt::DashLine);
@@ -181,19 +305,30 @@ void TopologySection::setTopologySnapshot(const TopologySnapshot& snapshot) {
         scene_->addItem(dot);
         dot->setToolTip(nodeTooltip(node));
         dot->setData(0, QVariant::fromValue(node));
+    }
+    scene_->setSceneRect(scene_->itemsBoundingRect().adjusted(-68, -34, 68, 34));
 
-        auto* text = scene_->addText(node.label);
+    // Keep every node interactive. In a dense graph the other labels are
+    // available on hover, without a wall of overlapping addresses.
+    for (const auto& node : snapshot.nodes) {
+        if (snapshot.nodes.size() > 14 && node.kind != "self" &&
+            node.kind != "fleet" && node.named_node_id.isEmpty()) continue;
+        const QPointF p = positions.value(node.id, center);
+        auto* text = new TopologyLabel(node.label);
+        scene_->addItem(text);
+        text->document()->setDocumentMargin(2);
+        text->setZValue(0.5);
         QFont font = text->font();
         font.setPointSize(node.kind == QStringLiteral("self") ? 9 : 8);
         font.setBold(node.kind == QStringLiteral("self") ||
                      node.kind == QStringLiteral("fleet"));
         text->setFont(font);
         text->setDefaultTextColor(palette().color(QPalette::WindowText));
-        const QRectF b = text->boundingRect();
-        text->setPos(p.x() - b.width() / 2.0, p.y() + kNodeRadius + 3.0);
+        text->setData(1, p);
         text->setToolTip(nodeTooltip(node));
         text->setData(0, QVariant::fromValue(node));
     }
+    view_->refit();
 }
 
 void TopologySection::onContextMenuRequested(const QPoint& pos) {
@@ -258,12 +393,13 @@ QPointF TopologySection::positionFor(int index, int count, double radius,
                                      double phase_radians) {
     if (count <= 0) return {};
     const double angle = phase_radians + (2.0 * kPi * index / count);
-    return QPointF(std::cos(angle) * radius, std::sin(angle) * radius);
+    return QPointF(std::cos(angle) * radius * 1.85, std::sin(angle) * radius);
 }
 
 QString TopologySection::nodeTooltip(const TopologyNode& node) {
     QStringList lines;
     lines << node.label;
+    if (!node.named_node_id.isEmpty()) lines << QStringLiteral("Node ID: %1").arg(node.named_node_id);
     if (!node.endpoint.isEmpty()) lines << node.endpoint;
     lines << QStringLiteral("kind: %1").arg(node.kind);
     if (!node.bucket.isEmpty()) lines << QStringLiteral("bucket: %1").arg(node.bucket);

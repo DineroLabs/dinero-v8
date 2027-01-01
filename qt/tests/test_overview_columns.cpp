@@ -346,6 +346,83 @@ private Q_SLOTS:
         chain(220048, 220048);
         QVERIFY(window.explorerRecentBlockRows_.contains("220048"));
     }
+    void peerNamesAreDisplayOnly() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QTcpServer endpoint;
+        QVERIFY(endpoint.listen(QHostAddress::LocalHost));
+        qputenv("DINERO_RPC_URL", QString("http://127.0.0.1:%1/").arg(endpoint.serverPort()).toUtf8());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        auto* rpc = window.findChild<RpcClient*>();
+        auto* list = window.tblPeersOverview_;
+        auto* full = window.tblPeers_;
+        QVERIFY(rpc && list && full);
+        const QString addr = "192.168.23.14:20999";
+        const QString id(40, 'b');
+        QJsonObject peer{{"addr", addr}, {"subver", "/dinerod:05dc10ba2 (Archive West)/"},
+                         {"node_id", id}, {"identity_proven", true}};
+        const auto refresh = [&] { Q_EMIT rpc->rpcResult("getpeerinfo", QJsonArray{peer}); };
+        refresh();
+        for (auto* item : {list->item(0, 0), full->item(0, 1)}) {
+            QVERIFY(item);
+            QCOMPARE(item->text(), QString("Archive West"));
+            QCOMPARE(item->data(Qt::UserRole).toString(), addr);
+            QVERIFY(item->toolTip().contains("Private Peer"));
+            QVERIFY(item->toolTip().contains(addr));
+            QVERIFY(item->toolTip().contains(id));
+        }
+        QCOMPARE(list->item(0, 6)->text(), QString("Dinero Core 8.3.0"));
+        QCOMPARE(full->item(0, 3)->text(), list->item(0, 6)->text());
+        peer["identity_proven"] = false;
+        refresh();
+        QCOMPARE(list->item(0, 0)->text(), QString("Private Peer"));
+        peer["identity_proven"] = true;
+        for (const auto& bad : {"<b>text</b>", "bad/name", "x) (y", "a  b", " space",
+                                "0123456789012345678901234", "line\nbreak"}) {
+            peer["subver"] = QString("/dinerod:05dc10ba2 (%1)/").arg(bad);
+            refresh();
+            QCOMPARE(list->item(0, 0)->text(), QString("Private Peer"));
+        }
+        peer["addr"] = "203.0.113.7:20999";
+        peer["subver"] = "/dinerod:8.3.1 (Relay-2_West)/";
+        refresh();
+        QCOMPARE(list->item(0, 0)->text(), QString("Relay-2_West"));
+        peer.remove("node_id");
+        refresh();
+        QCOMPARE(list->item(0, 0)->text(), QString("Network Peer 1"));
+    }
+    void currentPeersFirst() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QTcpServer endpoint;
+        QVERIFY(endpoint.listen(QHostAddress::LocalHost));
+        qputenv("DINERO_RPC_URL", QString("http://127.0.0.1:%1/").arg(endpoint.serverPort()).toUtf8());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
+        MainWindow window(dinero::qt::DaemonBootstrapOwner::ApplicationMain);
+        auto* rpc = window.findChild<RpcClient*>();
+        QVERIFY(rpc && window.tblPeersOverview_ && window.tblPeers_);
+        const auto peer = [](const QString& addr, int checked) {
+            return QJsonObject{{"addr", addr + ":20999"}, {"validated_height", checked},
+                               {"best_known_height", 250001}, {"synced_headers", 250001}};
+        };
+        const QJsonArray peers{peer("203.0.113.1", -1), peer("203.0.113.2", 100000),
+                               peer("172.93.167.32", 99999), peer("173.249.200.59", 100000),
+                               peer("92.118.190.62", 100000), peer("203.0.113.4", 10)};
+        Q_EMIT rpc->rpcResult("getpeerinfo", peers);
+        for (auto* table : {window.tblPeersOverview_, window.tblPeers_}) {
+            const int column = table == window.tblPeersOverview_ ? 0 : 1;
+            const auto addr = [&](int row) { return table->item(row, column)->data(Qt::UserRole).toString(); };
+            QCOMPARE(table->rowCount(), 6);
+            QVERIFY(addr(0) == "173.249.200.59:20999" || addr(0) == "92.118.190.62:20999");
+            QVERIFY(addr(1) == "173.249.200.59:20999" || addr(1) == "92.118.190.62:20999");
+            QVERIFY(addr(0) != addr(1));
+            QCOMPARE(addr(2), QString("203.0.113.2:20999"));
+            QCOMPARE(addr(3), QString("172.93.167.32:20999"));
+            QCOMPARE(addr(4), QString("203.0.113.4:20999"));
+            QCOMPARE(addr(5), QString("203.0.113.1:20999"));
+        }
+    }
     void everyPeerIsInTheList() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
@@ -361,7 +438,8 @@ private Q_SLOTS:
         QVERIFY(rpc && card && live);
         auto* list = card->findChild<QTableWidget*>("overviewPeersTable");
         auto* count = card->findChild<QLabel*>("overviewPeersCount");
-        QVERIFY(list && count);
+        auto* range = card->findChild<QLabel*>("overviewPeersRange");
+        QVERIFY(list && count && range);
         window.resize(1440, 1400);
         window.show();
         QVERIFY(QTest::qWaitForWindowExposed(&window));
@@ -394,6 +472,9 @@ private Q_SLOTS:
             show(wanted);
             QCOMPARE(list->rowCount(), wanted);
             QCOMPARE(count->text(), QString("%1 peers").arg(wanted));
+            QTRY_COMPARE(range->text(), QString("1–6 of %1").arg(wanted));
+            QCOMPARE(list->rowAt(0), 0);
+            QCOMPARE(list->rowAt(list->viewport()->height() - 1), 5);
             for (int r = 0; r < wanted; ++r)
                 for (int column = 0; column < 7; ++column) QVERIFY(list->item(r, column) && !list->item(r, column)->text().isEmpty());
         }
@@ -402,12 +483,28 @@ private Q_SLOTS:
         QCOMPARE(cell("203.0.113.5:20999", 6), QString("Dinero Core a1b2c3d4"));
         QCOMPARE(cell("203.0.113.5:20999", 5), QString("219900"));  // checked, not announced
         QCOMPARE(cell("203.0.113.8:49152", 5), QString("—"));       // a phone names no height
-        // Peer 1 is on top, and peer 10 comes after peer 9.
+        // The user's choice to sort by peer name persists on refresh.
+        list->sortByColumn(0, Qt::AscendingOrder);
+        show(125);
         for (int r = 0; r < 12; ++r) QCOMPARE(list->item(r, 0)->text(), QString("Network Peer %1").arg(r + 1));
         // The list does not jump while it is read.
         list->verticalScrollBar()->setValue(40);
         show(125);
         QCOMPARE(list->verticalScrollBar()->value(), 40);
+        QTRY_COMPARE(range->text(), QString("41–46 of 125"));
+        list->scrollToBottom();
+        QTRY_COMPARE(range->text(), QString("120–125 of 125"));
+        list->scrollToTop();
+        const auto six = somePeers(now);
+        QJsonArray few;
+        for (int i = 0; i < 6; ++i) few.append(six.at(i));
+        Q_EMIT rpc->rpcResult("getpeerinfo", few);
+        QTRY_VERIFY(range->text().isEmpty());
+        QCOMPARE(list->rowCount(), 6);
+        QCOMPARE(count->text(), QString("6 peers"));
+        Q_EMIT rpc->rpcResult("getpeerinfo", QJsonArray());
+        QTRY_VERIFY(range->text().isEmpty());
+        QCOMPARE(list->rowCount(), 0);
         show(12);
         // Every column has room for its words and wastes none. Where they do
         // not fit side by side the table scrolls, and no column is squeezed.
@@ -424,10 +521,14 @@ private Q_SLOTS:
         };
         window.resize(1920, 1400);
         QTRY_COMPARE(list->horizontalScrollBar()->maximum(), 0);
+        QTRY_COMPARE(range->text(), QString("1–6 of 12"));
+        QTRY_COMPARE(list->viewport()->height(), 6 * list->verticalHeader()->defaultSectionSize());
         QVERIFY(readable(6));
         QCOMPARE(list->horizontalHeader()->length(), list->viewport()->width());
         list->setMaximumWidth(360);
         QTRY_VERIFY(list->horizontalScrollBar()->maximum() > 0);
+        QTRY_COMPARE(range->text(), QString("1–6 of 12"));
+        QTRY_COMPARE(list->viewport()->height(), 6 * list->verticalHeader()->defaultSectionSize());
         QVERIFY(readable(7));
         list->horizontalScrollBar()->setValue(list->horizontalScrollBar()->maximum());
         QCoreApplication::processEvents();

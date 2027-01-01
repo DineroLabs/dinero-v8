@@ -6,6 +6,7 @@
 #include "dashboardtypes.h"
 
 #include <QLabel>
+#include <QScrollBar>
 #include <QTreeWidget>
 #include <QTreeWidgetItem>
 #include <QtTest/QtTest>
@@ -63,6 +64,40 @@ private Q_SLOTS:
         QVERIFY(item->text(2).contains("LA"));
         QCOMPARE(item->text(3), QString("27402"));
         QCOMPARE(item->text(4), QString("12 ms"));
+    }
+
+    void every_connection_stays_available_during_refresh() {
+        PeersSection s;
+        s.resize(850, 360);
+        s.show();
+        QVector<PeerRow> peers;
+        for (int i = 0; i < 125; ++i) {
+            PeerRow peer;
+            peer.addr = QString("192.0.2.%1:20999").arg(i + 1);
+            peer.height = 200000;
+            peer.checked_height = i == 0 ? -1 : 99999;
+            peers.push_back(peer);
+        }
+        peers[108].checked_height = 100000;
+        peers[108].public_name = "Archive West";
+        peers[108].named_node_id = QString(40, 'a');
+        peers[119].checked_height = 100000;
+        peers[119].fleet_name = "SJ";
+        s.onPeersUpdated(peers);
+        auto* tree = s.findChild<QTreeWidget*>();
+        QVERIFY(tree);
+        QTRY_COMPARE(tree->topLevelItemCount(), 125);
+        QVERIFY(tree->topLevelItem(0)->text(2).contains("SJ"));
+        QVERIFY(tree->topLevelItem(1)->text(2).contains("Archive West"));
+        QVERIFY(tree->topLevelItem(1)->toolTip(2).contains(peers[108].named_node_id));
+        QCOMPARE(tree->topLevelItem(1)->data(0, Qt::UserRole + 1).toString(), peers[108].addr);
+        QCOMPARE(tree->topLevelItem(124)->data(0, Qt::UserRole + 1).toString(), peers[0].addr);
+        auto* bar = tree->verticalScrollBar();
+        QTRY_VERIFY(bar->maximum() >= 40);
+        bar->setValue(40);
+        s.onPeersUpdated(peers);
+        QCoreApplication::processEvents();
+        QCOMPARE(bar->value(), 40);
     }
 
     void relay_virtual_peer_shows_via_annotation() {

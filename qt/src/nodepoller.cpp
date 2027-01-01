@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #include "nodepoller.h"
+#include "peerdisplayname.h"
 #include "rpcclient.h"
 
 #include <QJsonArray>
@@ -17,9 +18,10 @@ namespace dinero::qt::dashboard {
 
 namespace {
 QString fleetNameFor(const QString& addr) {
-    if (addr.startsWith("173.249.200.59"))  return "SJ";
-    if (addr.startsWith("172.93.167.32"))  return "NA";
-    if (addr.startsWith("92.118.190.62"))  return "EU1";
+    const auto host = addr.section(':', 0, 0);
+    if (host == "173.249.200.59") return "SJ";
+    if (host == "172.93.167.32") return "NA";
+    if (host == "92.118.190.62") return "EU1";
     return {};
 }
 
@@ -50,6 +52,7 @@ QString compactNodeId(const QString& hex) {
 }
 
 QString labelForPeer(const PeerRow& peer) {
+    if (!peer.public_name.isEmpty()) return peer.public_name;
     if (!peer.fleet_name.isEmpty()) return peer.fleet_name;
     if (peer.via_relay) return QStringLiteral("relay peer");
     return peer.addr;
@@ -166,6 +169,7 @@ TopologySnapshot NodePoller::BuildTopologySnapshot(
         TopologyNode node;
         node.id = QStringLiteral("peer:%1").arg(peer.addr);
         node.label = labelForPeer(peer);
+        node.named_node_id = peer.named_node_id;
         node.endpoint = peer.addr;
         node.kind = peer.via_relay
             ? QStringLiteral("relay_virtual")
@@ -310,6 +314,7 @@ NodePoller::NodePoller(RpcClient* rpc, QObject* parent)
     // We bridge both into onRpcResponse: success passes empty error string;
     // failure passes the message and ignores the integer code.
     if (rpc_) {
+        connect(rpc_, &RpcClient::connectionContextChanged, this, &NodePoller::clearNetworkSample);
         connect(rpc_, &RpcClient::rpcResult,
                 this, [this](const QString& method, const QJsonValue& result) {
             onRpcResponse(method, result, QString{});
@@ -342,7 +347,8 @@ bool NodePoller::isRunning() const {
 
 void NodePoller::tick() {
     if (!rpc_) return;
-    pending_peers_.clear();
+    // Keep the last peer sample until getpeerinfo replaces it. Other replies
+    // can arrive first and would otherwise collapse the map and reset pan.
     rpc_->call("getnetworkinfo");
     rpc_->call("getblockchaininfo");
     rpc_->call("getpeerinfo");
@@ -350,6 +356,24 @@ void NodePoller::tick() {
     rpc_->call("mining.status");
     rpc_->call("dynamic_p2p.observe");
     rpc_->call("relay_hints.list");
+}
+
+void NodePoller::clearNetworkSample() {
+    pending_identity_ = {};
+    pending_chain_ = {};
+    pending_peers_.clear();
+    pending_hints_.clear();
+    have_baseline_ = false;
+    relay_hints_received_relay_ = 0;
+    pending_registrants_active_ = 0;
+    pending_blocks_served_24h_ = pending_bytes_relayed_24h_ = 0;
+    Q_EMIT contributionStatsUpdated({});
+    Q_EMIT chainInfoUpdated(pending_chain_);
+    Q_EMIT identityUpdated(pending_identity_);
+    Q_EMIT onionServiceUpdated({});
+    Q_EMIT peersUpdated(pending_peers_);
+    Q_EMIT hintsUpdated(pending_hints_);
+    emitTopologySnapshot();
 }
 
 void NodePoller::onRpcResponse(const QString& method,
@@ -360,15 +384,7 @@ void NodePoller::onRpcResponse(const QString& method,
     if (method == "getnetworkinfo") {
         if (!error.isEmpty() || !result.isObject() || result.toObject().isEmpty() ||
             result.toObject().contains("error")) {
-            pending_identity_ = {};
-            pending_chain_ = {};
-            relay_hints_received_relay_ = 0;
-            pending_registrants_active_ = 0;
-            pending_blocks_served_24h_ = pending_bytes_relayed_24h_ = 0;
-            Q_EMIT contributionStatsUpdated({});
-            Q_EMIT chainInfoUpdated(pending_chain_);
-            Q_EMIT identityUpdated(pending_identity_);
-            Q_EMIT onionServiceUpdated({});
+            clearNetworkSample();
             noteFailure();
             return;
         }
@@ -552,6 +568,9 @@ void NodePoller::parsePeers(const QJsonValue& result) {
         r.services         = static_cast<quint64>(
             p.value("services").toString().toULongLong(nullptr, 16));
         r.subversion       = p.value("subver").toString();
+        const auto nickname = peerDisplayName(p);
+        r.public_name = nickname.name;
+        r.named_node_id = nickname.id;
         r.bytes_sent       = static_cast<qint64>(
             p.value("bytessent").toDouble(0));
         r.bytes_recv       = static_cast<qint64>(

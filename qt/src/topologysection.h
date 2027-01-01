@@ -12,9 +12,10 @@
 
 class QLabel;
 class QGraphicsScene;
-class QGraphicsView;
 
 namespace dinero::qt::dashboard {
+
+class TopologyView;
 
 // Passive local topology view for Cmd+K. It renders the Qt-side
 // TopologySnapshot; it does not initiate network actions.
@@ -41,7 +42,7 @@ private Q_SLOTS:
 
 private:
     QLabel* header_label_{nullptr};
-    QGraphicsView* view_{nullptr};
+    TopologyView* view_{nullptr};
     QGraphicsScene* scene_{nullptr};
     int rendered_nodes_{0};
     int rendered_edges_{0};
