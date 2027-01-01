@@ -6491,13 +6491,18 @@ bool DaemonApp::Init(int argc, char** argv) {
                                 const std::string peer_key = peer.via_relay.has_value()
                                     ? peer.address
                                     : peer.to_string();
+                                // It gets the inv below, after all others.
+                                if (p2p_service->get().send_would_wait(peer_key)) {
+                                    ++deferred;
+                                    continue;
+                                }
                                 if (p2p_service->get().send_to_peer(peer_key, msg)) {
                                     ++sent;
                                 }
                             }
                             g_logger.info("[BlockRelay] Broadcast cmpctblock to " + std::to_string(sent) +
                                           " near-tip peer(s), deferred " + std::to_string(deferred) +
-                                          " lagging compact peer(s) to inv");
+                                          " lagging or busy compact peer(s) to inv");
                             return;
                         }
 
@@ -6508,7 +6513,7 @@ bool DaemonApp::Init(int argc, char** argv) {
                         // inv_all fall through to BroadcastMessage(), whose async outbox
                         // drops under pressure — the one announcement path that must not.
                         if (msg.command == "inv") {
-                            int sent = 0;
+                            std::vector<std::string> peer_keys;
                             for (const auto& peer : p2p_service->get().get_connected_peers()) {
                                 // Send inv to ALL peers — compact-ready peers already have the block
                                 // via cmpctblock and will ignore this, but it guarantees no peer
@@ -6517,13 +6522,11 @@ bool DaemonApp::Init(int argc, char** argv) {
                                 // (no :port suffix) — see PeerInfo::to_string(). Without this branch,
                                 // every block broadcast silently skips relay-virtual peers because
                                 // the wrong key (with trailing :0) doesn't match connected_peers_.
-                                const std::string peer_key = peer.via_relay.has_value()
+                                peer_keys.push_back(peer.via_relay.has_value()
                                     ? peer.address
-                                    : peer.to_string();
-                                if (p2p_service->get().send_to_peer(peer_key, msg)) {
-                                    ++sent;
-                                }
+                                    : peer.to_string());
                             }
+                            const int sent = p2p_service->get().send_to_each(std::move(peer_keys), msg);
                             g_logger.info("[BlockRelay] Broadcast inv to " + std::to_string(sent) +
                                           " peer(s) (universal fallback)");
                             return;

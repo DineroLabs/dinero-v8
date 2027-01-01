@@ -4012,7 +4012,9 @@ if(EXISTS ${CMAKE_SOURCE_DIR}/tests/p2p/test_p2p_manager_ts1_integration.cpp)
   )
 
   # Register with CTest
-  add_test(NAME P2PManager_TS1_Integration COMMAND test_p2p_manager_ts1_integration)
+  add_test(NAME P2PManager_TS1_Integration COMMAND test_p2p_manager_ts1_integration --gtest_filter=-StuckPeer.*)
+  add_test(NAME P2PManagerStuckPeer COMMAND test_p2p_manager_ts1_integration --gtest_filter=StuckPeer.*)
+  set_tests_properties(P2PManagerStuckPeer PROPERTIES LABELS "p2p;p2p-threading-smoke" TIMEOUT 60)
   add_test(NAME OrchardPeerCutoff COMMAND test_p2p_manager_ts1_integration --gtest_filter=OrchardPeerCutoff.*:ReleasePeerCutoff.*)
   set_tests_properties(OrchardPeerCutoff PROPERTIES LABELS "p2p;orchard;mandatory" TIMEOUT 30)
 
