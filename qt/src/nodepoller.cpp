@@ -314,6 +314,7 @@ NodePoller::NodePoller(RpcClient* rpc, QObject* parent)
     // We bridge both into onRpcResponse: success passes empty error string;
     // failure passes the message and ignores the integer code.
     if (rpc_) {
+        connect(rpc_, &RpcClient::connectionContextChanged, this, &NodePoller::clearNetworkSample);
         connect(rpc_, &RpcClient::rpcResult,
                 this, [this](const QString& method, const QJsonValue& result) {
             onRpcResponse(method, result, QString{});
@@ -346,7 +347,8 @@ bool NodePoller::isRunning() const {
 
 void NodePoller::tick() {
     if (!rpc_) return;
-    pending_peers_.clear();
+    // Keep the last peer sample until getpeerinfo replaces it. Other replies
+    // can arrive first and would otherwise collapse the map and reset pan.
     rpc_->call("getnetworkinfo");
     rpc_->call("getblockchaininfo");
     rpc_->call("getpeerinfo");
@@ -354,6 +356,24 @@ void NodePoller::tick() {
     rpc_->call("mining.status");
     rpc_->call("dynamic_p2p.observe");
     rpc_->call("relay_hints.list");
+}
+
+void NodePoller::clearNetworkSample() {
+    pending_identity_ = {};
+    pending_chain_ = {};
+    pending_peers_.clear();
+    pending_hints_.clear();
+    have_baseline_ = false;
+    relay_hints_received_relay_ = 0;
+    pending_registrants_active_ = 0;
+    pending_blocks_served_24h_ = pending_bytes_relayed_24h_ = 0;
+    Q_EMIT contributionStatsUpdated({});
+    Q_EMIT chainInfoUpdated(pending_chain_);
+    Q_EMIT identityUpdated(pending_identity_);
+    Q_EMIT onionServiceUpdated({});
+    Q_EMIT peersUpdated(pending_peers_);
+    Q_EMIT hintsUpdated(pending_hints_);
+    emitTopologySnapshot();
 }
 
 void NodePoller::onRpcResponse(const QString& method,
@@ -364,15 +384,7 @@ void NodePoller::onRpcResponse(const QString& method,
     if (method == "getnetworkinfo") {
         if (!error.isEmpty() || !result.isObject() || result.toObject().isEmpty() ||
             result.toObject().contains("error")) {
-            pending_identity_ = {};
-            pending_chain_ = {};
-            relay_hints_received_relay_ = 0;
-            pending_registrants_active_ = 0;
-            pending_blocks_served_24h_ = pending_bytes_relayed_24h_ = 0;
-            Q_EMIT contributionStatsUpdated({});
-            Q_EMIT chainInfoUpdated(pending_chain_);
-            Q_EMIT identityUpdated(pending_identity_);
-            Q_EMIT onionServiceUpdated({});
+            clearNetworkSample();
             noteFailure();
             return;
         }

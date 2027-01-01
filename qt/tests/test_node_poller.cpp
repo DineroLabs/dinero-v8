@@ -4,12 +4,15 @@
 
 #include "nodepoller.h"
 #include "dashboardtypes.h"
+#include "rpcclient.h"
 
 #include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSignalSpy>
+#include <QTcpServer>
+#include <QTemporaryDir>
 #include <QtTest/QtTest>
 
 using dinero::qt::dashboard::NodePoller;
@@ -235,6 +238,43 @@ private Q_SLOTS:
         poller.feed("getpeerinfo", QJsonArray{peer});
         const auto unproved = rows.last().at(0).value<QVector<PeerRow>>();
         QVERIFY(unproved[0].public_name.isEmpty());
+    }
+
+    void polling_never_collapses_a_live_map_while_waiting_for_peers() {
+        QTemporaryDir dir;
+        QTcpServer endpoint;
+        QVERIFY(dir.isValid() && endpoint.listen(QHostAddress::LocalHost));
+        RpcClient rpc(nullptr, dir.path());
+        rpc.setEndpoint(QUrl(QString("http://127.0.0.1:%1/").arg(endpoint.serverPort())));
+        NodePoller poller(&rpc);
+        QSignalSpy maps(&poller, &NodePoller::topologyUpdated);
+        const auto paths = [&] {
+            return maps.last().at(0).value<dinero::qt::dashboard::TopologySnapshot>().edges.size();
+        };
+        const QJsonArray peers{QJsonObject{{"addr", "192.0.2.1:20999"}}};
+        Q_EMIT rpc.rpcResult("getpeerinfo", peers);
+        QVERIFY(!maps.isEmpty());
+        QCOMPARE(paths(), 1);
+
+        // Begin a real poll. Supply the other replies before getpeerinfo.
+        poller.start();
+        poller.stop();
+        Q_EMIT rpc.rpcResult("getnetworkinfo", QJsonObject{{"connections", 1}});
+        QCOMPARE(paths(), 1);
+        Q_EMIT rpc.rpcResult("relay_hints.list", QJsonObject{});
+        QCOMPARE(paths(), 1);
+        Q_EMIT rpc.rpcResult("getpeerinfo", QJsonArray{});
+        QCOMPARE(paths(), 0);
+
+        Q_EMIT rpc.rpcResult("getpeerinfo", peers);
+        Q_EMIT rpc.rpcError("getpeerinfo", -1, "offline");
+        QCOMPARE(paths(), 0);
+        Q_EMIT rpc.rpcResult("getpeerinfo", peers);
+        Q_EMIT rpc.rpcError("getnetworkinfo", -1, "offline");
+        QCOMPARE(paths(), 0);
+        Q_EMIT rpc.rpcResult("getpeerinfo", peers);
+        rpc.setDatadir(dir.filePath("other"));
+        QCOMPARE(paths(), 0);
     }
 
     void degraded_after_three_consecutive_failures() {

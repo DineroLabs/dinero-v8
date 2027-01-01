@@ -164,6 +164,7 @@ private:
     void parseMempool(const QJsonValue& result);
     void parseMining(const QJsonValue& result);
     void parseHints(const QJsonValue& result);
+    void clearNetworkSample();
     void noteFailure();
     void noteSuccess();
     void pushSparklineSample(QVector<qint64>* buf, qint64 sample);
