@@ -541,9 +541,12 @@ QColor attentionColor() { return QColor(DesktopStyle::light() ? "#8a5a00" : "#d9
 // the table scrolls sideways, as before.
 class PeersTable final : public QTableWidget {
 public:
-  PeersTable(int rows, int columns) : QTableWidget(rows, columns) {
+  explicit PeersTable(QLabel* range) : QTableWidget(0, 7), range_(range) {
     horizontalHeader()->setSectionResizeMode(QHeaderView::Fixed);
     connect(horizontalHeader(), &QHeaderView::sortIndicatorChanged, this, [this] { fitColumns(); });
+    setVerticalScrollMode(QAbstractItemView::ScrollPerItem);
+    connect(verticalScrollBar(), &QScrollBar::valueChanged, this, [this] { updateRange(); });
+    connect(verticalScrollBar(), &QScrollBar::rangeChanged, this, [this] { updateRange(); });
   }
   void fitColumns() {
     auto* header = horizontalHeader();
@@ -559,6 +562,12 @@ public:
       header->resizeSection(column, width);
       left -= width;
     }
+    updateRange();
+  }
+  void sizeForSixRows() {
+    const int height = 2 * frameWidth() + horizontalHeader()->sizeHint().height()
+                       + 6 * verticalHeader()->defaultSectionSize();
+    setFixedHeight(height);
   }
 
 protected:
@@ -566,6 +575,22 @@ protected:
     QTableWidget::resizeEvent(event);
     fitColumns();
   }
+
+private:
+  void updateRange() {
+    if (!range_) return;
+    const int first = rowAt(0);
+    int last = rowAt(viewport()->height() - 1);
+    if (last < 0) last = rowCount() - 1;
+    if (last > first && rowViewportPosition(last) + rowHeight(last) > viewport()->height()) --last;
+    if (first < 0 || last < first || (first == 0 && last == rowCount() - 1)) {
+      range_->clear();
+      return;
+    }
+    const auto rows = QStringLiteral("%1–%2").arg(first + 1).arg(last + 1);
+    range_->setText(MainWindow::tr("%1 of %2").arg(rows).arg(rowCount()));
+  }
+  QPointer<QLabel> range_;
 };
 
 QString peerClientLabel(const QString& rawSubver) {
@@ -628,12 +653,29 @@ bool isDefaultBootstrapPeerHost(const QString& host) {
   return bootstrapPeers.contains(host.trimmed());
 }
 
+// Sort by the reported validated height numerically. Recognized bootstrap
+// addresses only break ties. A name or an announced height confers no priority.
+class PeerHeightItem final : public QTableWidgetItem {
+public:
+  PeerHeightItem(int height, const QString& endpoint)
+      : QTableWidgetItem(height >= 0 ? QString::number(height) : QStringLiteral("—")) {
+    setData(Qt::UserRole, height);
+    setData(Qt::UserRole + 1, height >= 0 && isDefaultBootstrapPeerHost(peerHostFromEndpoint(endpoint)));
+  }
+  bool operator<(const QTableWidgetItem& other) const override {
+    const int one = data(Qt::UserRole).toInt();
+    const int two = other.data(Qt::UserRole).toInt();
+    if (one != two) return one < two;
+    return data(Qt::UserRole + 1).toBool() < other.data(Qt::UserRole + 1).toBool();
+  }
+};
+
 QString peerLocationLabel(const QString& endpoint, int peerIndex) {
   const QString host = peerHostFromEndpoint(endpoint);
   static const QHash<QString, QString> knownSeedRegions{
-      {"173.249.200.59", "US-West"},
-      {"172.93.167.32", "North America"},
-      {"92.118.190.62", "Europe"},
+      {"173.249.200.59", "SJ · US-West"},
+      {"172.93.167.32", "NA · North America"},
+      {"92.118.190.62", "EU1 · Europe"},
   };
 
   const QString known = knownSeedRegions.value(host);
@@ -654,8 +696,37 @@ QString peerLocationLabel(const QString& endpoint, int peerIndex) {
   return QString("Network Peer %1").arg(peerIndex + 1);
 }
 
-QString peerLocationTooltip(const QString& endpoint, const QString& label) {
-  return QString("%1\nEndpoint: %2").arg(label, endpoint);
+QString peerColumnTitle() {
+  return QCoreApplication::translate("dinero::qt::dashboard::PeersSection", "Peer");
+}
+
+struct PeerDisplay {
+  QString label;
+  QString tooltip;
+  QString client;
+};
+
+PeerDisplay peerDisplay(const QJsonObject& peer, int row) {
+  const QString endpoint = peer["addr"].toString();
+  const QString location = peerLocationLabel(endpoint, row);
+  const QString raw = peer["subver"].toString();
+  PeerDisplay display{location, QString("%1\nEndpoint: %2").arg(location, endpoint), peerClientLabel(raw)};
+  // The endpoint stays in UserRole for actions. The name is self-reported,
+  // even when the handshake proved possession of the node ID.
+  if (!peer["identity_proven"].toBool()) return display;
+  static const QRegularExpression idPattern(QStringLiteral(R"(\A[0-9a-f]{40}\z)"));
+  static const QRegularExpression agentPattern(QStringLiteral(
+      R"(\A(/dinerod(?::[A-Za-z0-9._-]{1,64}|-ios-utreexo|-mac-fullblock)) \(([A-Za-z0-9_-][A-Za-z0-9 _-]{0,23})\)/\z)"));
+  const QString id = peer["node_id"].toString();
+  if (!idPattern.match(id).hasMatch()) return display;
+  const auto agent = agentPattern.match(raw);
+  if (!agent.hasMatch()) return display;
+  const QString name = agent.captured(2);
+  if (name.endsWith(' ') || name.contains("  ")) return display;
+  display.label = name;
+  display.tooltip += QString("\nPeer-supplied name: %1\nNode ID: %2").arg(name, id);
+  display.client = peerClientLabel(agent.captured(1) + "/");
+  return display;
 }
 
 QString detectExternalMinerProfileFromHelp(const QString& helpText) {
@@ -2817,7 +2888,9 @@ void MainWindow::setupUI() {
     lblPeersStatus_->setStyleSheet("QLabel { font-size: 11px; color: #a9b2bc; }");
     auto* peersSummary = new QHBoxLayout;
     peersSummary->setSpacing(10);
-    for (auto* summary : {lblPeersCount_, lblPeersStatus_}) {
+    auto* peerRange = new QLabel;
+    peerRange->setObjectName("overviewPeersRange");
+    for (auto* summary : {lblPeersCount_, peerRange, lblPeersStatus_}) {
       summary->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
       peersSummary->addWidget(summary);
     }
@@ -2829,10 +2902,11 @@ void MainWindow::setupUI() {
     peersSummary->addWidget(peerDetails);
     peersLayout->addLayout(peersSummary);
 
-    tblPeersOverview_ = new PeersTable(0, 7);
+    auto* overviewTable = new PeersTable(peerRange);
+    tblPeersOverview_ = overviewTable;
     tblPeersOverview_->setObjectName("overviewPeersTable");
     tblPeersOverview_->setHorizontalHeaderLabels(
-        {tr("Location"), tr("Activity"), tr("Last Seen"), tr("Blocks Adv."), tr("Headers Adv."), tr("Validated"), tr("Client")});
+        {peerColumnTitle(), tr("Activity"), tr("Last Seen"), tr("Blocks Adv."), tr("Headers Adv."), tr("Validated"), tr("Client")});
     for (int column : {3, 4}) {
       if (auto* seenHeader = tblPeersOverview_->horizontalHeaderItem(column)) {
         seenHeader->setToolTip(tr(
@@ -2849,14 +2923,14 @@ void MainWindow::setupUI() {
     tblPeersOverview_->verticalHeader()->setVisible(false);
     tblPeersOverview_->setSelectionBehavior(QAbstractItemView::SelectRows);
     tblPeersOverview_->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    tblPeersOverview_->sortByColumn(0, Qt::AscendingOrder);
+    tblPeersOverview_->sortByColumn(5, Qt::DescendingOrder);
     tblPeersOverview_->setSortingEnabled(true);
-    tblPeersOverview_->setMinimumHeight(215);
     tblPeersOverview_->setStyleSheet(
       "QTableWidget { gridline-color: #3a4048; background: #1d2126; color: #d5dde6; } "
       "QHeaderView::section { background: #272c33; color: #d5dde6; padding: 4px; font-weight: bold; border: 1px solid #373d46; }"
     );
     peersLayout->addWidget(tblPeersOverview_, 1);
+    overviewTable->sizeForSixRows();
     overviewColumnCard(peersBox);
     chainActivityRow->addWidget(peersBox, kOverviewLeftStretch);
 
@@ -6004,7 +6078,7 @@ void MainWindow::setupUI() {
     // Peer table
     tblPeers_ = new QTableWidget(0, 8);
     tblPeers_->setHorizontalHeaderLabels(
-        {"ID", tr("Location"), tr("Type"), tr("Client"), tr("Blocks Adv."), tr("Headers Adv."), tr("Validated"), tr("Direction")});
+        {"ID", peerColumnTitle(), tr("Type"), tr("Client"), tr("Blocks Adv."), tr("Headers Adv."), tr("Validated"), tr("Direction")});
     for (int column : {4, 5}) {
       if (auto* seenHeader = tblPeers_->horizontalHeaderItem(column)) {
         seenHeader->setToolTip(tr(
@@ -6021,6 +6095,7 @@ void MainWindow::setupUI() {
     tblPeers_->horizontalHeader()->setStretchLastSection(true);
     tblPeers_->setSelectionBehavior(QAbstractItemView::SelectRows);
     tblPeers_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    tblPeers_->sortByColumn(6, Qt::DescendingOrder);
     tblPeers_->setSortingEnabled(true);
     layout->addWidget(tblPeers_);
 
@@ -9085,10 +9160,10 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
 
         // Location
         QString addr = peer["addr"].toString();
-        const QString location = peerLocationLabel(addr, row);
-        auto* locationItem = new NumberedItem(location);
+        const auto display = peerDisplay(peer, row);
+        auto* locationItem = new NumberedItem(display.label);
         locationItem->setData(Qt::UserRole, addr);
-        locationItem->setToolTip(peerLocationTooltip(addr, location));
+        locationItem->setToolTip(display.tooltip);
         tblPeersOverview_->setItem(row, 0, locationItem);
         
         // Activity: the daemon does not expose ping latency, so show recent message activity.
@@ -9164,9 +9239,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
         // Validated: the peer's self-reported validated height (extended
         // ping). — when the peer runs an older build that never reports it.
         const int validatedHeight = peer["validated_height"].toInt(-1);
-        auto* validatedItem = new QTableWidgetItem(
-            validatedHeight >= 0 ? QString::number(validatedHeight)
-                                 : QStringLiteral("—"));
+        auto* validatedItem = new PeerHeightItem(validatedHeight, addr);
         validatedItem->setToolTip(peerValidatedHeightTooltip(validatedHeight, cachedHeight_));
         if (cachedHeight_ > 0 && validatedHeight >= 0 && validatedHeight + 2 < cachedHeight_) {
           validatedItem->setForeground(attentionColor());
@@ -9175,7 +9248,7 @@ void MainWindow::onRpcResult(const QString& method, const QJsonValue& result) {
 
         // Client
         const QString rawClient = peer["subver"].toString();
-        auto* clientItem = new QTableWidgetItem(peerClientLabel(rawClient));
+        auto* clientItem = new QTableWidgetItem(display.client);
         clientItem->setToolTip(peerClientTooltip(rawClient));
         tblPeersOverview_->setItem(row, 6, clientItem);
       }
@@ -19412,6 +19485,8 @@ QString MainWindow::networkDiagnosticsText() const {
 void MainWindow::updatePeerTable(const QJsonArray& peers) {
   if (!tblPeers_) return;
 
+  // Sorting during insertion can attach later cells to a different endpoint.
+  tblPeers_->setSortingEnabled(false);
   tblPeers_->setRowCount(0); // Clear existing rows
 
   for (const QJsonValue& peerVal : peers) {
@@ -19434,13 +19509,13 @@ void MainWindow::updatePeerTable(const QJsonArray& peers) {
     const int headersSeen = dinero::qt::peerHeadersSeen(startHeight, syncedHeaders, bestKnown);
 
     tblPeers_->setItem(row, 0, new QTableWidgetItem(QString::number(id)));
-    const QString location = peerLocationLabel(addr, row);
-    auto* locationItem = new QTableWidgetItem(location);
+    const auto display = peerDisplay(peer, row);
+    auto* locationItem = new QTableWidgetItem(display.label);
     locationItem->setData(Qt::UserRole, addr);
-    locationItem->setToolTip(peerLocationTooltip(addr, location));
+    locationItem->setToolTip(display.tooltip);
     tblPeers_->setItem(row, 1, locationItem);
     tblPeers_->setItem(row, 2, new QTableWidgetItem(inbound ? "In" : "Out"));
-    auto* clientItem = new QTableWidgetItem(peerClientLabel(rawClient));
+    auto* clientItem = new QTableWidgetItem(display.client);
     clientItem->setToolTip(peerClientTooltip(rawClient));
     tblPeers_->setItem(row, 3, clientItem);
     auto* blocksItem = new QTableWidgetItem(peerHeightDisplayText(blocksSeen, cachedHeight_));
@@ -19461,9 +19536,7 @@ void MainWindow::updatePeerTable(const QJsonArray& peers) {
     tblPeers_->setItem(row, 5, headersItem);
     // Validated: the peer's self-reported validated height (extended ping).
     const int validatedHeight = peer["validated_height"].toInt(-1);
-    auto* validatedItem = new QTableWidgetItem(
-        validatedHeight >= 0 ? QString::number(validatedHeight)
-                             : QStringLiteral("—"));
+    auto* validatedItem = new PeerHeightItem(validatedHeight, addr);
     validatedItem->setToolTip(peerValidatedHeightTooltip(validatedHeight, cachedHeight_));
     if (cachedHeight_ > 0 && validatedHeight >= 0 && validatedHeight + 2 < cachedHeight_) {
       validatedItem->setForeground(attentionColor());
@@ -19471,6 +19544,7 @@ void MainWindow::updatePeerTable(const QJsonArray& peers) {
     tblPeers_->setItem(row, 6, validatedItem);
     tblPeers_->setItem(row, 7, new QTableWidgetItem(inbound ? "Inbound" : "Outbound"));
   }
+  tblPeers_->setSortingEnabled(true);
 }
 
 // === Block Template Update ===
