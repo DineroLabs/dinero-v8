@@ -1003,6 +1003,7 @@ public:
     // peers, re-sends RELAY_REGISTER on any is_our_relay peer whose
     // last_register_sent_at is older than kRelayRegisterRefreshInterval.
     void SendRelayRegisterIfConfigured(PeerInfo* peer);
+    bool SendRelayRegister(PeerInfo* peer, const P2PMessage& message);
     void RefreshRelayRegistrations();
     // Keepalive tick: registrations with no relayrok within 30 s, and
     // confirmed relays that missed 3 relay pings (one every 30 s), are

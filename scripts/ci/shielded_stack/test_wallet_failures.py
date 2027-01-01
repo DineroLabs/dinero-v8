@@ -12,6 +12,25 @@ import wallet_cycle
 from wallet_cleanup import clean_wallets
 
 class WalletFailures(unittest.TestCase):
+    def test_mining_waits_only_for_the_job_that_is_not_ready_yet(self):
+        def refusal(message):
+            return wallet_cycle.RpcError("mining.getjob", method="mining.getjob",
+                                         error={"code": -32603, "message": message})
+
+        miner = object.__new__(wallet_cycle.WalletMiner)
+        found = (102, {"job_id": "1", "nonce": 0}, "a" * 64)
+        with patch.object(wallet_cycle.Miner, "solve", return_value=found) as solve:
+            miner.rpc = Mock(side_effect=[refusal(wallet_cycle.NO_JOB_YET), {"job_id": "0"}])
+            self.assertEqual(miner.solve("address"), found)
+            self.assertEqual(miner.rpc.call_args_list, [call("mining.getjob", {"address": "address"})] * 2)
+            solve.assert_called_once_with("address")
+            solve.reset_mock()
+            miner.rpc = Mock(side_effect=refusal("Selected mining parent unavailable"))
+            with self.assertRaisesRegex(RuntimeError, "mining.getjob"):
+                miner.solve("address")
+            miner.rpc.assert_called_once()
+            solve.assert_not_called()
+
     def test_core_waits_for_unlock_recovery_then_checks_the_tip(self):
         wallet = Mock(wallet="restored")
         tip = "a" * 64
