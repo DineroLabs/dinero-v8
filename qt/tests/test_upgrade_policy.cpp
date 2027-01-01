@@ -34,7 +34,7 @@ private Q_SLOTS:
         QCOMPARE(both(250000), std::optional<quint32>(250000));
         QCOMPARE(both(4294967295.0), std::optional<quint32>(150000));
     }
-    // docs/release/network-upgrade.v8.3.0.json is copied to a release once the
+    // docs/release/network-upgrade.v8.3.1.json is copied to a release once the
     // height is chosen. Until then no wallet may read it as a notice.
     void dineroPoolNotice() {
         QFile f(QStringLiteral(UPGRADE_TEMPLATE));
@@ -47,13 +47,15 @@ private Q_SLOTS:
         const auto parsed = UpgradePolicy::parseNotice(notice, "dinero-qt");
         const std::optional<quint32> old(150000), updated(250000);
         const auto state = [&](const char* app, quint32 tip, std::optional<quint32> node) {
-            const auto r = UpgradePolicy::evaluate(app, "v8.3.0", parsed, tip, node);
+            const auto r = UpgradePolicy::evaluate(app, "v8.3.1", parsed, tip, node);
             return QString("%1 %2").arg(UpgradePolicy::stateName(r.state)).arg(r.blocksLeft);
         };
         QCOMPARE(state("8.2.11", 220000, old), QString("update_required 30000"));
         QCOMPARE(state("8.2.11", 250000, old), QString("required_overdue 0"));
+        QCOMPARE(state("8.3.1", 220000, updated), QString("scheduled_ready 30000"));
+        QCOMPARE(state("8.3.1", 250000, updated), QString("none -1"));
         QCOMPARE(state("8.3.0", 220000, updated), QString("scheduled_ready 30000"));
-        QCOMPARE(state("8.3.0", 250000, updated), QString("none -1"));
+        QCOMPARE(state("8.3.0", 250000, updated), QString("update_available -1"));
     }
     void sharedVectors() {
         QFile f(QStringLiteral(UPGRADE_VECTORS));
