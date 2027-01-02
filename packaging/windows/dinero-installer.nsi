@@ -30,9 +30,9 @@
 !define APP_REGKEY     "Software\${APP_NAME}"
 !define APP_UNINSTKEY  "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}"
 
-; LZMA solid compression: same single-stream LZMA across all files,
-; gives the highest ratio. Slow to build, fast to extract.
-SetCompressor /SOLID lzma
+; Compress each file separately so the uncompressed recovery snapshots
+; do not share a single NSIS stream exceeding the 2 GiB offset limit.
+SetCompressor lzma
 SetCompressorDictSize 64
 
 Name "${APP_NAME}"

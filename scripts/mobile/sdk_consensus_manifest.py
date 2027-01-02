@@ -11,7 +11,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
 REVIEWED = {
-    'src/consensus/chainparams_impl.cpp': '9fde4bc13bd777292db30731de07434c9dc82bd6e5947fe05d2f94fef6344397',
+    'src/consensus/chainparams_impl.cpp': '63ba759bd882353f5f084ecc0c3a4e8aa3df70f99e387964292fa50904dab129',
     'include/consensus/dinero_shielded_profile.h': '387d6649f8ca5b1999237abd67997cff764a2bd5164ca58710829a38c315fe63',
     'include/consensus/chainparams.h': '9c1714adc86d41eddf428b972809b98c81056f37370afa2d2ccfb216efcc0eaf',
 }

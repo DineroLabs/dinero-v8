@@ -1,17 +1,26 @@
 {
   "schema": "dinero.desktop-snapshot-inputs.v1",
-  "purpose": "H216548 full-v6 desktop primary with exact prior lifecycle bases",
+  "purpose": "H222237 full-v6 desktop primary with exact prior lifecycle bases",
   "store": "https://github.com/DineroLabs/dinero-snapshots/releases/download/store",
   "primary": {
-    "filename": "dinero-assumeutxo-216548-v6-full.dat",
-    "height": 216548,
+    "filename": "dinero-assumeutxo-222237-v6-full.dat",
+    "height": 222237,
     "format_version": 6,
     "snapshot_profile": "full",
-    "block_hash": "000000051c8a4049175e3d3a5ee5fa54dcc887525e277502c0677e7d98572560",
-    "bytes": 186664231,
-    "sha256": "10d1a933496f42611925767a8c61c207fe15cc12bd45bb5aababd06ab660e452"
+    "block_hash": "0000000e02e9c88330115678b461ab271ecff4d588b8fd02fbde29a6895d5458",
+    "bytes": 190597796,
+    "sha256": "589cbd9f6efaaee580ea6555357f8decaf61151ac3d81cd819726b5ff367c2f2"
   },
   "fallbacks": [
+    {
+      "filename": "dinero-assumeutxo-216548-v6-full.dat",
+      "height": 216548,
+      "format_version": 6,
+      "snapshot_profile": "full",
+      "block_hash": "000000051c8a4049175e3d3a5ee5fa54dcc887525e277502c0677e7d98572560",
+      "bytes": 186664231,
+      "sha256": "10d1a933496f42611925767a8c61c207fe15cc12bd45bb5aababd06ab660e452"
+    },
     {
       "filename": "dinero-assumeutxo-210111-v6-full.dat",
       "height": 210111,

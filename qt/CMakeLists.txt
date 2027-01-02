@@ -21,7 +21,7 @@ cmake_minimum_required(VERSION 3.21)
 # In a monorepo release the root owns the shared version. Keep a standalone
 # fallback for legacy direct builds of qt/.
 if(NOT DEFINED DINERO_MONOREPO_VERSION)
-  set(DINERO_MONOREPO_VERSION 8.3.0)
+  set(DINERO_MONOREPO_VERSION 8.3.1)
 endif()
 project(dinero-qt VERSION ${DINERO_MONOREPO_VERSION} LANGUAGES CXX)
 
@@ -1830,7 +1830,7 @@ if(BUILD_TESTING)
   target_link_libraries(test_upgrade_policy PRIVATE Qt6::Core Qt6::Test)
   target_compile_definitions(test_upgrade_policy PRIVATE QT_NO_KEYWORDS
     UPGRADE_VECTORS="${CMAKE_CURRENT_SOURCE_DIR}/tests/vectors/network_upgrade_policy_v1.json"
-    UPGRADE_TEMPLATE="${CMAKE_CURRENT_SOURCE_DIR}/../docs/release/network-upgrade.v8.3.0.json")
+    UPGRADE_TEMPLATE="${CMAKE_CURRENT_SOURCE_DIR}/../docs/release/network-upgrade.v8.3.1.json")
   add_test(NAME UpgradePolicy COMMAND test_upgrade_policy)
   set_tests_properties(UpgradePolicy PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
 

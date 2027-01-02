@@ -19,7 +19,11 @@ class SnapshotFreshness(unittest.TestCase):
 
     def test_recent_buried_primary(self):
         self.assertEqual(self.check()['blocks_behind'], 288)
-        self.assertEqual(self.check(tip=149375)['blocks_behind'], 1000)
+
+    def test_maximum_distance_is_inclusive(self):
+        self.assertEqual(self.check(tip=151375)['blocks_behind'], 3000)
+        with self.assertRaisesRegex(ValueError, '3001 blocks behind tip'):
+            self.check(tip=151376)
 
     def test_offline_check_does_not_claim_depth_qualification(self):
         result = validate(self.manifest, now=self.now)

@@ -62,9 +62,19 @@ fail() {
     done
     exit 1
 }
+stop_nodes() {
+    local p
+    if (( ${#PIDS[@]} )); then
+        # Both daemons may write state during shutdown. Signal both first,
+        # then reap our children before removing either data directory.
+        for p in "${PIDS[@]}"; do kill "${p}" 2>/dev/null || true; done
+        for p in "${PIDS[@]}"; do wait "${p}" || true; done
+        PIDS=()
+    fi
+}
 cleanup() {
-    for p in "${PIDS[@]}"; do kill "${p}" 2>/dev/null || true; done
-    if [[ "${KEEP_ON_FAIL}" != "1" ]]; then
+    stop_nodes
+    if [[ "${KEEP_ON_FAIL}" != "1" ]] && (( ${#DIRS[@]} )); then
         for d in "${DIRS[@]}"; do rm -rf "${d}" "${d}.log"; done
     fi
 }
@@ -117,7 +127,7 @@ wait_condition() {
     fail "${message}"
 }
 
-# start_node DATADIR RPC_PORT P2P_PORT [ENV_KV ...] -> echoes PID
+# Call directly so the daemon is a child of the shell that waits for it.
 start_node() {
     local datadir="$1" rpc_port="$2" p2p_port="$3"; shift 3
     mkdir -p "${datadir}"
@@ -128,7 +138,8 @@ start_node() {
         --port="${p2p_port}" \
         --listen=1 \
         >"${datadir}.log" 2>&1 &
-    printf '%s\n' "$!"
+    PIDS+=("$!")
+    DIRS+=("${datadir}")
 }
 
 # run_scenario NAME BASE_PORT A_THRESHOLD_SECS MODE(recover|stuck)
@@ -141,17 +152,13 @@ run_scenario() {
     info "=== scenario '${name}' (mode=${mode}, A threshold=${a_threshold}s) ==="
 
     # Node A (under test): shrunk/raised staleness clock.
-    local pid_a
-    pid_a="$(start_node "${data_a}" "${a_rpc}" "${a_p2p}" \
+    start_node "${data_a}" "${a_rpc}" "${a_p2p}" \
         "DINERO_TEST_STALENESS_THRESHOLD_SECS=${a_threshold}" \
-        "DINERO_TEST_STALENESS_GETHEADERS_INTERVAL_SECS=${GETHEADERS_INTERVAL_SECS}")"
-    PIDS+=("${pid_a}"); DIRS+=("${data_a}")
+        "DINERO_TEST_STALENESS_GETHEADERS_INTERVAL_SECS=${GETHEADERS_INTERVAL_SECS}"
 
     # Node B (ahead peer): suppress spontaneous block announcements.
-    local pid_b
-    pid_b="$(start_node "${data_b}" "${b_rpc}" "${b_p2p}" \
-        "DINERO_TEST_SUPPRESS_ANNOUNCEMENTS=1")"
-    PIDS+=("${pid_b}"); DIRS+=("${data_b}")
+    start_node "${data_b}" "${b_rpc}" "${b_p2p}" \
+        "DINERO_TEST_SUPPRESS_ANNOUNCEMENTS=1"
 
     wait_rpc "${a_rpc}" "${data_a}" || fail "[${name}] Node A RPC did not come up"
     wait_rpc "${b_rpc}" "${data_b}" || fail "[${name}] Node B RPC did not come up"
@@ -209,9 +216,8 @@ run_scenario() {
     fi
 
     # Per-scenario teardown so ports/datadirs are clean for the next one.
-    kill "${pid_a}" "${pid_b}" 2>/dev/null || true
-    sleep 1
-    rm -rf "${data_a}" "${data_b}" "${data_a}.log" "${data_b}.log"
+    cleanup
+    DIRS=()
 }
 
 command -v curl >/dev/null || fail "curl is required"

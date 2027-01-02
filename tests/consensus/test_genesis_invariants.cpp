@@ -78,12 +78,12 @@ TEST(GenesisInvariants, MainnetV1Anchor13000NeverChanges) {
               "0000006f34bdfd52f0d61556175a3ccec56fc57428a1b04f7e012ee7e245c8a3");
 }
 
-// The work of the real chain at block 210111, the base of the published
-// snapshot: summed over all its headers. It only ever grows with a release.
+// The work of the real chain through block 220000. This floor can only
+// increase with a release and is independent of the bundled snapshot.
 // CompareChainwork ignores a value that is not 64 hexadecimal digits.
-TEST(GenesisInvariants, MainnetMinimumChainWorkIsTheRealChainAt210111) {
+TEST(GenesisInvariants, MainnetMinimumChainWorkIsTheRealChainAt220000) {
     const std::string& minimum = dinero::Params().nMinimumChainWork;
-    EXPECT_EQ(minimum, "0000000000000000000000000000000000000000000000000001c687584dfd0e");
+    EXPECT_EQ(minimum, "0000000000000000000000000000000000000000000000000001c849daa597eb");
     EXPECT_EQ(minimum.size(), 64u);
 }
 

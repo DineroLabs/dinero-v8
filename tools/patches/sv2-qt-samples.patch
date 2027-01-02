@@ -86,10 +86,10 @@ index 35c3221..f25519b 100644
 +    }
 +}
 diff --git a/crates/dinero-sv2-gpu-miner/src/main.rs b/crates/dinero-sv2-gpu-miner/src/main.rs
-index ea7a7cd..ec3299b 100644
+index 4a43a46..59a0d02 100644
 --- a/crates/dinero-sv2-gpu-miner/src/main.rs
 +++ b/crates/dinero-sv2-gpu-miner/src/main.rs
-@@ -495,6 +495,27 @@ async fn async_main() -> Result<()> {
+@@ -530,6 +530,27 @@ async fn async_main() -> Result<()> {
      // directly) — reconnects reuse the same screen/ticker.
      let stop_flag = Arc::new(AtomicBool::new(false));
 
@@ -117,7 +117,7 @@ index ea7a7cd..ec3299b 100644
      let emitter = if matches!(mode, ModeChoice::Fx) {
          let fx = dinero_miner_ux::fx::FxScreen::new(
              Box::new(std::io::stdout()),
-@@ -515,29 +536,12 @@ async fn async_main() -> Result<()> {
+@@ -550,29 +571,12 @@ async fn async_main() -> Result<()> {
          fx.set_software_versions(env!("CARGO_PKG_VERSION"), "pending");
          fx.print_banner();
 
@@ -150,16 +150,16 @@ index ea7a7cd..ec3299b 100644
          Emitter::new(args.json, human, reward_mode.as_str())
      };
      emitter.spawn_ctrlc_summary_handler();
-@@ -568,7 +572,7 @@ async fn async_main() -> Result<()> {
-
-     let mut blocks_found: u64 = 0;
-     loop {
+@@ -657,7 +661,7 @@ async fn async_main() -> Result<()> {
+         } else {
+             (pool.as_str(), pinned.as_ref())
+         };
 -        match run_session(
 +        let result = run_session(
              &args,
-             &pool,
+             endpoint,
              reward_mode,
-@@ -580,8 +584,9 @@ async fn async_main() -> Result<()> {
+@@ -670,8 +674,9 @@ async fn async_main() -> Result<()> {
              Arc::clone(&sampler_state),
              &emitter,
          )
@@ -171,7 +171,7 @@ index ea7a7cd..ec3299b 100644
              Ok(found) => {
                  blocks_found += found;
                  if args.max_blocks > 0 && blocks_found >= args.max_blocks {
-@@ -935,6 +940,7 @@ async fn run_session(
+@@ -1078,6 +1083,7 @@ async fn run_session(
                          // start_hashing_gpu could clear the flag before
                          // the old thread observed it.
                          generation.fetch_add(1, Ordering::SeqCst);
@@ -180,10 +180,10 @@ index ea7a7cd..ec3299b 100644
                          coinbase_ctx = None;
                          immutable_coinbase = None;
 diff --git a/crates/dinero-sv2-miner/src/main.rs b/crates/dinero-sv2-miner/src/main.rs
-index 832c0dd..2c0c1c7 100644
+index 77bca60..c4a65c9 100644
 --- a/crates/dinero-sv2-miner/src/main.rs
 +++ b/crates/dinero-sv2-miner/src/main.rs
-@@ -278,6 +278,27 @@ async fn async_main() -> Result<()> {
+@@ -313,6 +313,27 @@ async fn async_main() -> Result<()> {
      // directly) — reconnects reuse the same screen/ticker.
      let stop_flag = Arc::new(AtomicBool::new(false));
 
@@ -211,7 +211,7 @@ index 832c0dd..2c0c1c7 100644
      let emitter = if matches!(mode, ModeChoice::Fx) {
          let fx = dinero_miner_ux::fx::FxScreen::new(
              Box::new(std::io::stdout()),
-@@ -300,29 +321,12 @@ async fn async_main() -> Result<()> {
+@@ -335,29 +356,12 @@ async fn async_main() -> Result<()> {
          // creates a race where the cursor origin is captured above the logo.
          fx.print_banner();
 
@@ -244,16 +244,16 @@ index 832c0dd..2c0c1c7 100644
          Emitter::new(args.json, human)
      };
      emitter.spawn_ctrlc_summary_handler();
-@@ -345,7 +349,7 @@ async fn async_main() -> Result<()> {
-
-     let mut blocks_found: u64 = 0;
-     loop {
+@@ -434,7 +438,7 @@ async fn async_main() -> Result<()> {
+         } else {
+             (pool.as_str(), pinned.as_ref())
+         };
 -        match run_session(
 +        let result = run_session(
              &args,
-             &pool,
+             endpoint,
              reward_mode,
-@@ -357,8 +361,9 @@ async fn async_main() -> Result<()> {
+@@ -447,8 +451,9 @@ async fn async_main() -> Result<()> {
              Arc::clone(&sampler_state),
              &emitter,
          )
@@ -265,7 +265,7 @@ index 832c0dd..2c0c1c7 100644
              Ok(round_blocks) => {
                  blocks_found += round_blocks;
                  if args.max_blocks > 0 && blocks_found >= args.max_blocks {
-@@ -748,6 +753,7 @@ async fn run_session(
+@@ -885,6 +890,7 @@ async fn run_session(
                          // generation, not the legacy cancel flag. Invalidate
                          // immediately even if the next job is delayed.
                          generation.fetch_add(1, Ordering::SeqCst);

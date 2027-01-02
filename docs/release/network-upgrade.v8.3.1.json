@@ -1,0 +1,9 @@
+{
+  "schema": "dinero.network-upgrade.v1",
+  "network": "mainnet",
+  "profile": "dinero-shielded-v1",
+  "release": "8.3.1",
+  "activation_height": 4294967295,
+  "min_versions": { "dinero-qt": "8.3.0", "dinerod": "8.3.0" },
+  "message": "If you use a version older than 8.3.0, update before the block shown here. After activation, update your private coins once in the wallet."
+}

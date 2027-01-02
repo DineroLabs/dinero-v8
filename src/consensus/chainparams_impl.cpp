@@ -201,9 +201,9 @@ static ChainParams g_mainnet = {
     //
     // ENFORCEMENT: See src/daemon/block_acceptor.cpp:1048-1061
     // ───────────────────────────────────────────────────────────────────────────
-    // Set to the cumulative chainwork at height 210111, block
-    // 0000001509aec43c7d13a2db60c9089fac31c2f3ce34c3e944083068b89691da (the base
-    // of the published snapshot), well behind the live tip. Gated on the best HEADER
+    // Set to the cumulative chainwork at height 220000, block
+    // 00000011087ddd81c1de9026d44973a1259f0885503129001ea42c81318d2056.
+    // The threshold applies to the best HEADER
     // chain's total work (header-sync download/activation trigger), NOT per-block,
     // so the real chain's early sub-threshold blocks still connect. A snapshot is
     // loaded only once that chain reaches it. Also satisfies
@@ -214,7 +214,7 @@ static ChainParams g_mainnet = {
     // "0x"-prefixed value is 66 chars and makes CompareChainwork return 0 (invalid),
     // silently disabling the gate. (This was the prior latent bug — the value was
     // both zero AND 0x-prefixed.)
-    .nMinimumChainWork = "0000000000000000000000000000000000000000000000000001c687584dfd0e",  // chainwork@210111 (bare 64-hex)
+    .nMinimumChainWork = "0000000000000000000000000000000000000000000000000001c849daa597eb",  // chainwork@220000 (bare 64-hex)
 
     // ───────────────────────────────────────────────────────────────────────────
     // F.10.9: AssumeValid Optimization (IBD Performance)
